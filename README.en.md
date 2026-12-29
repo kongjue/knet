@@ -1,13 +1,44 @@
-[中文](README.md)
+<div align="center">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-dark.svg">
-  <img src="docs/assets/mark.svg" width="56" alt="KNet">
+  <img src="docs/assets/mark.svg" width="80" alt="KNet">
 </picture>
 
-# KNet · A better router dashboard without reflashing
+<h1>KNet</h1>
 
-[Features](docs/FEATURES.en.md) · [Supported models](docs/COMPATIBILITY.en.md) · [Installation](docs/INSTALL.en.md) · [Install with AI](docs/INSTALL-WITH-AI.en.md) · [AI adaptation guide](docs/ADAPT-WITH-AI.en.md) · [Contribute](CONTRIBUTING.md)
+<h3>A better router dashboard without reflashing</h3>
+
+<p>
+  <img src="https://img.shields.io/badge/version-0.8.1_preview-2563eb?style=flat-square" alt="Version 0.8.1 preview">
+  <img src="https://img.shields.io/badge/install-no_reflash_%C2%B7_stock_firmware_kept-059669?style=flat-square" alt="No reflash, stock firmware kept">
+  <img src="https://img.shields.io/badge/arch-ARM64_%C2%B7_starting_with_ZTE-475569?style=flat-square" alt="ARM64, starting with ZTE">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0"></a>
+</p>
+
+<p>
+  <a href="README.md">简体中文</a> · <strong>English</strong>
+</p>
+
+<p>
+  <a href="https://github.com/kongjue/knet-console/blob/main/README.en.md">Companion Dashboard (KNet Console)</a> ·
+  <a href="docs/FEATURES.en.md">Features</a> ·
+  <a href="docs/COMPATIBILITY.en.md">Supported models</a> ·
+  <a href="docs/INSTALL.en.md">Installation</a> ·
+  <a href="docs/INSTALL-WITH-AI.en.md">Install with AI</a> ·
+  <a href="docs/ADAPT-WITH-AI.en.md">AI adaptation guide</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<br>
+
+<img src="docs/assets/device-policy.png" width="880" alt="Speed limits, scheduled cut-off and daily quota for one device in KNet Console">
+<br>
+<sub>Per-device speed limits, schedules and daily quotas via companion dashboard <a href="https://github.com/kongjue/knet-console/blob/main/README.en.md">KNet Console</a> (demo data)</sub>
+
+</div>
+
+<br>
 
 **Keep your router’s original firmware and manage your home network from one place.**
 
@@ -15,69 +46,83 @@ Which device is using all the bandwidth? Which internet connection is your compu
 
 KNet runs on the router’s extension partition. You can uninstall it or update the dashboard separately. The installer backs up your configuration and explains which settings will change. Try a new interface before switching, with a built-in recovery page if it fails to load.
 
-**We’re starting with ZTE routers.** We’ve tested the ZTE Nebula MAX (SR1010). Developers are welcome to bring KNet to more models and brands. A hardware profile or a verified port map is a useful first contribution.
+**We’re starting with ZTE routers.** We’ve tested the ZTE Nebula MAX (ZXSLC SR1010). Developers are welcome to bring KNet to more models and brands—starting with a hardware profile or a verified port map in the [AI adaptation guide](docs/ADAPT-WITH-AI.en.md).
 
-> **Private preview.** No public downloads yet. Hardware testing is limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
+> [!IMPORTANT]
+> **Base + Console work together as a pair:** This repository is the **KNet base** (the core router service, capabilities API and built-in rescue page). The everyday web dashboard lives in its companion repository, **[KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md)**. Without the console you only have the rescue page—install and update them as a matching pair (**base first, then console**).
+>
+> **Private preview.** No public downloads or source yet. Hardware testing is limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
+
+---
 
 ## Highlights
 
-### Hard to break
+### 🛡️ Hard to break
 
 - **Changing the interface cannot lock you out.** A new interface starts as a trial. It is kept once it loads and rolled back if it is not confirmed within 120 seconds.
 - **A built-in rescue page.** It works even when the interface is broken. Reinstall the interface, restore settings, disable all plugins or go back to the previous base.
 - **Backups before changes.** Settings are saved before a base update, a plugin install or an interface change. If saving fails, KNet asks you first.
 - **Update from the web page.** Upload the new version, with no reflashing. The base, interface and plugins update separately.
 
-### Finer control
+### 🎛️ Finer control
 
 - **Per-device speed limits, scheduled cut-off and daily data quotas.** For example, take a child's tablet offline at 10:30 pm and bring it back at 7 am.
 - **Dual WAN routing.** Choose a line by device or port, set IPv4 and IPv6 separately, and switch over when the main line drops.
 - **Pause ad blocking for one device.** If something is blocked by mistake, turn filtering off for that device for an hour. Other devices are not affected.
 
-### Easier troubleshooting
+### 🔍 Easier troubleshooting
 
 - **One-click diagnosis.** Checks broadband, DNS and the proxy in one go and gives a conclusion.
 - **A record of what happened.** Devices joining and leaving, line changes and your own actions are logged. You can also run speed tests per line.
 - **Honest about what works.** Features the hardware or firmware cannot do are hidden, and unavailable ones explain why.
 
-See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the interface and the proxy.
+See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the companion dashboard and optional proxy.
 
-![Speed limits, scheduled cut-off and daily quota for one device in KNet Console](docs/assets/device-policy.png)
+---
 
-![Router rescue page after login](docs/assets/rescue.png)
+## How the base, console and proxy fit together
 
-Devices and figures in the screenshots are demo data.
+KNet splits the router service, web dashboard and proxy into three repositories, with **the base and console tightly paired for everyday use**:
 
-## KNet has three parts
+```text
+Router stock firmware (kept intact)
+  └── KNet base (this repo: core service, device controls, dual WAN, DNS, API & rescue page)
+        ├── KNet Console (companion dashboard: desktop & mobile web UI, requires KNet base)
+        └── KNet Proxy   (optional proxy plugin: domain/IP traffic rules)
+```
 
-| Part | Repository | Required | Depends on | Version | License |
-| --- | --- | --- | --- | --- | --- |
-| Base | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | Required | 星云 MAX; installed with the toolbox in this repository's `companion/` | 0.8.1 (compatibility version 2.3.7) | GPL-3.0 |
-| Console | [kongjue/knet-console](https://github.com/kongjue/knet-console) | Recommended; without it you only have the rescue page | Base, compatibility version 2.3.7 or later, contract 1.x | 0.8.1 | MITNC-1.0 (source-available) |
-| Proxy plugin | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | Optional | Base, compatibility version 2.2.0 or later; ARM64 | 1.0.5 (package ID `zteclash`) | GPL-3.0-only |
+| Part | Repository | Role & requirement | Depends on & version | License |
+| --- | --- | --- | --- | --- |
+| **Base** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service & rescue page; installed via `companion/` toolbox | Nebula MAX; version **0.8.1** (compatibility 2.3.7) | GPL-3.0 |
+| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | KNet base ≥ 2.3.7, contract 1.x; version **0.8.1** | MITNC-1.0 (source-available) |
+| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: managed inside KNet Console | KNet base ≥ 2.2.0, ARM64; version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
 
-Install in the order base → console → proxy plugin, and update in the same order. Use versions from the same batch: base 0.8.1, console 0.8.1, proxy plugin 1.0.5.
+Install and update in the order **base → console → proxy plugin**. Keep versions matched: base `0.8.1`, console `0.8.1`, proxy plugin `1.0.5`.
+
+---
 
 ## Compatibility
 
-| Model | KNet |
+| Model | KNet status |
 | --- | --- |
-| 星云 MAX (ZXSLC SR1010), firmware V1.0.0.2B7.8000 | Development and trial model |
-| 星云 MAX PoE (ZXSLC SR1010_P) | Untested; reported to use the same board |
+| Nebula MAX (ZXSLC SR1010), firmware `V1.0.0.2B7.8000` | Development and trial model |
+| Nebula MAX PoE (ZXSLC SR1010_P) | Untested; reported to use the same board |
 | Other full models | Untested; this does not mean they work |
 | Lite models (SR6110, SR6211, E2631) | Not supported |
 | Toolbox-only models (SR6001_T, E2631_T) | Not supported |
 
-See [Compatibility](docs/COMPATIBILITY.en.md) for the full model list, the hardware each feature needs, and known limits. The console and the proxy plugin follow the base.
+See [Compatibility](docs/COMPATIBILITY.en.md) for the full model list, hardware requirements and known limits. The console and proxy plugin follow the base. To help adapt another model, see the [AI adaptation guide](docs/ADAPT-WITH-AI.en.md).
+
+---
 
 ## Install
 
-### Install with AI
+### 🤖 Install with AI
 
 Use an AI assistant that can read files and run commands on your computer. Replace `<router address>` with yours and send it this:
 
 ```text
-Help me install KNet on my own ZTE 星云 MAX (SR1010) router at <router address>.
+Help me install KNet on my own ZTE Nebula MAX (SR1010) router at <router address>.
 First read docs/INSTALL.en.md, docs/COMPATIBILITY.en.md and docs/INSTALL-WITH-AI.en.md
 in https://github.com/kongjue/knet, and follow the install prompt there.
 Work on this one router only and do not scan the network. Start with read-only checks, and
@@ -90,19 +135,21 @@ for me to reply "confirm". Do not go on unless the stock configuration backup su
 
 With the new toolbox, AI can open the local installer. You enter passwords and approve the installation plan yourself. See [Install with AI](docs/INSTALL-WITH-AI.en.md) for setup and troubleshooting.
 
-### Install by hand
+### 🛠️ Install by hand
 
 Full steps are in [Install](docs/INSTALL.en.md). Overview:
 
 1. Check the model and firmware, write down your broadband account, and connect the computer with a cable.
 2. Use the toolbox built from this repository's `companion/` (program name `knet-tool`, no download yet) to enable access. The toolbox backs up the stock configuration first.
 3. In the “安装 KNet” step, select the local base package and check the signature, version and SHA-256 before you confirm.
-4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.1.kpkg` from the [console](https://github.com/kongjue/knet-console) and click "试用并启用".
-5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from the [proxy plugin](https://github.com/kongjue/knet-proxy) in the console under "面板设置 → 更新".
+4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.1.kpkg` from the companion [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md) and click "试用并启用".
+5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) in the console under "面板设置 → 更新".
+
+---
 
 ## What has been tested
 
-On 2026-12-29 the maintainer tested these on one 星云 MAX (SR1010):
+On 2026-12-29 the maintainer tested these on one Nebula MAX (ZXSLC SR1010):
 
 | Feature | Result |
 | --- | --- |
@@ -115,11 +162,23 @@ On 2026-12-29 the maintainer tested these on one 星云 MAX (SR1010):
 
 Other features have unit tests or were tried with demo data, and were not tested one by one on hardware.
 
+---
+
 ## Rescue
 
 When the interface will not open, change the address path to `/ui/rescue`. Only the current browser switches to the rescue page. After logging in you can see why the interface was rolled back, reinstall or roll back the interface, restore settings, and disable all plugins. When you are done, visit `/ui/default`. If even the rescue page will not open, use the toolbox's "网络与插件救援". See [Install, section 9](docs/INSTALL.en.md#9-when-something-goes-wrong).
 
+<div align="center">
+  <img src="docs/assets/rescue.png" width="820" alt="Router rescue page after login">
+  <br>
+  <sub>Built-in rescue page: reinstall or roll back the dashboard, restore snapshots, or disable all plugins (demo data)</sub>
+</div>
+
+---
+
 ## FAQ
+
+**Can I use the base without the console?**　You will only have the built-in rescue page. For everyday network management, pair it with [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md).
 
 **Can I install it on other models?**　Not on Lite models or toolbox-only models. Other full models have not been tested. See [Compatibility](docs/COMPATIBILITY.en.md).
 
@@ -130,6 +189,8 @@ When the interface will not open, change the address path to `/ui/rescue`. Only 
 **Why does the toolbox call it an unsigned package?**　The toolbox could not verify a KNet signature. Verify the source and SHA-256 with the package provider. Stop if you cannot verify them.
 
 **Does it change the stock system?**　It does not reflash the firmware. The toolbox's changes go into the extension partition and configuration tables, which can be reverted. You can uninstall or restore stock with the toolbox. See [Install, section 10](docs/INSTALL.en.md#10-uninstall).
+
+---
 
 ## Build from source
 
@@ -146,6 +207,8 @@ xz -T0 -9e --check=crc32 -k dist-sr1010/zteplus
 ```
 
 Source layout: `src/zteplus/` holds the Go service, the rescue page and the packaging tools. `companion/` is the toolbox. `hot/` holds development deploy scripts. `docs/console-contract/` is the contract between the base and the interface.
+
+---
 
 ## Origins and changes
 
