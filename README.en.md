@@ -21,9 +21,11 @@ KNet Console is the web interface for the KNet base. It cannot be installed on s
 
 Explore devices and topology, run diagnostics and speed tests, review history and manage supported dual-WAN, filtering and forwarding settings.
 
-<!-- TODO: ![overview](docs/assets/overview.png) -->
-<!-- TODO: ![topology](docs/assets/topology.png) -->
-<!-- TODO: ![diagnostics](docs/assets/diagnostics.png) -->
+![Network overview and live throughput](docs/assets/overview.png)
+
+![Network topology with dual WAN, access points, and clients](docs/assets/topology.png)
+
+![Completed network diagnosis and check details](docs/assets/diagnostics.png)
 
 Only the Nebula MAX (SR1010) has had substantial hardware testing. Other models remain unconfirmed. Device rate limits and scheduled blocking still need hardware validation.
 

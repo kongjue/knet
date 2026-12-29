@@ -23,9 +23,11 @@ KNet Console 是 KNet 基座的网页控制台，不能安装在官方 ZTEPlus �
 - 做网络诊断、测速，查看历史记录，排查断网时间。
 - 管理双宽带、去广告和端口转发。装好代理插件后可查看出口和流量。
 
-<!-- TODO: ![overview](docs/assets/overview.png) -->
-<!-- TODO: ![topology](docs/assets/topology.png) -->
-<!-- TODO: ![diagnostics](docs/assets/diagnostics.png) -->
+![网络概览与实时吞吐](docs/assets/overview.png)
+
+![双宽带、接入点与终端的网络拓扑](docs/assets/topology.png)
+
+![完成后的网络诊断与检查明细](docs/assets/diagnostics.png)
 
 只有星云 MAX（SR1010）做过较完整的真机验证。其他机型尚未充分验证，功能取决于硬件和固件。设备限速和定时断网仍待真机验证。
 
