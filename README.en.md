@@ -5,13 +5,17 @@
   <img src="docs/assets/mark.svg" width="56" alt="KNet">
 </picture>
 
-# KNet Console
+# KNet Console · A router dashboard for phones and computers
 
-**The web console for KNet: see your home network, manage every device, and find out why the internet is down.**
+[Features](docs/FEATURES.en.md) · [Supported models](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md) · [Installation](https://github.com/kongjue/knet/blob/main/docs/INSTALL.en.md) · [Install with AI](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.en.md) · [AI adaptation guide](https://github.com/kongjue/knet/blob/main/docs/ADAPT-WITH-AI.en.md) · [Contribute](CONTRIBUTING.md)
 
-It runs on the [KNet base](https://github.com/kongjue/knet). It cannot be installed on its own. It works on phones and computers, in Chinese and English, light and dark.
+**See your home network in a browser without reflashing your router.**
 
-> **KNet Console 0.8.1, not publicly released.** There is no download yet and the source has not been uploaded.
+Follow a connection from a WAN port to an individual device on the network map. If things slow down, open the device to see its traffic and set a limit. After an outage, look back at what happened to each connection.
+
+We’re starting with ZTE routers and have tested the Nebula MAX (SR1010). Help us support more models by checking port layouts, adding device icons or testing the interface on different screens.
+
+> **Private preview.** No public downloads yet. Hardware testing is limited to [one model and firmware version](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md).
 
 ## What it does
 

@@ -5,13 +5,17 @@
   <img src="docs/assets/mark.svg" width="56" alt="KNet">
 </picture>
 
-# KNet Console
+# KNet Console · 手机和电脑都好用的路由器管理面板
 
-**KNet 的网页控制台：看清家里的网络，管好每台设备，断网时知道问题出在哪。**
+[功能一览](docs/FEATURES.md) · [适配机型](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md) · [安装教程](https://github.com/kongjue/knet/blob/main/docs/INSTALL.md) · [AI 安装](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.md) · [AI 适配指引](https://github.com/kongjue/knet/blob/main/docs/ADAPT-WITH-AI.md) · [参与开发](CONTRIBUTING.md)
 
-它装在 [KNet 基座](https://github.com/kongjue/knet) 上使用，不能单独安装。支持手机和电脑、中文和英文、深色和浅色。
+**不用刷机，打开浏览器就能看清家里的网络。**
 
-> **KNet Console 0.8.1，尚未公开发布。** 现在还没有下载地址，源码也没有上传。
+从宽带到网口，再到每一台设备，一张拓扑图就能看清它们怎么连。发现网速变慢，点开设备就能看流量、设限速。遇到断网，还能回看故障前后的线路状态。
+
+我们从中兴路由器开始，目前已在星云 MAX（SR1010）上实测。欢迎开发者一起适配更多机型，补充网口布局、设备图标和不同屏幕下的显示效果。
+
+> **内测中，暂无公开下载。** 安装前请先核对[机型和固件版本](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
 
 ## 能做什么
 
