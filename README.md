@@ -52,7 +52,7 @@
 > [!IMPORTANT]
 > **必须搭配 KNet 基座使用：** 本仓库是日常使用的 **Web 管理面板**，**必须安装在配套的 [KNet 基座（kongjue/knet）](https://github.com/kongjue/knet) 上运行**，不能单独安装，也不支持原厂固件或其他系统。基座提供底层能力接口与 120 秒界面试用保护，日常请成套安装与升级：**先装/升基座，再装/升面板**。
 >
-> **准备公开发布（0.8.2）。** 安装前请先核对 [机型和固件版本](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
+> **已公开发布 [v0.8.2](https://github.com/kongjue/knet-console/releases/latest)。** 安装前请先核对 [机型和固件版本](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
 
 ---
 

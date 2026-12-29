@@ -52,7 +52,7 @@ We’re starting with ZTE routers and have tested the Nebula MAX (ZXSLC SR1010).
 > [!IMPORTANT]
 > **Requires the KNet base:** This repository is the everyday **web dashboard** and **must run on top of its companion [KNet base (kongjue/knet)](https://github.com/kongjue/knet/blob/main/README.en.md)**. It cannot be installed standalone or on stock firmware. The base provides the capabilities API and 120-second interface trial rollback—always install and update them as a matching pair (**base first, then console**).
 >
-> **Release candidate (0.8.2).** Hardware testing is currently limited to [one model and firmware version](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md).
+> **Released: [v0.8.2](https://github.com/kongjue/knet-console/releases/latest).** Hardware testing is currently limited to [one model and firmware version](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md).
 
 ---
 
