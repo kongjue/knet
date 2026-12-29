@@ -54,7 +54,7 @@ KNet 装在路由器的扩展分区，可以卸载。安装前，工具箱会备
 > [!IMPORTANT]
 > **基座与面板配套使用：** 本仓库是 **KNet 基座**（运行在路由器上的底层服务、能力接口与内置救援页），日常图形管理界面由配套仓库 **[KNet Console（管理面板）](https://github.com/kongjue/knet-console)** 提供。只装基座时只有救援页，日常使用请成套安装：**先装基座，再在救援页装面板**；升级也按先基座、后面板的顺序。
 >
-> **准备公开发布（0.8.2）。** 安装前请先核对 [机型和固件版本](docs/COMPATIBILITY.md)。
+> **已公开发布 [v0.8.2](https://github.com/kongjue/knet/releases/latest)。** 安装前请先核对 [机型和固件版本](docs/COMPATIBILITY.md)。
 
 ---
 

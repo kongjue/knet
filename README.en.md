@@ -54,7 +54,7 @@ KNet runs on the router’s extension partition. You can uninstall it or update 
 > [!IMPORTANT]
 > **Base + Console work together as a pair:** This repository is the **KNet base** (the core router service, capabilities API and built-in rescue page). The everyday web dashboard lives in its companion repository, **[KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md)**. Without the console you only have the rescue page—install and update them as a matching pair (**base first, then console**).
 >
-> **Release candidate (0.8.2).** Hardware testing is currently limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
+> **Released: [v0.8.2](https://github.com/kongjue/knet/releases/latest).** Hardware testing is currently limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
 
 ---
 
