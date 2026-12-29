@@ -7,47 +7,101 @@
 
 # KNet Console
 
-KNet Console 是 KNet 基座的网页控制台，不能安装在官方 ZTEPlus 上。
+**KNet 的网页控制台：看清家里的网络，管好每台设备，断网时知道问题出在哪。**
 
-**KNet 0.8.0 · 尚未公开发布**
+它装在 [KNet 基座](https://github.com/kongjue/knet) 上使用，不能单独安装，也不支持官方 ZTEPlus。支持手机和电脑、中文和英文、深色和浅色。
 
-| 仓库 | 用途 |
-| --- | --- |
-| knet | 必需的路由器基座，内置救援页 |
-| knet-console | 单独安装的日常管理界面，依赖 KNet 基座 |
-| knet-proxy | 可选的代理插件，仅接管 IPv4 TCP |
+> **KNet Console 0.8.1，尚未公开发布。** 现在还没有下载地址，源码也没有上传。
 
 ## 能做什么
 
-- 从网络总览查看端口和宽带状态，在拓扑图中找到设备、修改备注。
-- 做网络诊断、测速，查看历史记录，排查断网时间。
-- 管理双宽带、去广告和端口转发。装好代理插件后可查看出口和流量。
+### 看清家里的网络
 
-![网络概览与实时吞吐](docs/assets/overview.png)
+首页看宽带状态、实时网速和正在用网的设备。机身图标出每个网口接了什么，拓扑图画出主路由、子路由和设备怎么连。时光机可以回看之前发生过什么。
 
-![双宽带、接入点与终端的网络拓扑](docs/assets/topology.png)
+![网络概览与实时网速](docs/assets/overview.png)
 
-![完成后的网络诊断与检查明细](docs/assets/diagnostics.png)
+![双宽带、子路由和设备的拓扑图](docs/assets/topology.png)
 
-只有星云 MAX（SR1010）做过较完整的真机验证。其他机型尚未充分验证，功能取决于硬件和固件。设备限速和定时断网仍待真机验证。
+### 管好每台设备
 
-## 安装和更新
+给单台设备设限速、定时断网和每日流量配额，需要时一键放行 30 分钟。还能改名、写备注，看实时速率和访问记录。
 
-安装前请备份路由器配置，保留可用的旧包。KNet 暂无一键安装器。首次开通访问权限请参阅 [ZTEPlus](https://github.com/MiohalationM/zteplus) 上游文档。
+![给孩子的平板设置限速和定时断网](docs/assets/device-policy.png)
 
-1. 在上游工具箱中手动选择适配机型的 **KNet 基座包**。
-2. 打开基座管理地址，在救援页设置密码或登录，上传 `knet-console-0.8.0.kpkg` 并开始试用。界面加载成功后自动确认，120 秒内未确认会退回原界面或救援页。
-3. 需要代理时，在插件管理中本地导入 `zteclash-1.0.5-arm64.kpkg`，配置后再启用。
+### 去广告，误拦了也好处理
 
-更新时先升级基座，再导入新版界面并试用，插件单独更新。界面和插件使用 `.kpkg`，也兼容 `.rpkg`。KNet 自有更新源和精选插件清单仍在计划中。
+看今天拦了多少、拦得最多的域名和设备。哪台设备被误拦，就只给它暂停过滤，到时间自动恢复。
 
-## 界面打不开怎么办
+![DNS 过滤总览](docs/assets/dns.png)
 
-把管理地址的路径换成 `/ui/rescue`，只让当前浏览器进入救援页。登录后查看退回原因，重新安装界面或退回上一版。若刚装过插件，可先停用全部插件排查。访问 `/ui/default` 恢复默认界面。救援页也打不开时，先检查本地连接和基座是否运行。
+### 断网了，一键查原因
+
+一次检查宽带、DNS 和代理，逐项给出结果和结论。也可以对每条宽带单独测速。
+
+![网络诊断结果和检查明细](docs/assets/diagnostics.png)
+
+### 放心更新
+
+基座、界面和代理插件分开更新，更新前自动备份。新界面先试用再确认，不行就退回上一版。
+
+此外还有双宽带设置、端口转发、地址分配和插件管理。装了 [KNet Proxy](https://github.com/kongjue/knet-proxy) 后，还能管理代理出口、节点和规则。每项的用法和限制见 [功能说明](docs/FEATURES.md)。
+
+截图里的设备和数据都是演示数据。
+
+## KNet 由三部分组成
+
+| 部分 | 仓库 | 必需 | 依赖 | 版本 | 许可 |
+| --- | --- | --- | --- | --- | --- |
+| 基座 | [kongjue/knet](https://github.com/kongjue/knet) | 必需 | 星云 MAX；用 knet 仓库 `companion/` 里的工具箱安装 | 0.8.1（兼容版本 2.3.7） | GPL-3.0 |
+| 控制台 | [kongjue/knet-console](https://github.com/kongjue/knet-console)（**当前仓库**） | 建议，不装只有救援页 | 基座，兼容版本不低于 2.3.7，接口约定 1.x | 0.8.1 | MITNC-1.0（源码可见） |
+| 代理插件 | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | 可选 | 基座，兼容版本不低于 2.2.0；ARM64 | 1.0.5（包内编号 `zteclash`） | GPL-3.0-only |
+
+按 基座 → 控制台 → 代理插件 的顺序安装，更新也按这个顺序。请搭配同一批的版本：基座 0.8.1、控制台 0.8.1、代理插件 1.0.5。
+
+## 适配
+
+| 机型 | 状态 |
+| --- | --- |
+| 星云 MAX（ZXSLC SR1010），固件 V1.0.0.2B7.8000 | 开发和试用机型，有专门的机身图 |
+| 其他机型 | 未测试，显示通用机身图 |
+
+控制台跟着基座走，基座不支持的机型控制台也不支持。完整说明见 [knet 适配说明](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
+
+## 安装
+
+先装好 KNet 基座，再在救援页上传 `knet-console-0.8.1.kpkg`，点“试用并启用”。界面加载成功后自动确认，120 秒内没确认会退回。完整步骤见 [knet 安装说明](https://github.com/kongjue/knet/blob/main/docs/INSTALL.md)。想让 AI 助手陪你装，见 [用 AI 安装](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.md)。
+
+更新在“面板设置 → 更新”里，先升级基座，再更新界面。
+
+## 验证情况
+
+2026-12-29，维护者在一台星云 MAX（SR1010）上做了真机测试：
+
+- **通过**：安装和试用确认、在网页里更新到 0.8.1、双宽带状态显示、首页只显示未恢复的异常、单台设备下载限速和定时断网。
+- **未在真机上测**：上传限速、每日配额、试用超时退回、双宽带自动故障切换。
+
+其余功能用模拟数据或单元测试试过，没有逐项做真机测试。
+
+## 和上游相比，我们新增或改了什么
+
+界面基于 [HomeLab OS](https://github.com/imetn/homelab-os)（提交 `a8f4757`）。KNet 把后端换成了 KNet 基座，新写了 DNS 与过滤、网络诊断、防火墙、插件管理、软件更新等页面，重写了代理面板（对接 ZTEClash）、设备管控和双宽带，加了 SR1010 机身图和 `.kpkg` 试用。HomeLab OS 原有的界面框架、拓扑、户型图、时光机等不算在内。清单见 [功能说明](docs/FEATURES.md#和上游相比knet-新增或改了什么)，改动说明见 [NOTICE](NOTICE.md) 第 2 节。
+
+## 救援
+
+界面打不开时，把地址路径换成 `/ui/rescue` 进救援页，可以退回旧界面或重装。处理完访问 `/ui/default`。详见 [knet 安装说明](https://github.com/kongjue/knet/blob/main/docs/INSTALL.md#9-出问题怎么办)。
+
+## 常见问题
+
+**能装在官方 ZTEPlus 上吗？**　不支持。界面依赖 KNet 基座的能力接口和试用机制，只在 KNet 基座上测过。
+
+**为什么有的页面不见了？**　控制台按基座报告的能力显示页面。硬件或固件做不到的功能会隐藏，没打开的会提示怎么打开。
+
+**手机能用吗？**　能，手机版布局来自 HomeLab OS。
 
 ## 从源码构建
 
-使用 Node.js 和 pnpm。独立打包时，先在基座的 `src/zteplus` 下运行 `go build ./cmd/rpkg`，将环境变量 `RPKG_BIN` 设为生成的工具的绝对路径。开发密钥保存在 `.keys/`，包输出到 `release/`。
+**源码尚未上传。** 上传后需要 Node.js 和 pnpm。独立打包时，先在基座的 `src/zteplus` 下运行 `go build ./cmd/rpkg`，把环境变量 `RPKG_BIN` 设为生成的工具的绝对路径。开发密钥放在 `.keys/`，包输出到 `release/`。
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -55,16 +109,30 @@ pnpm run build
 pnpm run pack
 ```
 
-## 源码目录
+源码目录：`src/features/` 是各功能页面，`src/engine/` 对接基座，`mock/` 和 `demo/` 是演示数据，`package/` 和 `scripts/` 用于打包。
 
-`src/features/` 放各功能页面，`src/engine/` 对接基座，`mock/` 和 `demo/` 用于演示，`package/` 和 `scripts/` 用于打包。
+## 致谢
 
-## 许可与来源
+- [HomeLab OS](https://github.com/imetn/homelab-os)，Ethan Zhao 及贡献者，MITNC-1.0。控制台的界面、交互和大部分页面框架来自它。
+- ZTEPlus 2.3.7，MiohalationM 及贡献者，GPL-3.0。控制台对接的 KNet 基座是它的修改版，见 [knet 的致谢](https://github.com/kongjue/knet#致谢)。
+- [Kubai Icons](https://github.com/kubai087/kubai-icons)，MIT，界面图标。
+- [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass)，Bilal Abdullah Gürşen，MIT，玻璃效果组件。
+- [React](https://github.com/facebook/react)、[Vite](https://github.com/vitejs/vite)、[Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)，MIT。
+- [Natural Earth](https://www.naturalearthdata.com/)，公有领域，代理页的世界地图轮廓。
 
-基于 [HomeLab OS](https://github.com/imetn/homelab-os) · Ethan Zhao 及贡献者 · MITNC-1.0 · [LICENSE](LICENSE)
+界面布局风格受 UniFi OS 启发，本项目与 Ubiquiti 没有任何关系。依赖和素材的完整清单见 [NOTICE](NOTICE.md)。
 
-本项目为源码可见软件，受许可证第 2 节限制。详见 [NOTICE](NOTICE.md)。界面布局风格受 UniFi OS 启发。
+## 许可
 
-## 安全与免责
+本项目按 [MITNC-1.0](LICENSE) 发布，这是从 HomeLab OS 继承的许可。
 
-仅用于自己的设备。安装前备份，管理入口只对可信网络开放。错误配置可能造成断网或设置丢失，风险由使用者承担。本项目为非官方项目，与中兴、Ubiquiti 及各上游作者均无关联，也未获其授权或认可。
+- 它属于“源码可见”许可，不是 OSI 认可的通用开源许可。
+- 条款大体和 MIT 相同，可以使用、修改和分发。
+- 第 2 节把 Anthropic, PBC 及其关联方（包括它们的自动化系统）排除在外，不向它们授予任何权利。
+- 再分发或修改时，必须完整保留许可全文，包括第 2 节。
+
+以上是概括，不是法律意见，以 [LICENSE](LICENSE) 原文为准。第三方来源和许可见 [NOTICE](NOTICE.md)。
+
+## 免责
+
+只在自己的设备上使用。安装前备份，管理入口只对可信网络开放。配置错误可能造成断网或设置丢失，风险由使用者承担。本项目是非官方项目，与中兴、Ubiquiti 及各上游作者都没有关联，也没有得到他们的授权或认可。
