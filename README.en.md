@@ -9,7 +9,7 @@
 
 **The web console for KNet: see your home network, manage every device, and find out why the internet is down.**
 
-It runs on the [KNet base](https://github.com/kongjue/knet). It cannot be installed on its own and does not support stock ZTEPlus. It works on phones and computers, in Chinese and English, light and dark.
+It runs on the [KNet base](https://github.com/kongjue/knet). It cannot be installed on its own. It works on phones and computers, in Chinese and English, light and dark.
 
 > **KNet Console 0.8.1, not publicly released.** There is no download yet and the source has not been uploaded.
 
@@ -83,10 +83,6 @@ On 2026-12-29 the maintainer tested these on one 星云 MAX (SR1010):
 
 Other features were tried with demo data or unit tests, and were not tested one by one on hardware.
 
-## What we added or changed compared with upstream
-
-The interface is based on [HomeLab OS](https://github.com/imetn/homelab-os) (commit `a8f4757`). KNet replaced the backend with the KNet base, wrote new pages for DNS & filtering, diagnosis, firewall, plugins and software updates, rewrote the proxy panel (for ZTEClash), device control and dual WAN, and added the SR1010 chassis and `.kpkg` trials. HomeLab OS's own interface framework, topology, floor plan and time machine are not counted. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream) and section 2 of the [NOTICE](NOTICE.md).
-
 ## Recovery
 
 If the interface does not open, change the path to `/ui/rescue` for the recovery page, where you can restore the old interface or reinstall. Open `/ui/default` when done. See [knet installation](https://github.com/kongjue/knet/blob/main/docs/INSTALL.en.md#9-when-something-goes-wrong).
@@ -97,7 +93,7 @@ If the interface does not open, change the path to `/ui/rescue` for the recovery
 
 **Why are some pages missing?** The console shows pages according to the capabilities the base reports. Features the hardware or firmware cannot do are hidden; features that are off show how to turn them on.
 
-**Does it work on a phone?** Yes. The phone layout comes from HomeLab OS.
+**Does it work on a phone?** Yes. It has its own phone layout.
 
 ## Build from source
 
@@ -110,6 +106,10 @@ pnpm run pack
 ```
 
 Layout: `src/features/` holds the pages, `src/engine/` talks to the base, `mock/` and `demo/` hold demo data, and `package/` and `scripts/` do the packaging.
+
+## Origins and changes
+
+The interface is based on [HomeLab OS](https://github.com/imetn/homelab-os) (commit `a8f4757`). KNet replaced the backend with the KNet base, wrote new pages for DNS & filtering, diagnosis, firewall, plugins and software updates, rewrote the proxy panel (for ZTEClash), device control and dual WAN, and added the SR1010 chassis and `.kpkg` trials. HomeLab OS's own interface framework, topology, floor plan and time machine are not counted. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream) and section 2 of the [NOTICE](NOTICE.md).
 
 ## Acknowledgements
 

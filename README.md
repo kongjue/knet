@@ -9,7 +9,7 @@
 
 **KNet 的网页控制台：看清家里的网络，管好每台设备，断网时知道问题出在哪。**
 
-它装在 [KNet 基座](https://github.com/kongjue/knet) 上使用，不能单独安装，也不支持官方 ZTEPlus。支持手机和电脑、中文和英文、深色和浅色。
+它装在 [KNet 基座](https://github.com/kongjue/knet) 上使用，不能单独安装。支持手机和电脑、中文和英文、深色和浅色。
 
 > **KNet Console 0.8.1，尚未公开发布。** 现在还没有下载地址，源码也没有上传。
 
@@ -83,10 +83,6 @@
 
 其余功能用模拟数据或单元测试试过，没有逐项做真机测试。
 
-## 和上游相比，我们新增或改了什么
-
-界面基于 [HomeLab OS](https://github.com/imetn/homelab-os)（提交 `a8f4757`）。KNet 把后端换成了 KNet 基座，新写了 DNS 与过滤、网络诊断、防火墙、插件管理、软件更新等页面，重写了代理面板（对接 ZTEClash）、设备管控和双宽带，加了 SR1010 机身图和 `.kpkg` 试用。HomeLab OS 原有的界面框架、拓扑、户型图、时光机等不算在内。清单见 [功能说明](docs/FEATURES.md#和上游相比knet-新增或改了什么)，改动说明见 [NOTICE](NOTICE.md) 第 2 节。
-
 ## 救援
 
 界面打不开时，把地址路径换成 `/ui/rescue` 进救援页，可以退回旧界面或重装。处理完访问 `/ui/default`。详见 [knet 安装说明](https://github.com/kongjue/knet/blob/main/docs/INSTALL.md#9-出问题怎么办)。
@@ -97,7 +93,7 @@
 
 **为什么有的页面不见了？**　控制台按基座报告的能力显示页面。硬件或固件做不到的功能会隐藏，没打开的会提示怎么打开。
 
-**手机能用吗？**　能，手机版布局来自 HomeLab OS。
+**手机能用吗？**　能，有专门的手机版布局。
 
 ## 从源码构建
 
@@ -110,6 +106,10 @@ pnpm run pack
 ```
 
 源码目录：`src/features/` 是各功能页面，`src/engine/` 对接基座，`mock/` 和 `demo/` 是演示数据，`package/` 和 `scripts/` 用于打包。
+
+## 来源与改动
+
+界面基于 [HomeLab OS](https://github.com/imetn/homelab-os)（提交 `a8f4757`）。KNet 把后端换成了 KNet 基座，新写了 DNS 与过滤、网络诊断、防火墙、插件管理、软件更新等页面，重写了代理面板（对接 ZTEClash）、设备管控和双宽带，加了 SR1010 机身图和 `.kpkg` 试用。HomeLab OS 原有的界面框架、拓扑、户型图、时光机等不算在内。清单见 [功能说明](docs/FEATURES.md#和上游相比knet-新增或改了什么)，改动说明见 [NOTICE](NOTICE.md) 第 2 节。
 
 ## 致谢
 
