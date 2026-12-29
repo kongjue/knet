@@ -57,12 +57,12 @@ Install in the order base → console → proxy plugin, and update in the same o
 | Model | KNet |
 | --- | --- |
 | 星云 MAX (ZXSLC SR1010), firmware V1.0.0.2B7.8000 | Development and trial model |
-| 星云 MAX PoE (ZXSLC SR1010_P) | Untested; upstream says it uses the same board |
-| Other full models registered by upstream | Untested; this does not mean they work |
+| 星云 MAX PoE (ZXSLC SR1010_P) | Untested; reported to use the same board |
+| Other full models | Untested; this does not mean they work |
 | Lite models (SR6110, SR6211, E2631) | Not supported |
 | Toolbox-only models (SR6001_T, E2631_T) | Not supported |
 
-See [Compatibility](docs/COMPATIBILITY.en.md) for the models upstream registered and its results, the hardware each feature needs, and known limits. The console and the proxy plugin follow the base.
+See [Compatibility](docs/COMPATIBILITY.en.md) for the full model list, the hardware each feature needs, and known limits. The console and the proxy plugin follow the base.
 
 ## Install
 
@@ -108,10 +108,6 @@ On 2026-12-29 the maintainer tested these on one 星云 MAX (SR1010):
 
 Other features have unit tests or were tried with demo data, and were not tested one by one on hardware.
 
-## What KNet added or changed compared with upstream
-
-The KNet base is a modified version of ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0). KNet removed the web panel built into upstream. It added the interface trial and rescue page listed above, the capabilities API, pre-change snapshots, a built-in dual WAN engine, device controls, network history and diagnostics, and it changed the update signature and the package format. Encrypted DNS, domain filtering, the plugin platform, safe mode and configuration snapshots came from upstream and are not counted here. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream).
-
 ## Rescue
 
 When the interface will not open, change the address path to `/ui/rescue`. Only the current browser switches to the rescue page. After logging in you can see why the interface was rolled back, reinstall or roll back the interface, restore settings, and disable all plugins. When you are done, visit `/ui/default`. If even the rescue page will not open, use the toolbox's "网络与插件救援". See [Install, section 9](docs/INSTALL.en.md#9-when-something-goes-wrong).
@@ -143,6 +139,10 @@ xz -T0 -9e --check=crc32 -k dist-sr1010/zteplus
 ```
 
 Source layout: `src/zteplus/` holds the Go service, the rescue page and the packaging tools. `companion/` is the toolbox. `hot/` holds development deploy scripts. `docs/console-contract/` is the contract between the base and the interface.
+
+## Origins and changes
+
+The KNet base is a modified version of ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0). KNet removed the web panel built into upstream. It added the interface trial and rescue page listed above, the capabilities API, pre-change snapshots, a built-in dual WAN engine, device controls, network history and diagnostics, and it changed the update signature and the package format. Encrypted DNS, domain filtering, the plugin platform, safe mode and configuration snapshots came from upstream and are not counted here. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream).
 
 ## Acknowledgements
 
