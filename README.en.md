@@ -32,9 +32,12 @@
 
 <br>
 
-<img src="docs/assets/overview.png" width="880" alt="Network overview and live speeds">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-dark.png">
+  <img src="docs/assets/overview-light.png" width="880" alt="KNet Console network overview, port status, live throughput and DNS filtering">
+</picture>
 <br>
-<sub>Network overview, port status, live throughput and DNS filtering at a glance (demo data)</sub>
+<sub>Network overview, port status, live throughput and DNS filtering at a glance (auto light/dark theme, demo data)</sub>
 
 </div>
 
@@ -55,52 +58,123 @@ We’re starting with ZTE routers and have tested the Nebula MAX (ZXSLC SR1010).
 
 ## What it does
 
-### 🌐 See your home network
+### 🧰 3-Step No-Reflash Toolbox (KNet-Tool) & AI-Guided Setup
 
-The overview shows broadband status, live speeds and active devices. The chassis view shows what is plugged into each port, and the topology shows how the router, sub-routers and devices connect. The time machine lets you look back at past events.
+- **Stock firmware & hardware offload kept intact:** Does not touch stock system partitions and preserves stock Wi-Fi and hardware forwarding. All changes stay on reversible extension partitions and config tables, so you can uninstall or restore stock at any time.
+- **Mandatory cold backup & security hardening:** Enforces a verified cold backup of stock configuration before writing; sets up persistent public-key SSH in one click while disabling plaintext Telnet and silent updates.
+- **AI-guided local wizard:** AI assistants can launch the local installer via the zero-argument `knet_open_installer` tool, keeping passwords and write confirmations strictly in the local window.
 
-### 🎛️ Manage each device
+### 🛡️ Hard to Break: Interface Trial, Auto Snapshots & Built-in Rescue
 
-Set a speed limit, a scheduled cut-off and a daily data quota per device, and allow it again for 30 minutes with one click. You can also rename devices, add notes, and see live rates and site history.
+- **120-second interface trial:** Base and dashboard are separated. A new interface starts in trial mode, is kept once loaded, and rolls back automatically if unconfirmed within 120 seconds—changing the UI cannot lock you out.
+- **Automatic pre-change snapshots:** Settings are backed up before every base upgrade, plugin install, or dashboard switch; if backup fails, KNet asks before proceeding.
+- **Built-in `/ui/rescue` page:** Even when the main dashboard fails to open, you can log in to the standalone rescue page to check rollback reasons, reinstall or roll back the UI, restore settings, disable all plugins, or revert to the previous base.
 
-### 🛡️ Block ads, and fix false positives quickly
+### 🌐 Full-Visibility Dashboard (Desktop & Mobile, Light & Dark)
 
-See how much was blocked today, and which domains and devices were blocked most. If one device is affected by mistake, pause filtering for that device only and it resumes on time.
+- **See your entire network clearly:** Dedicated desktop and mobile layouts with automatic light/dark themes, including unbranded chassis port mapping, live Dual WAN → main router → sub-routers → client topology, home floor-plan Wi-Fi coverage map, Time Machine history, and an overview showing only unresolved alerts.
+- **Honest about capabilities:** Features the hardware or firmware cannot do are hidden automatically, and unavailable ones explain why.
+- **Pure LAN, zero telemetry:** Served entirely from the router with no cloud dependency or telemetry, so you can open and manage it even when the internet is down.
 
-### 🔍 Find out why the internet is down
+### 🎛️ Per-Device Controls & Built-in Dual-WAN Engine
 
-Check broadband, DNS and the proxy in one go, with a result for each and a conclusion. You can also run a speed test on each line.
+- **Fine-grained device policies:** Per-device upload/download speed limits, scheduled cut-offs, daily data quotas, and one-click 30-minute pass—plus device renaming, notes, live rates, and visit history.
+- **Built-in Dual-WAN engine:** Routes traffic by device, port, or weight, configures IPv4 and IPv6 separately, and fails over automatically when the primary line drops.
 
-### 🔄 Update with confidence
+### 🔒 Encrypted DNS, 16-Slot Ad Blocking & Full Home-Network Toolkit
 
-The base, interface and proxy plugin update separately, with a backup first. A new interface is tried before it is kept, and you can go back to the previous version.
+- **Encrypted DNS & 16-slot ad blocking:** Concurrent DoT/DoH upstream latency testing for best-server selection; 16-slot rule-based ad blocking with IPv6 leak prevention and flash-budget protection, per-device temporary bypass, and custom Hosts.
+- **Full-path diagnostics & home network tools:** One-click end-to-end network diagnosis (broadband, DNS, and proxy with clear conclusions) and per-line speed tests, plus firewall & port forwarding, DHCP static leases, Wake-on-LAN (WOL), LAN SideStore auto-refresh, and clock sync.
 
-There are also dual WAN settings, port forwarding, address assignment and plugin management. With [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) installed you can manage proxy exits, nodes and rules. See [Features](docs/FEATURES.en.md) for usage and limits.
+### 🧩 Hot-Load `.kpkg` Plugins, 3-Part Online Updates & Native AI (MCP)
+
+- **Reboot-free `.kpkg` plugins & optional proxy:** Install or disable plugins without rebooting; add the optional [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) plugin to manage routing rules, nodes, and exits in the console.
+- **3-part independent online updates & USB archiving:** Update base, console, and proxy separately with Ed25519 signature verification, anti-downgrade protection, and CN mirror fallback; attach USB storage for config backups and log archiving.
+- **Native LAN AI (MCP):** Built-in LAN MCP interface for read-only diagnostics and tiered network tuning.
+
+See [Features](docs/FEATURES.en.md) for usage and limits.
+
+---
+
+## Screenshots
+
+### Mobile view
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/assets/topology.png" alt="Topology with two broadband lines, sub-routers and devices"><br>
-      <sub>Topology with dual WAN, sub-routers and devices</sub>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-overview.png"><img src="docs/assets/mobile-overview.png" alt="Mobile network overview"></a><br>
+      <sub>Network overview</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/assets/device-policy.png" alt="Speed limit and scheduled cut-off for a child's tablet"><br>
-      <sub>Per-device speed limit, schedule and daily data quota</sub>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-policy.png"><img src="docs/assets/mobile-policy.png" alt="Mobile device speed limits and schedules"></a><br>
+      <sub>Device policy</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/assets/dns.png" alt="DNS filtering overview"><br>
-      <sub>DNS filtering overview and per-device pause</sub>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-dns.png"><img src="docs/assets/mobile-dns.png" alt="Mobile encrypted DNS and ad blocking"></a><br>
+      <sub>DNS & ad blocking</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/assets/diagnostics.png" alt="Network diagnosis results and details"><br>
-      <sub>One-click network diagnosis and check details</sub>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-topology.png"><img src="docs/assets/mobile-topology.png" alt="Mobile live network topology"></a><br>
+      <sub>Topology</sub>
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>Devices and figures in the screenshots are demo data</sub></p>
+### Desktop highlights
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/topology.png"><img src="docs/assets/topology.png" alt="Live topology with dual WAN, sub-routers and devices"></a><br>
+      <sub>Dual WAN, main router, sub-routers &amp; live client topology</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/device-policy.png"><img src="docs/assets/device-policy.png" alt="Per-device speed limit, scheduled cut-off and daily quota"></a><br>
+      <sub>Per-device speed limit, schedule &amp; daily data quota</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/dns.png"><img src="docs/assets/dns.png" alt="Encrypted DNS and 16-slot ad blocking overview"></a><br>
+      <sub>Encrypted DNS, 16-slot ad blocking &amp; per-device bypass</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/diagnostics.png"><img src="docs/assets/diagnostics.png" alt="One-click network diagnosis results and check details"></a><br>
+      <sub>One-click full-path diagnosis &amp; per-line speed test</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>More desktop screenshots (Chassis Ports / Software Updates / Plugins / Time Machine)</b></summary>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/ports.png"><img src="docs/assets/ports.png" alt="Unbranded chassis port mapping"></a><br>
+      <sub>Unbranded chassis port mapping</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/update.png"><img src="docs/assets/update.png" alt="Independent 3-part online updates"></a><br>
+      <sub>Independent 3-part online updates</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/plugins.png"><img src="docs/assets/plugins.png" alt="Hot-load .kpkg plugin management"></a><br>
+      <sub>Hot-load .kpkg plugin management</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/timeline.png"><img src="docs/assets/timeline.png" alt="Time Machine event history"></a><br>
+      <sub>Time Machine event history</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+<p align="center"><sub>Devices and figures in the screenshots are demo data; click any image to zoom</sub></p>
 
 ---
 
@@ -122,6 +196,21 @@ Router stock firmware (kept intact)
 | **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: rule-based proxy add-on | Pairs with **KNet base 0.8.x** (ARM64); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
 
 Install and update in the order **base → console → proxy plugin**. Match product versions as a batch: base `0.8.2`, console `0.8.2`, proxy plugin `1.0.5`. (Internal plugin compatibility versions inside package manifests are satisfied automatically by the base.)
+
+---
+
+## Contributing: Which repository?
+
+Choose the right repository before opening an Issue or Pull Request:
+
+| What you are changing / reporting | Repository |
+| --- | --- |
+| UI styling, layouts, mobile responsiveness, chassis/port diagrams, translations, demo/mock data | [kongjue/knet-console](https://github.com/kongjue/knet-console) (**this repository**) |
+| Router backend service, capabilities API, dual-WAN engine, speed-limit/cut-off enforcement, DNS & ad blocking, plugin host, signed online updates, built-in rescue page (`/ui/rescue`), installer toolbox (`KNet-Tool`), new model adaptation | [kongjue/knet](https://github.com/kongjue/knet) |
+| Traffic-splitting proxy core and automatic rule updates | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) |
+
+- **Cross-repository changes:** Update `docs/console-contract/` and the backend implementation in [kongjue/knet](https://github.com/kongjue/knet) first, then open the matching frontend PR in [kongjue/knet-console](https://github.com/kongjue/knet-console) and cross-link both PRs.
+- **Not sure where to file?** Open an Issue in [kongjue/knet](https://github.com/kongjue/knet/issues) first and maintainers will triage it. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ---
 

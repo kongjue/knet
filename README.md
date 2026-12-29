@@ -32,9 +32,12 @@
 
 <br>
 
-<img src="docs/assets/overview.png" width="880" alt="网络概览与实时网速">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-dark.png">
+  <img src="docs/assets/overview-light.png" width="880" alt="KNet Console 网络概览、网口状态、实时吞吐与 DNS 过滤">
+</picture>
 <br>
-<sub>网络概览、网口状态、实时吞吐与 DNS 过滤状态一览（演示数据）</sub>
+<sub>网络概览、网口状态、实时吞吐与 DNS 过滤状态一览（自动跟随深浅主题，演示数据）</sub>
 
 </div>
 
@@ -55,52 +58,123 @@
 
 ## 能做什么
 
-### 🌐 看清家里的网络
+### 🧰 免刷机三步安装工具箱（KNet-Tool）与 AI 引导
 
-首页看宽带状态、实时网速和正在用网的设备。机身图标出每个网口接了什么，拓扑图画出主路由、子路由和设备怎么连。时光机可以回看之前发生过什么。
+- **保留原厂固件与硬件加速：** 不动原厂系统分区，完整保留原厂 Wi-Fi 与硬件转发；所有改动落在可逆的扩展分区与配置表中，随时可卸载或还原原厂。
+- **强制冷备校验与安全加固：** 必须完成原厂配置冷备与校验后才会继续；一键固化持久公钥 SSH，同步关闭明文 Telnet 与静默升级。
+- **AI 引导本机向导：** 支持 AI 助手通过无参数 `knet_open_installer` 打开本机向导，密码输入与写入确认留在本机窗口完成，不向 AI 泄露凭据。
 
-### 🎛️ 管好每台设备
+### 🛡️ 不怕改坏：界面试用、自动快照与内置救援页
 
-给单台设备设限速、定时断网和每日流量配额，需要时一键放行 30 分钟。还能改名、写备注，看实时速率和访问记录。
+- **120 秒界面试用保护：** 基座与面板分离，新界面先试用，加载成功才算数，120 秒未确认自动退回，换界面不会把自己锁在外面。
+- **改动前自动快照：** 升级基座、装插件、换界面前自动备份当前设置，保存不成会先提示确认。
+- **内置独立 `/ui/rescue` 救援页：** 面板打不开时也能登录救援页查看退回原因、重装界面、退回上一版、恢复设置或停用全部插件。
 
-### 🛡️ 去广告，误拦了也好处理
+### 🌐 全景可视化面板（桌面 & 手机，深浅双主题）
 
-看今天拦了多少、拦得最多的域名和设备。哪台设备被误拦，就只给它暂停过滤，到时间自动恢复。
+- **全网状态一屏看清：** 提供桌面与手机专属布局及深浅双主题；涵盖无品牌机身网口映射、双宽带 → 主路由 → 子路由 → 终端实时拓扑、家庭户型无线覆盖图与时光机历史回溯，首页只显示未恢复告警。
+- **不假装能用：** 根据基座上报的能力动态渲染功能，硬件或固件做不到的自动隐藏，暂时用不了的说明原因。
+- **纯局域网零遥测：** 界面与数据全在路由器本地运行，无云端依赖与遥测上报，断外网也能打开管理。
 
-### 🔍 断网了，一键查原因
+### 🎛️ 精细设备管控与内置双宽带引擎
 
-一次检查宽带、DNS 和代理，逐项给出结果和结论。也可以对每条宽带单独测速。
+- **单台设备精细管控：** 支持单台设备上传/下载限速、定时断网、每日流量配额与一键放行 30 分钟；同时支持改名、写备注，查看实时速率与访问记录。
+- **内置双宽带引擎：** 支持按设备、网口或权重分流，IPv4 与 IPv6 分开设，主线断网自动故障切换。
 
-### 🔄 放心更新
+### 🔒 加密 DNS、16 槽去广告与全套家庭网络工具
 
-基座、界面和代理插件分开更新，更新前自动备份。新界面先试用再确认，不行就退回上一版。
+- **加密 DNS 与 16 槽去广告：** DoT/DoH 加密 DNS 多上游并发测速优选；16 槽规则去广告内置 IPv6 防逃逸与闪存预算保护，支持单台设备临时关闭去广告与自定义 Hosts。
+- **诊断与常用工具一应俱全：** 一键全链路网络诊断与分线路测速；内置防火墙与端口转发、DHCP 静态分配、远程唤醒（WOL）、SideStore 局域网续签与时钟同步。
 
-此外还有双宽带设置、端口转发、地址分配和插件管理。装了 [KNet Proxy](https://github.com/kongjue/knet-proxy) 后，还能管理代理出口、节点和规则。每项的用法和限制见 [功能说明](docs/FEATURES.md)。
+### 🧩 热加载 `.kpkg` 插件、三段独立在线更新与原生 AI (MCP)
+
+- **免重启 `.kpkg` 插件与可选代理：** 网页热加载装/停插件，无需重启路由器；按需选装分流代理插件 [KNet Proxy](https://github.com/kongjue/knet-proxy)，在面板里管理节点、出口与规则。
+- **三段独立在线更新与 USB 归档：** 基座、面板、代理分开在线更新，支持 Ed25519 签名校验、防降级与国内镜像回退；支持外接 USB 存储备份与日志归档。
+- **原生局域网 AI (MCP)：** 内置局域网 MCP 接口，支持 AI 进行只读诊断与分级调优。
+
+每项的用法和限制见 [功能说明](docs/FEATURES.md)。
+
+---
+
+## 界面预览
+
+### 手机端视图
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-overview.png"><img src="docs/assets/mobile-overview.png" alt="手机端网络概览"></a><br>
+      <sub>网络概览</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-policy.png"><img src="docs/assets/mobile-policy.png" alt="手机端设备限速与定时断网"></a><br>
+      <sub>设备管控</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-dns.png"><img src="docs/assets/mobile-dns.png" alt="手机端加密 DNS 与去广告"></a><br>
+      <sub>DNS 与去广告</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="docs/assets/mobile-topology.png"><img src="docs/assets/mobile-topology.png" alt="手机端全网拓扑图"></a><br>
+      <sub>网络拓扑</sub>
+    </td>
+  </tr>
+</table>
+
+### 桌面端核心页面
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/topology.png" alt="双宽带、子路由和设备的拓扑图"><br>
-      <sub>双宽带、子路由与联网设备拓扑图</sub>
+      <a href="docs/assets/topology.png"><img src="docs/assets/topology.png" alt="双宽带、子路由与终端实时拓扑图"></a><br>
+      <sub>双宽带、主路由、子路由与终端实时拓扑</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/device-policy.png" alt="给孩子的平板设置限速和定时断网"><br>
+      <a href="docs/assets/device-policy.png"><img src="docs/assets/device-policy.png" alt="单台设备限速、定时断网与每日流量配额"></a><br>
       <sub>单台设备限速、定时断网与每日流量配额</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/dns.png" alt="DNS 过滤总览"><br>
-      <sub>DNS 过滤总览与单设备临时放行</sub>
+      <a href="docs/assets/dns.png"><img src="docs/assets/dns.png" alt="加密 DNS 与 16 槽去广告总览"></a><br>
+      <sub>加密 DNS、16 槽去广告与单设备临时放行</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/diagnostics.png" alt="网络诊断结果和检查明细"><br>
-      <sub>一键网络诊断与逐项检查明细</sub>
+      <a href="docs/assets/diagnostics.png"><img src="docs/assets/diagnostics.png" alt="一键全链路网络诊断与检查明细"></a><br>
+      <sub>一键全链路网络诊断与分线路测速</sub>
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>以上截图里的设备和数据均为演示数据</sub></p>
+<details>
+<summary><b>更多桌面端截图（机身网口 / 软件更新 / 插件管理 / 时光机）</b></summary>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/ports.png"><img src="docs/assets/ports.png" alt="机身网口状态映射"></a><br>
+      <sub>无品牌机身网口映射</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/update.png"><img src="docs/assets/update.png" alt="基座、面板与代理三段独立在线更新"></a><br>
+      <sub>基座、面板与代理三段独立更新</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/plugins.png"><img src="docs/assets/plugins.png" alt="热加载 .kpkg 插件管理"></a><br>
+      <sub>热加载 .kpkg 插件管理</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/timeline.png"><img src="docs/assets/timeline.png" alt="时光机历史事件回溯"></a><br>
+      <sub>时光机历史回溯</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+<p align="center"><sub>以上截图里的设备和数据均为演示数据，点击图片可查看大图</sub></p>
 
 ---
 
@@ -122,6 +196,21 @@
 | **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：按需扩展分流代理 | 搭配 **KNet 基座 0.8.x**（ARM64）；版本 **1.0.5**（包内编号 `zteclash`） | GPL-3.0-only |
 
 按 **基座 → 控制台 → 代理插件** 的顺序安装，更新也按这个顺序。日常只需按产品版本成套搭配：基座 `0.8.2`、控制台 `0.8.2`、代理插件 `1.0.5`。（安装包清单里的内部兼容协议版本由基座自动提供，无需用户关心。）
+
+---
+
+## 参与开发：改哪里，提哪边？
+
+提交 Issue 或 Pull Request 前，请按改动范围选择对应仓库：
+
+| 改动内容 / 问题类型 | 目标仓库 |
+| --- | --- |
+| 页面样式、布局、手机适配、机身/网口图、翻译、模拟数据 | [kongjue/knet-console](https://github.com/kongjue/knet-console)（**当前仓库**） |
+| 路由器后端服务、能力接口、双宽带、限速/断网执行、DNS/去广告、插件宿主、在线更新验签、内置救援页（`/ui/rescue`）、安装工具箱（`KNet-Tool`）、新机型适配 | [kongjue/knet](https://github.com/kongjue/knet) |
+| 分流代理核心与规则自动更新 | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) |
+
+- **跨仓库改动：** 请先在 [kongjue/knet](https://github.com/kongjue/knet) 更新 `docs/console-contract/` 与后端实现，再到 [kongjue/knet-console](https://github.com/kongjue/knet-console) 提交配套前端 PR 并互贴链接。
+- **不确定提哪边：** 统一先在 [kongjue/knet](https://github.com/kongjue/knet/issues) 开 Issue，由维护者协助分流。完整开发约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ---
 
