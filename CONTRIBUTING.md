@@ -4,4 +4,4 @@
 
 欢迎一起适配更多型号和品牌。可以先看 [AI 适配指引](docs/ADAPT-WITH-AI.md)，从核对机型资料、整理脱敏样例或补离线测试开始。反馈其他机型的结果，请按 [适配说明](docs/COMPATIBILITY.md#反馈其他机型的结果) 的清单写。
 
-源码尚未上传。上传后，在 `src/zteplus` 下运行 `go test ./...`。接口变化请同步更新 `docs/console-contract/` 的约定和示例。请区分模拟测试和真机验证，真机验证请注明机型和固件，并更新 [功能说明](docs/FEATURES.md) 里的状态。
+在 `src/zteplus` 下运行 `go test ./...`。接口变化请同步更新 `docs/console-contract/` 的约定和示例。请区分模拟测试和真机验证，真机验证请注明机型和固件，并更新 [功能说明](docs/FEATURES.md) 里的状态。

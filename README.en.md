@@ -10,7 +10,7 @@
 <h3>A better router dashboard without reflashing</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.8.1_preview-2563eb?style=flat-square" alt="Version 0.8.1 preview">
+  <img src="https://img.shields.io/badge/version-0.8.2-2563eb?style=flat-square" alt="Version 0.8.2">
   <img src="https://img.shields.io/badge/install-no_reflash_%C2%B7_stock_firmware_kept-059669?style=flat-square" alt="No reflash, stock firmware kept">
   <img src="https://img.shields.io/badge/arch-ARM64_%C2%B7_starting_with_ZTE-475569?style=flat-square" alt="ARM64, starting with ZTE">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0"></a>
@@ -51,7 +51,7 @@ KNet runs on the router’s extension partition. You can uninstall it or update 
 > [!IMPORTANT]
 > **Base + Console work together as a pair:** This repository is the **KNet base** (the core router service, capabilities API and built-in rescue page). The everyday web dashboard lives in its companion repository, **[KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md)**. Without the console you only have the rescue page—install and update them as a matching pair (**base first, then console**).
 >
-> **Private preview.** No public downloads or source yet. Hardware testing is limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
+> **Release candidate (0.8.2).** Hardware testing is currently limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
 
 ---
 
@@ -93,11 +93,11 @@ Router stock firmware (kept intact)
 
 | Part | Repository | Role & requirement | Depends on & version | License |
 | --- | --- | --- | --- | --- |
-| **Base** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service & rescue page; installed via `companion/` toolbox | Nebula MAX; version **0.8.1** (compatibility 2.3.7) | GPL-3.0 |
-| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | KNet base ≥ 2.3.7, contract 1.x; version **0.8.1** | MITNC-1.0 (source-available) |
-| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: managed inside KNet Console | KNet base ≥ 2.2.0, ARM64; version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
+| **Base** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service & rescue page; installed via `companion/` toolbox | Nebula MAX; version **0.8.2** | GPL-3.0 |
+| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | Pairs with **KNet base 0.8.x**; version **0.8.2** | MITNC-1.0 (source-available) |
+| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: managed inside KNet Console | Pairs with **KNet base 0.8.x** (ARM64); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
 
-Install and update in the order **base → console → proxy plugin**. Keep versions matched: base `0.8.1`, console `0.8.1`, proxy plugin `1.0.5`.
+Install and update in the order **base → console → proxy plugin**. Match product versions as a batch: base `0.8.2`, console `0.8.2`, proxy plugin `1.0.5`. (Internal plugin compatibility versions inside package manifests are satisfied automatically by the base.)
 
 ---
 
@@ -140,9 +140,9 @@ With the new toolbox, AI can open the local installer. You enter passwords and a
 Full steps are in [Install](docs/INSTALL.en.md). Overview:
 
 1. Check the model and firmware, write down your broadband account, and connect the computer with a cable.
-2. Use the toolbox built from this repository's `companion/` (program name `knet-tool`, no download yet) to enable access. The toolbox backs up the stock configuration first.
+2. Use the toolbox built from this repository's `companion/` (`KNet-Tool`, from Releases or built from `companion/`) to enable access. The toolbox backs up the stock configuration first.
 3. In the “安装 KNet” step, select the local base package and check the signature, version and SHA-256 before you confirm.
-4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.1.kpkg` from the companion [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md) and click "试用并启用".
+4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.2-any.kpkg` from the companion [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md) and click "试用并启用".
 5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) in the console under "面板设置 → 更新".
 
 ---
@@ -194,7 +194,7 @@ When the interface will not open, change the address path to `/ui/rescue`. Only 
 
 ## Build from source
 
-**The source has not been uploaded yet.** Once it is, run this in the source root with PowerShell and Go 1.26.12 (the toolchain set in `src/zteplus/go.mod`):
+In the repository root, run this with PowerShell and Go 1.26.12 (the toolchain set in `src/zteplus/go.mod`):
 
 ```powershell
 ./build-sr1010.ps1

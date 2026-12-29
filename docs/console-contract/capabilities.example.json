@@ -1,0 +1,160 @@
+{
+  "contract": {
+    "major": 1,
+    "minor": 0
+  },
+  "base": {
+    "name": "zteplus",
+    "version": "2.3.7",
+    "product_version": "0.8.0",
+    "upstream": "2.3.7",
+    "api_version": "v1"
+  },
+  "device": {
+    "model": "ZXSLC SR1010",
+    "board": "SR1010",
+    "chassis": "sr1010",
+    "firmware": "V1.0.0.2B7.8000",
+    "ports": [
+      {
+        "name": "eth0",
+        "role": "wan",
+        "max_speed_mbps": 2500,
+        "link_up": true
+      },
+      {
+        "name": "eth1",
+        "role": "wan2",
+        "max_speed_mbps": 2500,
+        "link_up": true
+      },
+      {
+        "name": "eth2",
+        "role": "lan",
+        "max_speed_mbps": 2500,
+        "link_up": true
+      },
+      {
+        "name": "eth3",
+        "role": "lan",
+        "max_speed_mbps": 2500,
+        "link_up": false
+      },
+      {
+        "name": "eth4",
+        "role": "lan",
+        "max_speed_mbps": 2500,
+        "link_up": false
+      }
+    ]
+  },
+  "capabilities": {
+    "ai_mcp": {
+      "state": "disabled",
+      "v": 1,
+      "reason": "not_enabled",
+      "message": "AI 接入未开启"
+    },
+    "console_ui": {
+      "state": "available",
+      "v": 1
+    },
+    "device_filter": {
+      "state": "available",
+      "v": 1
+    },
+    "device_quota": {
+      "state": "available",
+      "v": 1
+    },
+    "device_rate": {
+      "state": "disabled",
+      "v": 1,
+      "reason": "needs_password",
+      "message": "需要先填写原厂后台密码"
+    },
+    "device_schedule": {
+      "state": "available",
+      "v": 1
+    },
+    "diagnose": {
+      "state": "available",
+      "v": 1
+    },
+    "dns_filter": {
+      "state": "available",
+      "v": 1
+    },
+    "dns_optimizer": {
+      "state": "available",
+      "v": 1
+    },
+    "dual_wan": {
+      "state": "available",
+      "v": 1
+    },
+    "firewall": {
+      "state": "available",
+      "v": 1
+    },
+    "history": {
+      "state": "available",
+      "v": 1
+    },
+    "home_alerts": {
+      "state": "disabled",
+      "v": 1,
+      "reason": "not_enabled",
+      "message": "还没有设置通知渠道"
+    },
+    "mesh": {
+      "state": "available",
+      "v": 1
+    },
+    "plugins": {
+      "state": "available",
+      "v": 1
+    },
+    "proxy": {
+      "state": "available",
+      "v": 1,
+      "active": "zteclash",
+      "providers": [
+        {
+          "id": "zteclash",
+          "name": "ZTEClash",
+          "version": "1.0.5",
+          "revision": 21,
+          "adapter": "zteclash/1",
+          "installed": true,
+          "process": "running",
+          "traffic": "active",
+          "health": "healthy",
+          "autostart": true,
+          "api_base": "/api/v1/rpkg-ui/zteclash/api/",
+          "open_url": "/api/v1/rpkg-ui/zteclash/"
+        }
+      ]
+    },
+    "speedtest": {
+      "state": "available",
+      "v": 1
+    },
+    "usb_storage": {
+      "state": "disabled",
+      "v": 1,
+      "reason": "not_enabled",
+      "message": "没有绑定 USB 存储"
+    },
+    "wifi_radio": {
+      "state": "unsupported",
+      "v": 1,
+      "reason": "hardware",
+      "message": "这台路由器没有无线"
+    },
+    "wol": {
+      "state": "available",
+      "v": 1
+    }
+  }
+}

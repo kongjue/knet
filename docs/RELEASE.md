@@ -1,0 +1,64 @@
+# KNet 在线发布与回退
+
+三个仓库各发一个正式 Release。先保证路由器能匿名读取所需资源。当前私有仓库没有 Release，现有客户端没有 GitHub 私有仓库鉴权。可另设公开的发行仓库，或给基座使用自有公网 HTTPS 分发站。插件市场还依赖 GitHub API，单独给它一个静态下载地址无效。不要把令牌放进清单或镜像 URL。
+
+## 基座 · kongjue/knet
+
+1. 在仓库根目录核对 `build-sr1010.ps1` 的产品版本和兼容版本。发布公钥取自 `HOMELAB_RELEASE_PUBKEY` 或根目录 `release.pub`，内容是 32 字节 Ed25519 公钥的标准 Base64。旧设备也必须已内置同一把自有公钥。缺失、无效或与上游公钥相同都会禁用在线更新。先在离线环境保留上一版包、配置和救援入口。
+2. 用独立 PowerShell 进程构建，避免把交叉编译环境带到签名命令。构建只输出 ELF，另用 xz 压缩。先把以前的产物移入独立归档目录，确保本次输出路径空闲。每次构建记录控制台打印的 UTC 分钟构建号，同一分钟不要重复发布同一产品版本。
+
+```powershell
+pwsh -NoProfile -File ./build-sr1010.ps1
+xz -9e --check=crc32 -k dist-sr1010/zteplus
+xz -t dist-sr1010/zteplus.xz
+```
+
+3. 核对每条命令成功后再继续。下例数字仅演示格式，按实际构建输出替换。签名种子文件置于仓库外，格式与 `cmd/rpkg` 一致，32 字节种子的 64 位十六进制文本，可带 `rpkg-v1-seed ` 前缀。若构建使用了环境变量，给 `-pub` 指定与它相同的公钥文件。
+
+```powershell
+Push-Location src/zteplus
+go run ./cmd/knet-release -package ../../dist-sr1010/zteplus.xz `
+  -product-version 0.8.2 -product-build 202612291530 -version 2.3.7 `
+  -url https://github.com/kongjue/knet/releases/download/v0.8.2/zteplus.xz `
+  -notes "修复更新后界面偶尔无法加载的问题。" `
+  -key D:/offline/knet.seed -pub ../../release.pub -out ../../dist-sr1010/manifest.json
+Pop-Location
+Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
+```
+
+工具检查 XZ 流头、大小及版本格式，计算压缩包 SHA-256、字节数和 UTC 时间，按 V1 签名，重新解析 JSON 后用独立公钥复验。只有成功才创建文件，已有文件不会覆盖。工具不解压检查 ELF 内标记，须按构建输出填值。对照清单核查哈希。说明限 4000 字符，按新功能、体验优化、问题修复分组，只写有内容的组。
+
+4. 在 `kongjue/knet` 准备与 URL 一致的标签（例 `v0.8.2`），同一版本重发用新标签和更高构建号。上传且只需上传 `manifest.json` 和 `zteplus.xz`。两件齐备后发布并设为 Latest。清单 URL 固定为 `https://github.com/kongjue/knet/releases/latest/download/manifest.json`，包 URL 固定到具体标签，避免切换 Latest 时新旧混用。用未登录客户端跟随重定向检查两件资源并复核哈希。
+5. 自有构建默认使用上述稳定清单。留空或遗留上游地址会使用默认值。要改源或关闭在线更新，通过已认证管理会话调用 `PATCH /api/v1/system/update`，例如 `{"online_enabled":false}`。恢复默认并启用定期检查用 `{"online_enabled":true,"auto_check":true,"manifest_url":""}`。在更新页点击检查（`POST /api/v1/system/update/check`），核对目标版本、构建号、快照、空间和回退能力后再应用。自动检查只提示新版。自有 GitHub 清单直连返回 404 时不再尝试镜像，返回 `no_release: true`，状态为 `check_state: "no_release"`，提示“还没有发布可用更新”。相同来源的结果在内存缓存 15 分钟。自定义站点 404、限流和验签失败仍报错。
+6. 重启检查服务、版本与界面。待确认状态下服务做健康检查，进入安全模式或健康检查持续失败会尝试恢复。有有效备份时可从更新页退回（`POST /api/v1/system/update/rollback`）。若预览提示空间紧张、直接替换，便没有旧版备份和试用期，无法自动退回。应先释放空间并保持 /Plugin 至少剩 2.5 MiB。无备份时通过仍可访问的救援页手动上传已留存的正常包。发布端撤下故障 Latest、改指已验证版本，已升级设备仍需单独恢复。
+
+### 校验和版本边界
+
+- `internal/app/selfupdate.go` 的清单上限 64 KiB，压缩包 5 MiB，解压 ELF 24 MiB，要求 CRC32 XZ 和符合目标架构的 ELF。非零 size 必须匹配，SHA-256 必须匹配。在线预览重新获取清单，自有版本拒绝直接给包 URL。
+- `canonicalManifestPayload` 签入兼容 version、build（工具留空）、product_version、product_build、published_at、url、sha256、size 以及可选的排序文件项（工具不生成）。notes、core_version、包 signature 不在载荷中。篡改已签字段会失败，改说明、JSON 空白不一定失败。自有版本经 `homelab_update.go` 额外强制 manifest_signature，拒绝上游源及包地址。无需单独的包签名或校验文件，若另外携带包签名或 ELF 内嵌签名，按代码相应路径校验，错误不能靠清单补救。
+- `release.go` 和 `preflight.go` 先比较自有产品版本，再按无符号整数比较构建号，任一构建号解析失败则同版本视为相等。有产品版本者高于早期无产品版本的自有构建。兼容版本用于插件门槛及旧版比较。只在目标更高时报告新版。在线预览下载前核对签名清单，应用前再按暂存包内产品版本和构建号比较。相同或较旧版本均拒绝。线上包必须有产品标记并匹配清单产品版本，清单构建号非空时也必须匹配。手动上传旧包仍显示版本警告，可明确选择安装。退回上一版使用独立备份校验流程。
+
+## 界面和代理插件
+
+| 仓库 | 正式标签示例 | Release 资产示例 |
+| --- | --- | --- |
+| kongjue/knet-console | v0.8.2 | knet-console-0.8.2-any.kpkg |
+| kongjue/knet-proxy | v1.2.3 | knet-proxy-1.2.3-arm64.kpkg |
+
+版本仅示例。按实际架构填名，纯界面可用 any。仓库名不要求上游前缀。包内 ID 保持不变，标签与包内 manifest.version 对齐。用递增 SemVer，可带 v，单改 +build 不算升级。无法比较的标签可能提示可用，但不会自动安装。单个 Release 最好只放一个匹配目标的包。市场按扩展名识别 .kpkg 或 .rpkg，按点、横线、下划线分词识别架构与 shared 等变体。资产须已上传、ID 为正、大小非零、名称不超过 200 字节。内置存储上限 32 MiB，USB 128 MiB，另受空间预算和解包限制。
+
+- 按组件构建脚本准备目录，从 `src/zteplus` 使用 `go run ./cmd/rpkg pack -dir <目录> -key <种子路径> -out <包路径>` 签包，再用 `go run ./cmd/rpkg verify -in <包路径> -pub <rpkg公钥路径>` 离线验包。发布包应带文件摘要、发布者指纹和包内 signature.sig。使用与基座内置公钥对应的种子，`app/own_packages.go` 在未指定公钥且识别出自家发布者时自动选用内置公钥。选钥探测支持 USB 上限，实际安装仍按存储位置限制。
+- **无需随 Release 附带 .pub、.sha256 或独立 .sig**。更新页传 key=0，不会下载旁边的公钥。市场可显式选择不超过 256 字节的 .pub，格式为 64 位十六进制公钥，可带 `rpkg-v1-public ` 前缀，与基座 Base64 文件不同。镜像所需摘要来自 GitHub 资产 digest，不读取旁挂校验文件。
+- `web-homelab/src/features/settings/update/{UpdatePanel.tsx,api.ts}` 根据 market_repo 判断是否有源。检查调用 `POST /api/v1/rpkg/check-updates`，只检查。点击升级先 POST 到 `rpkg/market` 取仓库 Latest，再选首个架构和内置空间匹配的包，传 repo、package 资产 ID、key=0、install=true 再次 POST。此路径没有明确选择 USB 或消除多变体歧义。界面更新后按页面提示试用、确认，代理更新后检查服务。保留上一版签名包与配置快照，失败时恢复旧包及必要配置。
+- `internal/server/market_updates.go` 经 `/repos/{owner}/{repo}/releases/latest` 比较标签与已装版本，已装资产 ID 相同不更新。服务启动约两分钟后开始后台检查，每轮结束后再等 24 小时。自动安装还要求开启 AutoUpdate、可信市场记录、匹配架构和依赖变体、空间充足、选包无歧义、快照成功。用已保存发布者公钥验包，要求 ID、发布者、已装状态匹配、有文件摘要、包内版本严格升高。自有构建的手动市场升级也要求包内版本严格升高，无法比较或相同均拒绝。手动上传旧包仍可恢复。
+- **存量包迁移**。基座固定 `knet-console → kongjue/knet-console` 和 `zteclash → kongjue/knet-proxy`。已安装包的验签状态、保存的发布者公钥及指纹均匹配内置公钥后，更新页的 market_repo 和后台检查目标才会提供对应来源。此时资产 ID 仍为 0，自动安装不可用。首次点击在线升级时，市场下载真实资产，核对仓库、正数资产 ID、包内 ID、主机支持的架构、与已装包相同的架构、内置公钥签名、文件摘要和更高版本。安装成功才持久化来源。之后可开启自动更新。不能靠上传同名包、指定其他仓库或随包更换公钥取得绑定。
+- 尚未发布更高版本时无需重新安装，等待新版即可。旧包未验签或缺失可信公钥记录时，先手动上传由同一内置密钥签名的正常包。手动重装会清除市场资产 ID。固定仓库 Latest API 返回 404 时更新检查记录 `update_status: "no_release"`，不计为失败，内存缓存 15 分钟。后台检查与基座自动检查独立。
+- 源码入口为 `internal/rpkghost/own_plugins.go`、`manager.go`、`internal/app/own_packages.go`、`internal/server/market.go` 和 `market_updates.go`。
+
+## 国内镜像与重定向
+
+- 自有构建不使用 dl.zteplus.org 的 CDN 或 market-api。基座对 `https://github.com/kongjue/knet/releases/` 下不含查询参数的清单先直连，再错峰尝试 gh-proxy.org、edgeone.gh-proxy.org、gh-proxy.com。每个候选都要求自有签名和允许的包地址。安装包优先使用成功的清单镜像，再试直连及其余镜像，逐次验证 SHA-256。候选全部失败则停止。自定义分发站不自动套 GitHub 镜像。镜像仍可看到公开的请求路径。
+- 基座 `remoteCheckRedirect` 与 `adfeeds.go` 允许最多三次重定向，每跳校验公网 HTTPS、443、无用户信息和片段、URL 最长 4096 字节，跨主机清理 Authorization 和 Cookie。release-assets.githubusercontent.com 和 objects.githubusercontent.com 可通过公网策略，仍取决于 DNS、证书和网络可达性。
+- 插件市场元数据直接请求 api.github.com，保留市场缓存。合法的 GitHub browser_download_url 与 SHA-256 digest 齐备时，可按 edgeone.gh-proxy.org、gh-proxy.org、gh-proxy.com 顺序尝试并验摘要，再回退 GitHub 资产 API。直接 API 仅二进制请求可重定向，最多三次，只允许上述两个 githubusercontent 下载域。镜像最多五次，还允许镜像自身和 github.com。均需 HTTPS。
+
+以上为源码行为和离线验证范围，未对真实 GitHub Release 或路由器做联网验收。

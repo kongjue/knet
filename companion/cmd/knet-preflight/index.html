@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KNet 安装器 · 离线检查</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6fb;--card:white;--ink:#152139;--sub:#586880;--line:#e3e9f2;--blue:#006fff;--soft:#eef5ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e131c;--card:#171f2d;--ink:#eef4ff;--sub:#a4b3cb;--line:#2a374b;--blue:#73afff;--soft:#1c304c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Microsoft Yahei",sans-serif}main{margin:clamp(36px,12vh,132px) auto;width:min(540px,92%)}header,article{display:flex;align-items:center;gap:12px}header{font-weight:650;font-size:18px;margin:0 4px 22px}img{width:42px}section{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:clamp(22px,5vw,38px);box-shadow:0 12px 40px #13294d08}small{color:var(--blue);font-weight:600}h1{font-size:27px;margin:6px 0}p,details,span{color:var(--sub);font-size:14px}p{margin:0 0 24px}article{padding:18px 0;border-top:1px solid var(--line);flex-wrap:wrap}span{margin-left:auto}button{font:inherit;font-size:14px;border:0;background:var(--soft);color:var(--blue);padding:8px 12px;border-radius:10px;cursor:pointer}aside{background:var(--soft);padding:14px 16px;border-radius:14px;font-size:14px;margin-top:10px}details{margin:20px 8px}summary{cursor:pointer}input{display:none}
+</style>
+<main><header><img src="icon.svg" alt="">KNet 安装器</header><section><small>0.8.0 · 离线检查</small><h1>检查安装文件</h1><p>对照发布清单核对两个文件。检查只在本机进行，不会连接路由器。</p>
+<article><b>基座</b><span>待检查</span><button hidden>选择文件</button><input type=file accept=".xz"></article>
+<article><b>KNet Console</b><span>待检查</span><button hidden>选择文件</button><input type=file accept=".kpkg,.rpkg"></article>
+<aside id="notice" role="status">正在读取发布清单…</aside></section><details><summary>许可与来源</summary>本工具基于 ZTEPlus 项目，按 GPL-3.0 发布。独立的 KNet Console 界面包适用 MITNC-1.0。SHA256 仅用于核对文件完整性，请使用可信来源的清单。</details></main>
+<script>
+const token=location.hash.slice(1);history.replaceState(null,'',location.pathname)
+async function init(){
+const r=await fetch('/check',{method:'POST',headers:{Authorization:'Bearer '+token}})
+if(!r.ok)throw Error()
+const files=await r.json()
+if(!files){notice.textContent='找不到有效的 SHA256SUMS 清单。请完整解压发布包，再重新打开程序。';return}
+const update=()=>notice.textContent=files.every(f=>f.OK)?'两个文件均与清单一致。此版本仅提供离线检查。':'请为未通过检查的项目选择发布包中的对应文件。'
+document.querySelectorAll('article').forEach((row,i)=>{
+const f=files[i],s=row.querySelector('span'),b=row.querySelector('button'),input=row.querySelector('input')
+const show=()=>{s.textContent=f.OK?'校验通过':'未通过';b.hidden=f.OK;update()}
+show();b.onclick=()=>input.click()
+input.onchange=async()=>{const file=input.files[0];if(!file)return;input.value='';b.disabled=true
+try{if(!file.size||file.size>128*1024*1024)throw Error()
+const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+f.OK=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')===f.Hash;show()
+if(!f.OK)notice.textContent='文件内容与清单不符，请重新获取发布包。'
+}catch{notice.textContent='无法读取文件，请选择不超过 128 MB 的有效安装文件。'}finally{b.disabled=false}}
+})
+}
+init().catch(()=>notice.textContent='本次检查已结束，请重新打开程序。')
+</script></html>
