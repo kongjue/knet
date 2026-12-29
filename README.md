@@ -23,8 +23,9 @@ KNet 是运行在路由器上的管理服务，负责读取网络状态、应用
 - 在机型支持时管理双宽带、地址分配和端口转发。
 - 安装插件、试用新界面，出问题时从救援页恢复设置快照。
 
-<!-- TODO: ![rescue](docs/assets/rescue.png) -->
-<!-- TODO: ![ui-trial](docs/assets/ui-trial.png) -->
+![登录后的路由器救援页](docs/assets/rescue.png)
+
+![试用并启用管理界面的确认框](docs/assets/ui-trial.png)
 
 只有星云 MAX（SR1010）做过较完整的真机验证。其他机型尚未充分验证，功能取决于硬件和固件。设备限速和定时断网仍待真机验证。
 

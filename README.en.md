@@ -21,8 +21,9 @@ KNet runs on the router, applies settings and serves the console.
 
 Check connections and DNS, manage supported dual-WAN and forwarding settings, install plugins and restore snapshots.
 
-<!-- TODO: ![rescue](docs/assets/rescue.png) -->
-<!-- TODO: ![ui-trial](docs/assets/ui-trial.png) -->
+![Router recovery page after signing in](docs/assets/rescue.png)
+
+![Confirmation dialog for trying and activating a management interface](docs/assets/ui-trial.png)
 
 Only the Nebula MAX (SR1010) has had substantial hardware testing. Other models remain unconfirmed. Device rate limits and scheduled blocking still need hardware validation.
 
