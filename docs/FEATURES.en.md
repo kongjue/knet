@@ -15,6 +15,8 @@ This page covers the KNet base, the service that runs on the router. Day-to-day 
 
 On 2026-12-29 the maintainer tested the following on one SR1010: installing the base and console, automatic confirmation after the trial, updating to 0.8.1 by upload in the web page, two broadband lines online with IPv4 and IPv6 status, a download limit for one device and its removal, and a scheduled cut-off with recovery on time. DNS filtering and the proxy plugin were running. Upload limits, daily quotas, automatic WAN failover and trial timeout rollback still need hardware tests.
 
+KNet 0.8.1 is still a private, unreleased preview. The next-version three-step toolbox wizard (`knet-tool assist` / `install-mcp`) and the recovery-page online console installer are in development, verified offline locally and not yet tested on hardware.
+
 ## Change the interface without locking yourself out
 
 **Interface separate from the base** · Installation and automatic confirmation verified on one SR1010. Timeout rollback untested
@@ -24,7 +26,7 @@ Upstream ZTEPlus compiles its web panel into the program, so a new panel means a
 After "Try and activate" on the recovery page, the new interface applies to this browser only. It confirms itself once it has loaded. If it is not confirmed within 120 seconds the router returns to the previous interface or the recovery page and records why. The first activation, a change of publisher or an unverified source asks for the KNet panel password (port 9099).
 
 **Built-in recovery page** · Local tests
-The recovery page is compiled into the base and appears when the interface package is broken, disabled or incompatible. `/ui/rescue` sends only this browser to it and `/ui/default` leaves it. From there you can upload an interface, restore an older interface, restore a settings snapshot, disable or re-enable all plugins, roll back the base and leave safe mode.
+The recovery page is compiled into the base and appears when the interface package is broken, disabled or incompatible. `/ui/rescue` sends only this browser to it and `/ui/default` leaves it. On first visit to port 9099, the user sets the panel password. From the recovery page you can upload an interface, restore an older interface, restore a settings snapshot, disable or re-enable all plugins, roll back the base and leave safe mode; the next-version recovery page also adds an online KNet Console install button from `kongjue/knet-console` (requires an existing public release, so manual upload is still required for now, and trial activation still requires authorization).
 
 **Snapshot before risky changes** · Local tests
 Before a base update, a plugin install or upgrade, or a change of default interface, the base takes a settings snapshot. Each of the three kinds has its own quota. If the snapshot fails the change does not just go ahead; you are asked whether to skip the backup.
@@ -86,14 +88,14 @@ KNet builds carry KNet's release public key. Online updates accept only KNet's o
 **Product version separate from compatibility version** · Local tests
 KNet's own version starts at 0.8.0. A separate compatibility version (upstream's 2.3.7) is what plugins' minimum host version refers to. Each build gets a UTC build number.
 
-**Installer** · Planned
-The source has a preview tool that checks the base and interface packages against a release manifest by SHA-256, offline, without touching the router. There is no one-click installer yet.
+**Installer** · Local tests (next version in development; new wizard untested on hardware)
+KNet Tool (`knet-tool`) provides a three-step local wizard (Connect, Back up, Install KNet): no firmware flashing (stock system partitions stay intact while the base installs on the extension partition), though it is not zero-modification because it enables key-based SSH and turns off temporary Telnet and stock silent-upgrade switches. Auto-backup is on by default and a verified backup is required to proceed; local base install is the default and updates preserve existing configuration. Putting `zteplus.xz` and `manifest.json` in the same folder verifies KNet's signature, otherwise it is flagged as a custom package ("自制包"; stop and verify if an official package shows as custom). Supports local `knet-tool assist` or standalone stdio MCP `knet-tool install-mcp` (sole parameterless tool `knet_open_installer`), which only opens the installer window without accepting passwords or targets and cannot confirm for the user; only a clean fresh install with no warnings and a verified backup shows the install plan directly. An offline preflight tool (`knet-preflight`) also remains available.
 
 ## Upstream ZTEPlus features kept by KNet
 
 These come from ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0) and are not KNet's work. Upstream's test results are not KNet's test results.
 
-- Install without flashing, key-based SSH, silent-upgrade lock, standard uninstall and full restore (toolbox).
+- Flash-free install (on the extension partition; changes stock settings such as SSH and silent-upgrade switches, so not zero-modification), key-based SSH, silent-upgrade lock, standard uninstall and full restore (toolbox).
 - Whole-home encrypted DNS (DoT/DoH) and domain filtering.
 - Plugin platform (`.rpkg`), plugin market and safe mode.
 - Config snapshots, portable backup, single-file self-update and the trial run after an update.
@@ -102,14 +104,15 @@ These come from ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0) and are not KNet's work
 
 ## What KNet added or changed compared with upstream
 
-Basis: the commits (five) and file changes of the local KNet branch against upstream ZTEPlus 2.3.7.
+Basis: the commits and file changes of the local KNet branch against upstream ZTEPlus 2.3.7, plus next-version work in progress (the new wizard and online console install entry are verified offline locally and not yet hardware-tested).
 
 | Change | What |
 | --- | --- |
 | Removed upstream's built-in web panel | The base embeds only the recovery page; the interface is packaged separately |
-| Added | Interface trial and fallback, recovery page, capability API, snapshot before changes, install preflight |
+| Added | Interface trial and fallback, recovery page (including in-development online console install), capability API, snapshot before changes, install preflight |
 | Added | Built-in dual WAN engine (from the dual WAN plugin) |
 | Added | Device rate limits, schedules, daily quotas; per-device filter bypass |
 | Added | Network history, alerts, diagnosis, per-line speed test, site history, address ledger, sub-router wireless data |
 | Changed | Online updates only from KNet's source and key; `.kpkg` extension; our plugins protected from replacement; separate version numbers |
-| Added | Build and development scripts (`build-sr1010.ps1`, `hot/`) |
+| Changed | KNet Tool three-step wizard (same-directory `zteplus.xz` + `manifest.json` signature check, local install default, config preserved on update), `knet-tool assist` and standalone installer MCP `knet-tool install-mcp` (offline verified) |
+| Added | Build and development scripts (`build-sr1010.ps1`, `companion/build-knet-tool.ps1`, `hot/`) |

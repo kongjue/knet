@@ -5,13 +5,19 @@
   <img src="docs/assets/mark.svg" width="56" alt="KNet">
 </picture>
 
-# KNet
+# KNet · A better router dashboard without reflashing
 
-**Home network management for the ZTE 星云 MAX router: dual WAN, device controls, ad blocking and outage diagnosis in one web page.**
+[Features](docs/FEATURES.en.md) · [Supported models](docs/COMPATIBILITY.en.md) · [Installation](docs/INSTALL.en.md) · [Install with AI](docs/INSTALL-WITH-AI.en.md) · [AI adaptation guide](docs/ADAPT-WITH-AI.en.md) · [Contribute](CONTRIBUTING.md)
 
-KNet lives in the router's extension partition. It does not reflash the router and can be uninstalled. This repository is the core service, called the base. The everyday web interface is [KNet Console](https://github.com/kongjue/knet-console), and [KNet Proxy](https://github.com/kongjue/knet-proxy) is an optional rule-based proxy.
+**Keep your router’s original firmware and manage your home network from one place.**
 
-> **KNet 0.8.1, not publicly released.** There is no download yet and the source has not been uploaded. The KNet installer is in development. The install steps below can be followed once KNet is released.
+Which device is using all the bandwidth? Which internet connection is your computer on? Can the kids’ tablet go offline at 10 every night? KNet lets you see live traffic, choose a WAN and set device schedules from the same dashboard.
+
+KNet runs on the router’s extension partition. You can uninstall it or update the dashboard separately. The installer backs up your configuration and explains which settings will change. Try a new interface before switching, with a built-in recovery page if it fails to load.
+
+**We’re starting with ZTE routers.** We’ve tested the ZTE Nebula MAX (SR1010). Developers are welcome to bring KNet to more models and brands. A hardware profile or a verified port map is a useful first contribution.
+
+> **Private preview.** No public downloads yet. Hardware testing is limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
 
 ## Highlights
 
@@ -76,12 +82,13 @@ First read docs/INSTALL.en.md, docs/COMPATIBILITY.en.md and docs/INSTALL-WITH-AI
 in https://github.com/kongjue/knet, and follow the install prompt there.
 Work on this one router only and do not scan the network. Start with read-only checks, and
 stop if the model, firmware or package does not match.
-I type every password myself. Do not ask for passwords or record them.
+If knet_open_installer is available, use it to open the local wizard. I enter passwords myself.
+Do not ask for passwords or record them.
 Before each change to the router, tell me what will change and what it affects, then wait
 for me to reply "confirm". Do not go on unless the stock configuration backup succeeded.
 ```
 
-The AI reads the documents, checks the model and packages, and tells you what to click next. You type the passwords and confirm the changes. Prompts for updating, troubleshooting and restoring stock are in [Install with AI](docs/INSTALL-WITH-AI.en.md).
+With the new toolbox, AI can open the local installer. You enter passwords and approve the installation plan yourself. See [Install with AI](docs/INSTALL-WITH-AI.en.md) for setup and troubleshooting.
 
 ### Install by hand
 
@@ -89,7 +96,7 @@ Full steps are in [Install](docs/INSTALL.en.md). Overview:
 
 1. Check the model and firmware, write down your broadband account, and connect the computer with a cable.
 2. Use the toolbox built from this repository's `companion/` (program name `knet-tool`, no download yet) to enable access. The toolbox backs up the stock configuration first.
-3. In the toolbox's "一键安装" section, click "选择本地安装包", choose the KNet base package, verify its source and SHA-256, then confirm installation.
+3. In the “安装 KNet” step, select the local base package and check the signature, version and SHA-256 before you confirm.
 4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.1.kpkg` from the [console](https://github.com/kongjue/knet-console) and click "试用并启用".
 5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from the [proxy plugin](https://github.com/kongjue/knet-proxy) in the console under "面板设置 → 更新".
 

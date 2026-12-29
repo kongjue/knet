@@ -2,9 +2,9 @@
 
 # Compatibility
 
-This page has two parts: where KNet itself has been used, and which models upstream ZTEPlus has registered. Keep the two apart.
+This page has two parts: where KNet itself has been used, and which ZTE models are registered in the toolbox profiles. Keep the two apart.
 
-The [console (knet-console)](https://github.com/kongjue/knet-console) and the [proxy plugin (knet-proxy)](https://github.com/kongjue/knet-proxy) follow the base: models the base does not support are not supported by them either. Install steps are in [Installation](INSTALL.en.md).
+The [console (knet-console)](https://github.com/kongjue/knet-console) and the [proxy plugin (knet-proxy)](https://github.com/kongjue/knet-proxy) follow the base: models the base does not support are not supported by them either. Install steps are in [Installation](INSTALL.en.md); to adapt a new model with AI, see [AI adaptation guide](ADAPT-WITH-AI.en.md).
 
 ## KNet's own testing
 
@@ -14,6 +14,7 @@ The [console (knet-console)](https://github.com/kongjue/knet-console) and the [p
 
 - No other model or firmware has been tested.
 - On 2026-12-29 the maintainer tested the following on one SR1010: installing the base and console, automatic confirmation after the trial, updating to 0.8.1 by upload in the web page, two broadband lines online with IPv4 and IPv6 status, a download limit for one device and its removal, and a scheduled cut-off with recovery on time. DNS filtering and the proxy plugin were running. Upload limits, daily quotas, automatic WAN failover and trial timeout rollback still need hardware tests.
+- KNet 0.8.1 is still a private, unreleased preview. The next-version three-step toolbox wizard (Connect, Back up, Install KNet), `knet-tool assist` / `install-mcp`, and the recovery-page online console installer are currently verified offline locally and have not been tested on hardware yet.
 
 ## Which kinds of model KNet can run on
 
@@ -34,7 +35,7 @@ Why:
 
 Nebula MAX PoE (ZXSLC SR1010_P): upstream registers it as an alias of SR1010 and says the board, firmware and partitions are the same. KNet has not been tested on the PoE model.
 
-Other full models: the KNet base package is larger than upstream's, and whether it fits on models with a smaller `/Plugin` has not been checked. BE3600 Pro (SR7011) runs upstream's 256 MiB compact tier; KNet has not been tested in that tier. The console draws a chassis only for SR1010 and shows a generic picture for other models.
+Other full models: the new toolbox warns "KNet 未在此机型验证" (unverified model) on Step 1 and requires explicit acknowledgement before continuing (while Lite and toolbox-only models are blocked from installing the KNet base, though backup and restore remain available under Advanced). The KNet base package is larger than upstream's, and whether it fits on models with a smaller `/Plugin` has not been checked. BE3600 Pro (SR7011) runs upstream's 256 MiB compact tier; KNet has not been tested in that tier. The console draws a chassis only for SR1010 and shows a generic picture for other models.
 
 ## Models registered by upstream ZTEPlus
 
@@ -87,13 +88,13 @@ Sub-router signal and band: only the sub-router's own `iw` knows them. The base 
 
 - The proxy plugin takes over IPv4 TCP only. UDP and IPv6 bypass it.
 - Upload limits, daily quotas and automatic WAN failover still need hardware tests.
-- No public release, no download and no one-click installer.
-- KNet does not use upstream's online update source. KNet's own source is not live yet, so packages are uploaded by hand.
-- The toolbox treats the KNet base as an unsigned local package and asks you to confirm.
+- KNet 0.8.1 is still private and unreleased, with no public downloads. The next-version three-step toolbox wizard and recovery-page online console installer are verified offline locally and untested on hardware; online console install requires an existing public release, so manual upload is still needed and trial activation still requires authorization.
+- KNet does not use upstream's online update source. KNet's own source is not live yet, and online install is off by default in the toolbox, so local packages or manual uploads are required.
+- The toolbox verifies KNet signatures using `zteplus.xz` and `manifest.json` in the same folder; packages without a valid matching manifest are labelled as custom packages ("自制包") and require manual confirmation. If an official package shows up as a custom package, stop and verify.
 
 ## Reporting other models
 
-Reports are welcome. Back up first and accept that you may need to restore stock. Where to report will be decided once the repositories are public. Please include:
+Reports and adaptation work are welcome (see [AI adaptation guide](ADAPT-WITH-AI.en.md)). Back up first and accept that you may need to restore stock. Where to report will be decided once the repositories are public. Please include:
 
 - model name, admin model name and firmware version;
 - the model the toolbox recognized;
