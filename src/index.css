@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/foundation.css";
+@import "./styles/control.css";
+@import "./styles/observe.css";
+@import "./styles/tools.css";
+@import "./styles/console.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+* {
+  box-sizing: border-box;
+}
+
+@layer base {
+  button,
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  input[type="text"],
+  input[type="search"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+html {
+  background-color: var(--u5-m-bg);
+  overscroll-behavior-x: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--u5-m-bg);
+  color: var(--u5-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  font-variant-numeric: tabular-nums; /* live numbers keep their width */
+  font-size: var(--u5-fs-base);
+  line-height: 1.42;
+  letter-spacing: -0.008em;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@media (min-width: 768px) {
+  html,
+  body {
+    background-color: var(--u5-canvas);
+  }
+}
+
+button,
+a,
+summary,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Keep native wheel, touch and keyboard scrolling, including inside dialogs. */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.font-code {
+  font-family: "JetBrains Mono", "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-panel {
+  background: var(--u5-surface);
+  border: 1px solid var(--u5-hairline);
+  border-radius: var(--u5-r-panel);
+}
+
+.ui-hairline-b {
+  border-bottom: 1px solid var(--u5-hairline);
+}
+
+.ui-hairline-t {
+  border-top: 1px solid var(--u5-hairline);
+}
+
+/* 3D ZTE SR1010 Chassis Theme Tokens & Structural Primitives */
+:root,
+.light {
+  --sr-lid-a: #f6f8fb;
+  --sr-lid-b: #eef1f6;
+  --sr-lid-c: #e3e8f0;
+  --sr-lid-rim: rgba(255, 255, 255, 0.78);
+  --sr-wall-top: #f1f4f8;
+  --sr-wall-a: #e8ecf2;
+  --sr-wall-b: #dde2eb;
+  --sr-wall-c: #d1d8e2;
+  --sr-wall-hi: rgba(255, 255, 255, 0.75);
+  --sr-side-l-top: #e4e8f0;
+  --sr-side-l-a: #dadfe8;
+  --sr-side-l-b: #cdd4e0;
+  --sr-side-l-c: #c1c9d6;
+  --sr-side-r-top: #edf0f6;
+  --sr-side-r-a: #e3e7f0;
+  --sr-side-r-b: #d6dce6;
+  --sr-side-r-c: #cad1dd;
+  --sr-bottom: #c9d0db;
+  --sr-edge: rgba(84, 98, 118, 0.42);
+  --sr-compact-edge: rgba(74, 88, 108, 0.5);
+  --sr-seam: rgba(100, 114, 134, 0.28);
+  --sr-recess: #cfd5df;
+  --sr-recess-edge: #b4bdca;
+  --sr-vent: #3f4652;
+  --sr-logo: #b4bcc8;
+  --sr-label: #848d9b;
+  --sr-bracket: #acb4c1;
+  --sr-metal-a: #ced4dc;
+  --sr-metal-b: #f0f3f6;
+  --sr-metal-c: #d5dce3;
+  --sr-metal-d: #b2bac5;
+  --sr-shadow-bg: rgb(15 23 42 / 14%);
+  --sr-shadow-glow: 0 0 28px 8px rgb(15 23 42 / 16%), 0 2px 6px 1px rgb(15 23 42 / 12%);
+  --sr-compact-shadow: rgba(15, 23, 42, 0.18);
+}
+
+.dark {
+  --sr-lid-a: #d8dde6;
+  --sr-lid-b: #cdd3de;
+  --sr-lid-c: #c0c8d5;
+  --sr-lid-rim: rgba(255, 255, 255, 0.34);
+  --sr-wall-top: #d1d6e0;
+  --sr-wall-a: #c6ccd7;
+  --sr-wall-b: #bac1ce;
+  --sr-wall-c: #aeb6c4;
+  --sr-wall-hi: rgba(255, 255, 255, 0.28);
+  --sr-side-l-top: #c3c9d4;
+  --sr-side-l-a: #b7becb;
+  --sr-side-l-b: #abb3c2;
+  --sr-side-l-c: #9ea7b8;
+  --sr-side-r-top: #cbd1dc;
+  --sr-side-r-a: #c0c7d3;
+  --sr-side-r-b: #b3bbc9;
+  --sr-side-r-c: #a6afbe;
+  --sr-bottom: #98a1b0;
+  --sr-edge: rgba(45, 53, 66, 0.34);
+  --sr-compact-edge: rgba(255, 255, 255, 0.24);
+  --sr-seam: rgba(45, 53, 66, 0.36);
+  --sr-recess: #a9b1be;
+  --sr-recess-edge: #8e97a6;
+  --sr-vent: #2b313a;
+  --sr-logo: #919aa8;
+  --sr-label: #626b78;
+  --sr-bracket: #848e9c;
+  --sr-metal-a: #b0b8c3;
+  --sr-metal-b: #d5dce4;
+  --sr-metal-c: #bcc3ce;
+  --sr-metal-d: #969fab;
+  --sr-shadow-bg: rgb(0 0 0 / 48%);
+  --sr-shadow-glow: 0 0 34px 12px rgb(0 0 0 / 50%), 0 2px 8px 2px rgb(0 0 0 / 34%);
+  --sr-compact-shadow: rgba(0, 0, 0, 0.45);
+}
+
+.bk-mini {
+  position: relative;
+  pointer-events: none;
+}
+.sr-compact-glyph {
+  display: block;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.bk-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+.bk-orbit > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.bk-shadow {
+  pointer-events: none;
+  background: var(--sr-shadow-bg);
+  box-shadow: var(--sr-shadow-glow);
+}
+.sr-bottom {
+  background: var(--sr-bottom);
+  box-shadow: inset 0 0 0 2px var(--sr-edge);
+}
+.sr-wall-svg {
+  pointer-events: none;
+}
+.sr-corner {
+  pointer-events: none;
+}
+
+@keyframes status-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+.status-pulse-ring {
+  animation: status-halo 2.2s var(--u5-ease) infinite;
+}

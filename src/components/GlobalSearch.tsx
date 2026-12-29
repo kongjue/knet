@@ -1,0 +1,712 @@
+import { tr } from "../i18n/index.ts";
+import { CloseButton } from "./ui/Primitives";
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  IconArrowUpRight,
+  IconClock,
+  IconCpu,
+  IconHome,
+  IconGlobe,
+  IconGrid,
+  IconHardDrive,
+  IconLaptop,
+  IconNetwork,
+  IconSearch,
+  IconSettings,
+  IconLock,
+  IconShield,
+  IconShieldCheck,
+  IconSpeed,
+  IconActivity,
+  IconContainer,
+  IconTimeMachine,
+  IconTopology,
+  IconTrash,
+  IconX,
+  type UIIconProps,
+} from "./v5/KubaiIcons";
+import { DeviceIcon } from "./DeviceIcon";
+import { isBuiltinSupported, isModuleSupported, isTabSupported, useCapabilities, type CapabilitiesSnapshot } from "../engine/capabilities";
+import { safeLocalGet, safeLocalRemove, safeLocalSet } from "../lib/storage";
+import { telemetryStore } from "../store/telemetryStore";
+import type { ClientDevice, DeviceKind, NetworkSnapshot } from "../types/network";
+import type { V5Module } from "./v5/ConsoleShell";
+import { BUILTIN_IDS, BUILTIN_META } from "../features/plugins/builtin/meta";
+
+/** Where a result leads. App owns navigation; search only names the place. */
+export type SearchTarget =
+  | { kind: "page"; module: V5Module; tab?: string; builtin?: string }
+  | { kind: "device"; clientId: string };
+
+export interface SearchItem {
+  id: string;
+  label: string;
+  sub?: string;
+  group: string;
+  text: string;
+  target: SearchTarget;
+  online?: boolean;
+  kind?: DeviceKind;
+}
+
+export interface SearchHistoryEntry {
+  id: string;
+  label: string;
+  group: string;
+  target: SearchTarget;
+}
+
+const SEARCH_HISTORY_KEY = "hl-search-history-v1";
+const MAX_HISTORY_ITEMS = 8;
+
+const page = (
+  id: string,
+  label: string,
+  target: Omit<Extract<SearchTarget, { kind: "page" }>, "kind">,
+  extra = "",
+): SearchItem => ({
+  id: "page:" + id,
+  label,
+  group: tr("页面"),
+  text: (label + " " + extra).toLowerCase(),
+  target: { kind: "page", ...target },
+});
+
+// Pages and settings, named as they appear in the navigation.
+const PAGES: SearchItem[] = [
+  page("dashboard", tr("网络概览"), { module: "overview" }, tr("network dashboard 概览 首页")),
+  page("topology", tr("网络拓扑"), { module: "topology" }, tr("topology 拓扑 mesh")),
+  page("floorplan", tr("户型图"), { module: "topology", tab: "floorplan" }, tr("floorplan 户型 信号 覆盖 wifi")),
+  page("clients", tr("网络终端"), { module: "clients" }, tr("clients 设备 终端 暂停上网 别名 双 wan 宽带 出口 分流 ipv6")),
+  page("hardware", tr("端口与硬件"), { module: "hardware" }, tr("hardware 网口 机箱 wan")),
+  page("timeline", tr("时光机"), { module: "timeline" }, tr("timeline 时间线 事件 日志")),
+  page("proxy", tr("代理"), { module: "proxy" }, tr("proxy zteclash clash 代理 世界地图")),
+  page("policy", tr("安全防护"), { module: "policy" }, tr("policy 安全防护 设备管控 限速 定时断网 流量配额 家长 放行")),
+  page("policy-rules", tr("策略总表"), { module: "policy", tab: "rules" }, tr("策略总表 限速 断网 配额 端口转发 ipv6 例外")),
+  page("firewall", tr("防火墙"), { module: "firewall" }, tr("firewall 防火墙 端口转发 映射 upnp dmz")),
+  page("speed", tr("测速"), { module: "speed" }, tr("speed 测速 宽带 内网 延迟")),
+  page("diagnose", tr("网络诊断"), { module: "diagnose" }, tr("diagnose 网络诊断 网页打不开 断网 排查 DNS 丢包")),
+  page("dns", tr("DNS 与过滤"), { module: "dns" }, tr("dns adblock 广告 拦截")),
+  page("dns-lists", tr("规则与名单"), { module: "dns", tab: "lists" }, tr("DNS 黑名单 白名单 订阅")),
+  page("dns-resolver", tr("加密 DNS"), { module: "dns", tab: "resolver" }, tr("DoH DoT hosts 上游 缓存")),
+  page("dns-log", tr("查询记录"), { module: "dns", tab: "log" }, tr("DNS 日志")),
+  page("plugins", tr("插件管理"), { module: "plugins" }, tr("plugins 插件 ddns 公共组件 zteplus-box")),
+  ...BUILTIN_IDS.map((id) => ({ ...page("builtin-" + id, BUILTIN_META[id].name, { module: "plugins", builtin: id }, `${BUILTIN_META[id].desc} ${BUILTIN_META[id].words}`), sub: BUILTIN_META[id].desc })),
+  page("system", tr("存储与维护"), { module: "tools", tab: "system" }, tr("storage 存储 快照 备份")),
+  page("settings", tr("面板设置"), { module: "settings" }, tr("settings 设置 主题 外观 语言 退出登录 版本")),
+];
+
+interface QuickModule {
+  id: string;
+  label: string;
+  icon: React.ComponentType<UIIconProps>;
+  target: SearchTarget;
+}
+
+const quick = (id: string, icon: QuickModule["icon"]): QuickModule => {
+  const item = PAGES.find((p) => p.id === "page:" + id)!;
+  return { id: item.id, label: item.label, icon, target: item.target };
+};
+
+const QUICK_MODULES: QuickModule[] = [
+  quick("dashboard", IconHome),
+  quick("topology", IconTopology),
+  quick("clients", IconLaptop),
+  quick("hardware", IconCpu),
+  quick("timeline", IconTimeMachine),
+  quick("proxy", IconGlobe),
+  quick("firewall", IconShield),
+  quick("speed", IconSpeed),
+  quick("diagnose", IconActivity),
+  quick("dns", IconShieldCheck),
+  quick("plugins", IconContainer),
+  quick("system", IconHardDrive),
+  quick("settings", IconSettings),
+];
+
+
+export function readSearchHistory(): SearchHistoryEntry[] {
+  const raw = safeLocalGet(SEARCH_HISTORY_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (x): x is SearchHistoryEntry =>
+          x &&
+          typeof x === "object" &&
+          typeof x.id === "string" &&
+          typeof x.label === "string" &&
+          typeof x.group === "string" &&
+          x.target &&
+          (x.target.kind === "device" || PAGES.some((p) => p.id === x.id)),
+      )
+      .slice(0, MAX_HISTORY_ITEMS);
+  } catch (err) {
+    console.warn("[search] invalid history JSON:", err);
+    return [];
+  }
+}
+
+export function pushSearchHistory(entry: SearchHistoryEntry): SearchHistoryEntry[] {
+  const prev = readSearchHistory().filter((x) => x.id !== entry.id);
+  const next = [entry, ...prev].slice(0, MAX_HISTORY_ITEMS);
+  safeLocalSet(SEARCH_HISTORY_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function clearSearchHistory(): void {
+  safeLocalRemove(SEARCH_HISTORY_KEY);
+}
+
+function isPageTargetSupported(caps: CapabilitiesSnapshot, target: SearchTarget): boolean {
+  if (target.kind !== "page") return true;
+  if (!isModuleSupported(caps, target.module)) return false;
+  if (target.tab && !isTabSupported(caps, target.module, target.tab)) return false;
+  if (target.builtin && !isBuiltinSupported(caps, target.builtin)) return false;
+  return true;
+}
+
+function buildSearchIndex(
+  clients: NetworkSnapshot["clients"],
+  ports: NetworkSnapshot["ports"],
+  pages: SearchItem[] = PAGES,
+): SearchItem[] {
+  const items: SearchItem[] = [...pages];
+  const toHardware: SearchTarget = { kind: "page", module: "hardware" };
+  for (const c of clients) {
+    const name = c.alias || c.name;
+    items.push({
+      id: "device:" + c.id,
+      label: name,
+      sub: [c.model && c.model !== name ? c.model : "", c.ip].filter(Boolean).join(" "),
+      group: tr("设备"),
+      online: c.online,
+      kind: c.kind,
+      text: [c.alias, c.name, c.hostname, c.model, c.ip, c.mac].filter(Boolean).join(" ").toLowerCase(),
+      target: { kind: "device", clientId: c.id },
+    });
+  }
+  for (const p of ports) {
+    items.push({
+      id: "port:" + p.id,
+      label: p.id.toUpperCase(),
+      sub: [p.role, p.connectedTo].filter(Boolean).join(" "),
+      group: tr("网口"),
+      text: [p.id, p.label, p.role, p.connectedTo].join(" ").toLowerCase(),
+      target: toHardware,
+    });
+  }
+  return items;
+}
+
+/** Everything searchable, built only from data already in memory. */
+export function searchIndex(snap: NetworkSnapshot): SearchItem[] {
+  return buildSearchIndex(snap.clients, snap.ports);
+}
+
+export function searchItems(items: SearchItem[], query: string, limit = 40): SearchItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return items.filter((item) => item.group === tr("页面")).slice(0, limit);
+  const terms = q.split(/\s+/);
+  const scored: Array<{ item: SearchItem; score: number }> = [];
+  for (const item of items) {
+    if (!terms.every((term) => item.text.includes(term) || item.label.toLowerCase().includes(term))) continue;
+    const label = item.label.toLowerCase();
+    scored.push({ item, score: label === q ? 0 : label.startsWith(q) ? 1 : label.includes(q) ? 2 : 3 });
+  }
+  return scored
+    .sort((a, b) => a.score - b.score)
+    .slice(0, limit)
+    .map((s) => s.item);
+}
+
+const MODULE_ICON: Record<V5Module, React.ComponentType<UIIconProps>> = {
+  overview: IconHome,
+  topology: IconTopology,
+  clients: IconLaptop,
+  hardware: IconCpu,
+  timeline: IconTimeMachine,
+  proxy: IconGlobe,
+  plugins: IconContainer,
+  dns: IconShieldCheck,
+  firewall: IconShield,
+  policy: IconLock,
+  speed: IconSpeed,
+  diagnose: IconActivity,
+  tools: IconHardDrive,
+  settings: IconSettings,
+  console: IconGrid,
+};
+
+function itemIcon(item: SearchItem): React.ComponentType<UIIconProps> {
+  if (item.group === tr("设备")) return IconLaptop;
+  if (item.group === tr("网口")) return IconNetwork;
+  if (item.target.kind === "page") return MODULE_ICON[item.target.module];
+  return IconHome;
+}
+
+const isTyping = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+export function GlobalSearch({
+  snap,
+  onGo,
+  headless = false,
+}: {
+  snap?: NetworkSnapshot;
+  onGo: (target: SearchTarget) => void;
+  headless?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.isComposing) return;
+      if (e.metaKey !== e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && (!isTyping(e.target) || (e.target as HTMLElement).closest(".global-search"))) {
+        e.preventDefault();
+        setOpen((v) => !v);
+      } else if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e.target) && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    const onOpenEvent = () => setOpen(true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("homelab:open-search", onOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("homelab:open-search", onOpenEvent);
+    };
+  }, []);
+  return (
+    <>
+      {!headless && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={tr("搜索")}
+          title={tr("搜索 (⌘K / /)")}
+          aria-haspopup="dialog"
+          className="flex h-11 w-9 items-center justify-center rounded-full text-[var(--u5-ink-2)] transition-colors hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)] md:size-8"
+        >
+          <IconSearch size={15} />
+        </button>
+      )}
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <SearchLayer
+            snap={snap}
+            onClose={close}
+            onGo={(target) => {
+              close();
+              onGo(target);
+            }}
+          />,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/** A device looked up before keeps its own picture in the history. */
+function historyDevice(entry: SearchHistoryEntry) {
+  if (entry.target.kind !== "device") return null;
+  const { clientId } = entry.target;
+  const kind = telemetryStore.getSnapshot().clients.find((c) => c.id === clientId)?.kind;
+  return <DeviceIcon kind={kind} name={entry.label} size={20} />;
+}
+
+function SearchEmptyPanel({
+  recentItems,
+  quickModules,
+  activeDevices,
+  onClearHistory,
+  onSelect,
+}: {
+  recentItems: SearchHistoryEntry[];
+  quickModules: QuickModule[];
+  activeDevices: ClientDevice[];
+  onClearHistory: () => void;
+  onSelect: (entry: SearchHistoryEntry) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5">
+      {recentItems.length > 0 && (
+        <div>
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-[length:var(--u5-fs-sm)] font-semibold tracking-wide text-[var(--u5-ink-3)]">{tr("最近搜索")}</span>
+            <button
+              type="button"
+              onClick={onClearHistory}
+              className="u5-btn u5-btn-ghost"
+            >
+              <IconTrash size={11} />
+              <span>{tr("清空")}</span>
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recentItems.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => onSelect(entry)}
+                className="u5-btn u5-btn-secondary max-w-full"
+              >
+                {historyDevice(entry) ?? <IconClock size={12} className="shrink-0 text-[var(--u5-ink-3)]" />}
+                <span className="truncate">{entry.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <div className="mb-2.5 text-[length:var(--u5-fs-sm)] font-semibold tracking-wide text-[var(--u5-ink-3)]">{tr("常用模块")}</div>
+        <div className="flex flex-wrap gap-2">
+          {quickModules.map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() =>
+                  onSelect({
+                    id: mod.id,
+                    label: mod.label,
+                    group: tr("页面"),
+                    target: mod.target,
+                  })
+                }
+                className="u5-btn u5-btn-secondary"
+              >
+                <Icon size={13.5} className="shrink-0 opacity-75" />
+                <span>{mod.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {activeDevices.length > 0 && (
+        <div>
+          <div className="mb-2.5 text-[length:var(--u5-fs-sm)] font-semibold tracking-wide text-[var(--u5-ink-3)]">{tr("活跃终端")}</div>
+          <div className="flex flex-wrap gap-2">
+            {activeDevices.map((c) => {
+              const label = c.alias || c.name;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() =>
+                    onSelect({
+                      id: "device:" + c.id,
+                      label,
+                      group: tr("设备"),
+                      target: { kind: "device", clientId: c.id },
+                    })
+                  }
+                  className="u5-btn u5-btn-secondary max-w-[200px]"
+                >
+                  <DeviceIcon kind={c.kind} size={20} />
+                  <span className="truncate font-medium">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SearchLayer({
+  snap,
+  onClose,
+  onGo,
+}: {
+  snap?: NetworkSnapshot;
+  onClose: () => void;
+  onGo: (target: SearchTarget) => void;
+}) {
+  const caps = useCapabilities();
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [recentItems, setRecentItems] = useState<SearchHistoryEntry[]>(() => readSearchHistory());
+  const [initialSnap] = useState<NetworkSnapshot>(() => telemetryStore.getSnapshot());
+  const activeSnap = snap ?? initialSnap;
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const deferred = useDeferredValue(query);
+  const hasQuery = deferred.trim().length > 0;
+
+  const allowedPages = useMemo(
+    () => PAGES.filter((item) => isPageTargetSupported(caps, item.target)),
+    [caps],
+  );
+  const allowedQuickModules = useMemo(
+    () => QUICK_MODULES.filter((mod) => isPageTargetSupported(caps, mod.target)),
+    [caps],
+  );
+  const visibleRecentItems = useMemo(
+    () => recentItems.filter((entry) => isPageTargetSupported(caps, entry.target)),
+    [recentItems, caps],
+  );
+
+  // The index is built once per opening. Live rates never change what is found.
+  const { clients, ports } = activeSnap;
+  const index = useMemo(
+    () => buildSearchIndex(clients, ports, allowedPages),
+    [clients, ports, allowedPages],
+  );
+  const results = useMemo(() => (hasQuery ? searchItems(index, deferred, 32) : []), [index, deferred, hasQuery]);
+  const current = Math.min(active, Math.max(0, results.length - 1));
+
+  // Group live results preserving score order by first-seen group
+  const groupedResults = useMemo(() => {
+    const groups: Array<{ group: string; entries: Array<{ item: SearchItem; flatIndex: number }> }> = [];
+    const byName = new Map<string, { group: string; entries: Array<{ item: SearchItem; flatIndex: number }> }>();
+    results.forEach((item, flatIndex) => {
+      let bucket = byName.get(item.group);
+      if (!bucket) {
+        bucket = { group: item.group, entries: [] };
+        byName.set(item.group, bucket);
+        groups.push(bucket);
+      }
+      bucket.entries.push({ item, flatIndex });
+    });
+    return groups;
+  }, [results]);
+
+  // Top active online devices for 1-tap quick access on empty state
+  const activeDevices = useMemo(() => {
+    return clients
+      .filter((c) => c.online)
+      .slice()
+      .sort(
+        (a, b) =>
+          (b.totalRxGb ?? 0) + (b.totalTxGb ?? 0) - ((a.totalRxGb ?? 0) + (a.totalTxGb ?? 0)) ||
+          (b.rxMbps ?? 0) + (b.txMbps ?? 0) - ((a.rxMbps ?? 0) + (a.txMbps ?? 0)),
+      )
+      .slice(0, 6);
+  }, [clients]);
+
+  useLayoutEffect(() => {
+    const returnTo = document.activeElement as HTMLElement | null;
+    input.current?.focus();
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+      returnTo?.focus?.({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    setActive(0);
+  }, [deferred]);
+
+  useEffect(() => {
+    if (!hasQuery) return;
+    list.current?.querySelector<HTMLElement>(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [current, hasQuery]);
+
+  const commitNavigate = useCallback(
+    (entry: SearchHistoryEntry) => {
+      setRecentItems(pushSearchHistory(entry));
+      onGo(entry.target);
+    },
+    [onGo],
+  );
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (e.target !== input.current) return;
+    if (hasQuery && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      if (!results.length) return;
+      setActive((current + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
+    } else if (e.key === "Enter" && !e.nativeEvent.isComposing && hasQuery) {
+      e.preventDefault();
+      const hit = results[current];
+      if (hit) commitNavigate({ id: hit.id, label: hit.label, group: hit.group, target: hit.target });
+    }
+  };
+
+  return (
+    <div
+      className="global-search u5-modal-backdrop fixed inset-0 z-[var(--u5-z-modal)] flex items-start justify-center px-3 pt-[calc(12px+env(safe-area-inset-top))] pb-[calc(16px+env(safe-area-inset-bottom))] sm:px-4 sm:pt-[min(9vh,72px)] sm:pb-6"
+      onKeyDown={onKey}
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("全局搜索")}
+        className="flex max-h-[min(78dvh,560px)] w-full max-w-[560px] flex-col overflow-hidden rounded-[var(--u5-r-modal)] border border-[var(--u5-border)] bg-[var(--u5-surface)]/95 shadow-[var(--u5-shadow-modal)] backdrop-blur-xl sm:max-h-[min(62dvh,520px)]"
+      >
+        {/* Top Borderless Spotlight Search Input */}
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--u5-hairline)] px-4 sm:px-5">
+          <IconSearch size={17} aria-hidden="true" className="shrink-0 text-[var(--u5-ink-3)]" />
+          <input
+            ref={input}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tr("搜索设备、IP、节点、网口或模块...")}
+            aria-label={tr("搜索")}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={hasQuery && results.length ? listId + "-" + current : undefined}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 border-0 bg-transparent text-[length:var(--u5-fs-lg)] text-[var(--u5-ink)] !outline-none focus:!outline-none focus-visible:!outline-none !ring-0 placeholder:text-[var(--u5-ink-3)] sm:text-[length:var(--u5-fs-md)]"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                input.current?.focus();
+              }}
+              aria-label={tr("清除输入")}
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--u5-r-seg-thumb)] bg-[var(--u5-subtle)] text-[var(--u5-ink-3)] transition hover:bg-[var(--u5-hover)] hover:text-[var(--u5-ink)]"
+            >
+              <IconX size={12} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={tr("关闭搜索")}
+            className="hidden shrink-0 items-center rounded-[var(--u5-r-xs)] border border-[var(--u5-border)] bg-[var(--u5-subtle)] px-1.5 py-0.5 text-[length:var(--u5-fs-xs)] font-medium text-[var(--u5-ink-3)] transition hover:text-[var(--u5-ink)] sm:inline-flex"
+          >
+            ESC
+          </button>
+          <CloseButton onClick={onClose} className="sm:hidden" />
+        </div>
+
+        {/* Scrollable Body */}
+        <div ref={list} id={listId} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          {!hasQuery ? (
+            <SearchEmptyPanel
+              recentItems={visibleRecentItems}
+              quickModules={allowedQuickModules}
+              activeDevices={activeDevices}
+              onClearHistory={() => {
+                clearSearchHistory();
+                setRecentItems([]);
+              }}
+              onSelect={commitNavigate}
+            />
+          ) : results.length > 0 ? (
+            <div role="listbox" aria-label={tr("搜索结果")} className="flex flex-col gap-3.5">
+              {groupedResults.map((grp) => (
+                  <div key={grp.group}>
+                    <div className="mb-1.5 px-2 text-[length:var(--u5-fs-xs)] font-semibold tracking-wide text-[var(--u5-ink-3)]">
+                      {grp.group}
+                    </div>
+                    <ul className="flex flex-col gap-0.5">
+                      {grp.entries.map(({ item, flatIndex }) => {
+                        const isSelected = flatIndex === current;
+                        const Icon = itemIcon(item);
+                        return (
+                          <li
+                            key={item.id}
+                            id={listId + "-" + flatIndex}
+                            data-index={flatIndex}
+                            role="option"
+                            aria-selected={isSelected}
+                            onPointerMove={() => {
+                              if (flatIndex !== current) setActive(flatIndex);
+                            }}
+                            onClick={() =>
+                              commitNavigate({
+                                id: item.id,
+                                label: item.label,
+                                group: item.group,
+                                target: item.target,
+                              })
+                            }
+                            className={`flex cursor-pointer items-center gap-3 rounded-[var(--u5-r-panel)] px-2.5 py-2 transition-colors ${
+                              isSelected ? "bg-[var(--u5-blue-soft)] text-[var(--u5-ink)]" : "hover:bg-[var(--u5-subtle)]"
+                            }`}
+                          >
+                            <span
+                              className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--u5-r-sm)] ${
+                                isSelected
+                                  ? "bg-[var(--u5-blue)]/14 text-[var(--u5-blue)]"
+                                  : "bg-[var(--u5-subtle)] text-[var(--u5-ink-2)]"
+                              }`}
+                            >
+                              {item.kind ? <DeviceIcon kind={item.kind} size={26} dim={!item.online} /> : <Icon size={14} />}
+                              {item.group === tr("设备") && (
+                                <span
+                                  className={`absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full ring-2 ring-[var(--u5-surface)] ${
+                                    item.online ? "bg-[var(--u5-ok)]" : "bg-[var(--u5-offline)]"
+                                  }`}
+                                />
+                              )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[length:var(--u5-fs-base)] font-medium text-[var(--u5-ink)]">{item.label}</div>
+                              {item.sub && (
+                                <div className="u5-mono truncate text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{item.sub}</div>
+                              )}
+                            </div>
+                            {isSelected && (
+                              <IconArrowUpRight size={14} className="shrink-0 text-[var(--u5-blue)]" />
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-1.5 py-10 text-center">
+              <IconSearch size={20} className="text-[var(--u5-ink-3)]/60" />
+              <div className="text-[length:var(--u5-fs-base)] font-medium text-[var(--u5-ink-2)]">{tr("未找到与「{0}」匹配的项目", deferred.trim())}</div>
+              <div className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("可尝试搜索设备名、IP、MAC、代理节点或模块名称")}</div>
+            </div>
+          )}
+        </div>
+
+        {/* Subtle Desktop Footer Hints */}
+        <div className="hidden h-9 shrink-0 items-center justify-between border-t border-[var(--u5-hairline)] bg-[var(--u5-subtle)]/45 px-5 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)] sm:flex">
+          <div className="flex items-center gap-3">
+            <span>{tr("↑↓ 切换")}</span>
+            <span>{tr("Enter 打开")}</span>
+            <span>{tr("Esc 关闭")}</span>
+          </div>
+          {hasQuery ? <span>{tr("共 {0} 条结果", results.length)}</span> : <span>{tr("⌘K / / 随时唤起")}</span>}
+        </div>
+      </section>
+    </div>
+  );
+}

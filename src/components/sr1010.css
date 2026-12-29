@@ -1,0 +1,207 @@
+/* ZTE 星云 MAX (SR1010) 3D Chassis stage, connector leads, and traffic flow animations */
+
+.bk-drawing {
+  position: relative;
+  width: 100%;
+  margin: auto;
+  height: clamp(150px, 19dvh, 164px);
+  max-width: 348px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+  overflow: clip;
+  border-radius: 8px;
+}
+
+.bk-drawing:focus-visible {
+  outline: 2px solid var(--u5-blue);
+  outline-offset: 2px;
+}
+
+/* Connectors stay in the chassis coordinate system during both orbit drag and presets. */
+.bk-orbit > .bk-lead {
+  --facing: 0deg;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transform: rotateY(var(--facing)) translateZ(var(--socket));
+  transition: transform 0.28s cubic-bezier(0.22, 0.7, 0.26, 1), visibility 0s;
+  cursor: pointer;
+}
+
+.bk-lead[data-plugged="false"] {
+  transform: rotateY(var(--facing)) translateZ(calc(var(--socket) + 42px));
+  visibility: hidden;
+  transition: transform 0.2s ease-in, visibility 0s 0.2s;
+  pointer-events: none;
+}
+
+.bk-lead > b,
+.bk-boot,
+.bk-ferrule,
+.bk-latch,
+.bk-cord {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.bk-lead > b,
+.bk-boot,
+.bk-ferrule {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: opacity 0.12s;
+}
+
+.bk-lead > b {
+  height: calc(var(--length) + 1px);
+}
+
+.bk-lead[data-kind="rj45"] > b {
+  background: repeating-linear-gradient(#596a7d 0 2px, #d5e0ea 2px 5px, #9caebe 5px 8px);
+  border-inline: 1px solid #acbbc8;
+}
+
+.bk-lead[data-kind="rj45"] > .bk-insert {
+  background:
+    linear-gradient(110deg, #d8ecf4cd, #e4f7ff38 40%, #ddecf4a8 68%, #8ba1acba),
+    repeating-linear-gradient(90deg, #566371 0 2px, #d4e2ea 2px 4px, #bd8843 4px 7px);
+  border: 1px solid #f3fbff;
+  box-shadow: inset 0 0 0 2px #7b91a555;
+}
+
+.bk-ferrule {
+  width: 60px;
+  height: 34px;
+  border: 1.5px solid #deebf5;
+  border-radius: 3px;
+  background:
+    linear-gradient(145deg, #f8ffffa8 12%, #95b9c67a 42%, #d8e6f0ac 62%, #8097adcc),
+    repeating-linear-gradient(90deg, #6d8392 0 2px, #e1b667 2px 5px, #eaf9ff 5px 8px);
+  box-shadow: inset 0 0 0 2px #7184929a, inset 0 -5px 0 #5c6f7c7d;
+}
+
+/* Top spring latch matching the SR1010's latch-up RJ45 orientation */
+.bk-latch {
+  width: 24px;
+  height: 10px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #adbfcd, #e9f4fc, #7b8e9c);
+  border: 1px solid #627485;
+  transform: translate(-50%, -50%) translate3d(0, -20px, 17px);
+  transition: opacity 0.12s;
+}
+
+.bk-boot {
+  border: 1px solid #53677b;
+  border-radius: 5px;
+  transform: translate(-50%, -50%) translateZ(var(--length));
+  background:
+    radial-gradient(circle, #384a62 5px, #849cb2 6px, #c0ccda 9px, transparent 10px),
+    linear-gradient(#e2ebf3, #95a9bb 45%, #607081);
+}
+
+.bk-lead[data-kind="dc"] > b {
+  width: 11px;
+  background-image:
+    linear-gradient(#121418 3%, #606469 6%, transparent 9%, transparent 53%, #06070980 55%, transparent 59%),
+    repeating-linear-gradient(transparent 0 4px, #0006 4px 6px) bottom / 100% 38% no-repeat;
+}
+
+.bk-lead[data-kind="dc"] .bk-boot {
+  border-color: #16181c;
+  border-radius: 50%;
+  background: radial-gradient(circle, #181a1f 5px, #646870 6px, #16181c 9px, #383c42 13px, #14161a);
+}
+
+.bk-lead[data-kind="usb-a"] > b {
+  background:
+    linear-gradient(#a9afb7 0 7%, #006ac3 7% 13%, #242e3a 13% 18%, #435168 19%, #293547 24% 75%, transparent 75%),
+    repeating-linear-gradient(#121a27 0 3px, #465267 3px 5px);
+  border-inline: 2px solid #152333;
+}
+
+.bk-lead[data-kind="usb-a"] .bk-boot {
+  background:
+    radial-gradient(circle, #1b2027 6px, #5c697a 7px, #101721 10px, transparent 11px),
+    linear-gradient(#3e4b5d, #162436);
+  border-color: #121926;
+}
+
+.bk-cord {
+  pointer-events: none;
+  overflow: visible;
+  transform-origin: 0 0;
+  transition: opacity 0.16s;
+}
+
+.bk-lead[data-plugged="false"] > * {
+  opacity: 0;
+}
+
+.bk-activity {
+  animation: bk-link-activity 1s linear infinite;
+}
+
+.bk-cord-out {
+  animation: bk-cord-out 1.4s linear infinite;
+}
+
+.bk-cord-in {
+  animation: bk-cord-in 1.4s linear infinite;
+}
+
+@keyframes bk-link-activity {
+  0%, 25%, 100% { opacity: 1; }
+  30%, 54% { opacity: 0.14; }
+  62% { opacity: 0.94; }
+}
+
+@keyframes bk-cord-out {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
+
+@keyframes bk-cord-in {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 100; }
+}
+
+.bk-drawing[data-visible="false"] :is(.bk-activity, .bk-cord-flow) {
+  animation: none;
+}
+
+.bk-hit {
+  cursor: pointer;
+}
+
+.bk-drawing[data-dragging],
+.bk-drawing[data-dragging] * {
+  cursor: grabbing;
+}
+
+@media (min-width: 991px) {
+  .bk-drawing {
+    height: 150px;
+  }
+}
+
+@media (max-width: 639px) {
+  .bk-drawing {
+    height: 150px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-lead,
+  .bk-lead * {
+    transition: none !important;
+  }
+  .bk-activity,
+  .bk-cord-flow {
+    animation: none !important;
+  }
+}

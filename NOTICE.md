@@ -13,7 +13,7 @@
 基于上述 HomeLab OS 提交，我们在 KNet Console（`web-homelab`）中完成了以下改动：
 
 1. **后端接口适配**：新增 `src/engine/zteplusBridge.ts`、`src/engine/zteApi.ts` 及配套功能模块，将前端对接至 ZTEPlus 路由器基座接口（登录态与 CSRF、双 WAN 管理、设备策略与命名、按设备去广告与在线规则集、一键网络诊断、家庭历史时光机、防火墙/端口转发、DHCP 台账、测速、户型图持久化、内置工具与插件管理、以及 ZTEClash 透明代理面板）。
-2. **硬件展示与页面调整**：新增 ZTE 星云 MAX（SR1010）3D 机箱交互视图、子路由图标展示、运营商标识及中英文界面文案调整。
+2. **硬件展示与页面调整**：新增面向 ZTE 星云 MAX（SR1010）端口布局的无字标 3D 机箱交互视图、通用无品牌子路由与外网地球图标展示及中英文界面文案调整。
 3. **独立构建与插件包封装**：将 Vite 构建输出独立为 `web-homelab/dist`，按照 `console-contract` 1.0 约定新增 `kind:"page"` 插件清单模板、`<meta name="console-ui">` 注入与 `rpkg` 打包校验脚本，随包附带 `LICENSE` 与本 `NOTICE.md`。
 4. **示例与模拟数据脱敏**：替换 `mock/`、`demo/` 及表单示例中的真实家庭网段、硬件 MAC、宽带与地址信息，统一使用文档保留地址与虚构示例。
 
@@ -75,20 +75,22 @@
 | `public/favicon.svg`、`public/apple-touch-icon.png`、`public/pwa-192.png`、`public/pwa-512.png`、`public/pwa-maskable-512.png`、`src/components/v5/KNetMark.tsx` | KNet Console 应用图标（网页标签页图标、PWA 图标及界面内联 K 标） | 本项目使用图像生成模型辅助设计后手工矢量化的原创图标（含浅色/深色与单色版本） | 本项目原创（随本包分发） |
 | `src/components/v5/DomainBrandIcon.tsx` | 30 余个网站/服务品牌内联 SVG 简绘图标（Google、YouTube、GitHub、Apple、Microsoft、Telegram 等） | 继承自 HomeLab OS | 代码随上游 MITNC-1.0；各品牌名称与商标归各自权利人所有，仅作识别用途；具体图形重绘来源与商标使用合规性：**待核实** |
 | `src/features/proxy/PolicyGroupIcon.tsx` | 策略组/服务品牌内联 SVG 图标 | 仓库源码 | 同上，商标与图形授权状态：**待核实** |
-| `src/components/HardwareGlyph.tsx` | 内联中国电信 SVG 标志及通用设备矢量图标 | 仓库源码（内联运营商标志继承自上游概念） | 运营商商标归中国电信所有；图形来源与授权：**待核实** |
+| `src/components/HardwareGlyph.tsx`、`src/components/IspCarrierLogo.tsx`、`src/components/SR1010Chassis.tsx`、`src/features/speed/speedShareCanvas.ts` | 通用无品牌路由器、外网地球及无字标 3D 机箱矢量/Canvas 图标（已移除中国电信内联 SVG 原标与 ZTE 机箱字标，仅以中性配色区分线路与子路由类型） | 仓库源码 | 随本包分发，不含第三方运营商或厂商商标图形 |
 
-### 3.7 品牌与运营商图片
+### 3.7 品牌与运营商图片（已取消引用，发布时排除）
 
-| 路径 | 体积 | 用途 | 来源与许可 |
+> 以下 5 个图片文件已从前端代码中移除全部引用，不打包进构建产物，公开前将随发布流程排除（本地工作区暂未删除原图）。
+
+| 路径 | 体积 | 原用途 | 当前状态与来源 |
 |---|---:|---|---|
-| `src/assets/isp-mobile.webp` | 5,408 B | 中国移动运营商标识（提交 `d1bae1f` 新增） | 商标归中国移动所有；图片原始出处与授权：**待核实** |
-| `src/assets/isp-telecom.webp` | 3,718 B | 中国电信运营商标识（提交 `d1bae1f` 新增） | 商标归中国电信所有；图片原始出处与授权：**待核实** |
-| `src/assets/isp-unicom.webp` | 4,506 B | 中国联通运营商标识（提交 `d1bae1f` 新增） | 商标归中国联通所有；图片原始出处与授权：**待核实** |
-| `src/assets/zte-sr7010.webp` | 6,996 B | 中兴 SR7010 子路由外观图（提交 `f13ac70` 新增） | 品牌与产品外观归中兴通讯（ZTE）所有；图片原始出处、拍摄/渲染方式及授权：**待核实** |
-| `src/assets/zte-sr7310.webp` | 12,590 B | 中兴 SR7310 子路由外观图（提交 `f13ac70` 新增） | 品牌与产品外观归中兴通讯（ZTE）所有；图片原始出处、拍摄/渲染方式及授权：**待核实** |
+| `src/assets/isp-mobile.webp` | 5,408 B | 中国移动运营商标识（提交 `d1bae1f` 新增） | 已停用并改为中性地球图标（发布时排除）；原图商标归中国移动所有，出处与授权：**待核实** |
+| `src/assets/isp-telecom.webp` | 3,718 B | 中国电信运营商标识（提交 `d1bae1f` 新增） | 已停用并改为中性地球图标（发布时排除）；原图商标归中国电信所有，出处与授权：**待核实** |
+| `src/assets/isp-unicom.webp` | 4,506 B | 中国联通运营商标识（提交 `d1bae1f` 新增） | 已停用并改为中性地球图标（发布时排除）；原图商标归中国联通所有，出处与授权：**待核实** |
+| `src/assets/zte-sr7010.webp` | 6,996 B | 中兴 SR7010 子路由外观图（提交 `f13ac70` 新增） | 已停用并改为通用无品牌路由器 SVG（发布时排除）；原图品牌与外观归中兴通讯（ZTE）所有，出处与授权：**待核实** |
+| `src/assets/zte-sr7310.webp` | 12,590 B | 中兴 SR7310 子路由外观图（提交 `f13ac70` 新增） | 已停用并改为通用无品牌路由器 SVG（发布时排除）；原图品牌与外观归中兴通讯（ZTE）所有，出处与授权：**待核实** |
 
-### 3.8 其他待核实来源的设备配图
+### 3.8 其他待核实来源的设备配图（已取消引用，发布时排除）
 
-| 路径 | 体积 | 说明 | 来源、生成方式与许可 |
+| 路径 | 体积 | 说明 | 当前状态与来源 |
 |---|---:|---|---|
-| `src/assets/zte-sr7010.webp`、`src/assets/zte-sr7310.webp` | 6,996 B / 12,590 B | 子路由产品配图 | 是否为官方宣传图、实拍图或 AI 生成渲染图，仓库内无出处记录：**待核实** |
+| `src/assets/zte-sr7010.webp`、`src/assets/zte-sr7310.webp` | 6,996 B / 12,590 B | 子路由产品配图 | 前端已改用通用无品牌路由器 SVG，原图不进入构建且发布时排除；原图出处与生成方式：**待核实** |

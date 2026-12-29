@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <style>
+    .s{fill:#0F172A}.b{fill:#006FFF}.c{fill:#0BB4D3}
+    @media(prefers-color-scheme:dark){.s{fill:#F1F5F9}.b{fill:#3B95FF}.c{fill:#22D3EE}}
+  </style>
+  <path class="s" d="M4.5 4.25A2.25 2.25 0 0 1 9 4.25V19.75A2.25 2.25 0 0 1 4.5 19.75Z"/>
+  <path class="b" d="M10.6 7.82L15.76 2.66A2.25 2.25 0 1 1 18.94 5.84L10.6 14.18Z"/>
+  <path class="c" d="M14.11 12.93L19.34 18.16A2.25 2.25 0 1 1 16.16 21.34L10.93 16.11Z"/>
+</svg>

@@ -1,0 +1,216 @@
+/* Device policy rows: shared by the 安全防护 page and the device detail card. */
+.dp-editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--u5-ink);
+  font-size: var(--u5-fs-base);
+}
+.dp-editor details {
+  border-top: 1px solid var(--u5-hairline);
+}
+.dp-editor summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.dp-editor summary::-webkit-details-marker {
+  display: none;
+}
+.dp-editor summary > span:first-child {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.dp-editor summary > span:last-of-type {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--u5-ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.dp-editor summary::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px;
+  border-right: 1.5px solid var(--u5-ink-3);
+  border-bottom: 1.5px solid var(--u5-ink-3);
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+}
+.dp-editor details[open] summary::after {
+  transform: translateY(-1px) rotate(45deg);
+}
+.dp-editor details[open] summary > span:last-of-type {
+  color: var(--u5-blue);
+}
+.dp-editor summary .dp-dirty {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--u5-blue);
+}
+.dp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 2px 14px;
+}
+.dp-note {
+  color: var(--u5-ink-3);
+  font-size: var(--u5-fs-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dark .dp-note {
+  color: var(--u5-ink-2);
+}
+.dp-note.dp-ok,
+.dark .dp-note.dp-ok {
+  color: var(--u5-ok);
+}
+.dp-alert {
+  color: color-mix(in srgb, var(--u5-warn) 82%, var(--u5-ink));
+  font-size: var(--u5-fs-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dark .dp-alert {
+  color: var(--u5-warn);
+}
+.dark .dp-badge-muted {
+  color: var(--u5-ink-2);
+}
+.dp-presets,
+.dp-actions,
+.dp-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.dp-actions {
+  margin-top: auto;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--u5-hairline);
+  padding-top: 12px;
+}
+.dp-actions:empty {
+  display: none;
+}
+.dp-presets button,
+.dp-days button {
+  min-height: 34px;
+  min-width: 0;
+  flex: 1;
+  border-radius: var(--u5-r-xs);
+  background: var(--u5-subtle);
+  color: var(--u5-ink-2);
+  padding: 4px 6px;
+  font-size: var(--u5-fs-sm);
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.dp-presets button:disabled,
+.dp-days button:disabled {
+  opacity: 0.55;
+}
+.dark .dp-presets button:disabled,
+.dark .dp-days button:disabled {
+  opacity: 0.65;
+}
+.dp-presets button[aria-pressed="true"],
+.dp-days button[aria-pressed="true"] {
+  background: var(--u5-selected);
+  color: var(--u5-blue);
+  font-weight: 500;
+}
+.dp-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--u5-fs-sm);
+  color: var(--u5-ink-2);
+}
+.dp-times input {
+  width: 7.5rem;
+}
+.dp-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 12px;
+  border-radius: var(--u5-r-sm);
+  background: var(--u5-warn-soft);
+  padding: 10px 12px;
+  color: var(--u5-ink);
+  font-size: var(--u5-fs-sm);
+  line-height: 1.5;
+}
+.dp-confirm.dp-danger {
+  background: var(--u5-bad-soft);
+}
+.dp-confirm .dp-actions {
+  border-top: 0;
+  padding-top: 0;
+}
+.dp-pass {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.dp-pass input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.dp-filter {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.dp-filter::-webkit-scrollbar {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .dp-editor,
+  .dp-policy-page {
+    --u5-ctrl-h: 42px;
+  }
+  .dp-editor summary {
+    min-height: 48px;
+  }
+  .dp-presets button,
+  .dp-days button {
+    min-height: 42px;
+    padding: 6px 4px;
+  }
+  .dp-times input {
+    width: 8.25rem;
+  }
+  .dp-nav .u5-seg-outline-btn {
+    min-height: 40px;
+    height: 40px;
+  }
+  .dp-filter {
+    height: auto;
+    min-height: 46px;
+  }
+  .dp-filter > button {
+    min-height: 40px;
+    height: 40px;
+  }
+}

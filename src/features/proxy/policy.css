@@ -1,0 +1,2 @@
+/* Policy and flows tabs of the proxy page. Layout lives in Tailwind classes; only what they cannot say is here. */
+.px-policy input[type="search"]::-webkit-search-cancel-button { display: none; }

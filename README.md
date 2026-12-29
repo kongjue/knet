@@ -10,7 +10,7 @@
 <h3>手机和电脑都好用的路由器管理面板</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.8.1_%E5%86%85%E6%B5%8B-2563eb?style=flat-square" alt="版本 0.8.1 内测">
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.8.2-2563eb?style=flat-square" alt="版本 0.8.2">
   <a href="https://github.com/kongjue/knet"><img src="https://img.shields.io/badge/%E9%85%8D%E5%A5%97%E5%9F%BA%E5%BA%A7-kongjue%2Fknet-059669?style=flat-square" alt="配套基座 kongjue/knet"></a>
   <img src="https://img.shields.io/badge/%E9%80%82%E9%85%8D-%E6%A1%8C%E9%9D%A2_%26_%E6%89%8B%E6%9C%BA_%C2%B7_%E6%B7%B1%E6%B5%85%E4%B8%BB%E9%A2%98-475569?style=flat-square" alt="桌面与手机深浅主题">
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MITNC--1.0-0f172a?style=flat-square" alt="MITNC-1.0"></a>
@@ -49,7 +49,7 @@
 > [!IMPORTANT]
 > **必须搭配 KNet 基座使用：** 本仓库是日常使用的 **Web 管理面板**，**必须安装在配套的 [KNet 基座（kongjue/knet）](https://github.com/kongjue/knet) 上运行**，不能单独安装，也不支持原厂固件或其他系统。基座提供底层能力接口与 120 秒界面试用保护，日常请成套安装与升级：**先装/升基座，再装/升面板**。
 >
-> **内测中，暂无公开下载。** 源码和安装包尚未公开，安装前请先核对 [机型和固件版本](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
+> **准备公开发布（0.8.2）。** 安装前请先核对 [机型和固件版本](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
 
 ---
 
@@ -117,11 +117,11 @@
 
 | 部分 | 仓库 | 定位与必要性 | 依赖与配套版本 | 许可 |
 | --- | --- | --- | --- | --- |
-| **基座** | [kongjue/knet](https://github.com/kongjue/knet) | **必需**：底层服务与救援页，用 knet 仓库 `companion/` 工具箱安装 | 星云 MAX；版本 **0.8.1**（兼容版本 2.3.7） | GPL-3.0 |
-| **控制台（面板）** | [kongjue/knet-console](https://github.com/kongjue/knet-console)（**当前仓库**） | **配套必需（日常使用）**：不装只有救援页，不能脱离基座单独安装 | KNet 基座 ≥ 2.3.7，接口约定 1.x；版本 **0.8.1** | MITNC-1.0（源码可见） |
-| **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：按需扩展分流代理 | KNet 基座 ≥ 2.2.0，ARM64；版本 **1.0.5**（包内编号 `zteclash`） | GPL-3.0-only |
+| **基座** | [kongjue/knet](https://github.com/kongjue/knet) | **必需**：底层服务与救援页，用 knet 仓库 `companion/` 工具箱安装 | 星云 MAX；版本 **0.8.2** | GPL-3.0 |
+| **控制台（面板）** | [kongjue/knet-console](https://github.com/kongjue/knet-console)（**当前仓库**） | **配套必需（日常使用）**：不装只有救援页，不能脱离基座单独安装 | 搭配 **KNet 基座 0.8.x**；版本 **0.8.2** | MITNC-1.0（源码可见） |
+| **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：按需扩展分流代理 | 搭配 **KNet 基座 0.8.x**（ARM64）；版本 **1.0.5**（包内编号 `zteclash`） | GPL-3.0-only |
 
-按 **基座 → 控制台 → 代理插件** 的顺序安装，更新也按这个顺序。请搭配同一批版本：基座 `0.8.1`、控制台 `0.8.1`、代理插件 `1.0.5`。
+按 **基座 → 控制台 → 代理插件** 的顺序安装，更新也按这个顺序。日常只需按产品版本成套搭配：基座 `0.8.2`、控制台 `0.8.2`、代理插件 `1.0.5`。（安装包清单里的内部兼容协议版本由基座自动提供，无需用户关心。）
 
 ---
 
@@ -139,7 +139,7 @@
 ## 安装
 
 1. 先按 [knet 安装说明](https://github.com/kongjue/knet/blob/main/docs/INSTALL.md) 装好配套的 **[KNet 基座](https://github.com/kongjue/knet)**（想让 AI 助手陪你装，见 [AI 安装](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.md)）。
-2. 在基座内置的救援页上传 `knet-console-0.8.1.kpkg`，点“试用并启用”。界面加载成功后自动确认，120 秒内没确认会自动退回。
+2. 在基座内置的救援页上传 `knet-console-0.8.2-any.kpkg`，点“试用并启用”。界面加载成功后自动确认，120 秒内没确认会自动退回。
 3. 后续更新在控制台“面板设置 → 更新”里进行，**先升级基座，再更新面板**。
 
 ---
@@ -173,7 +173,7 @@
 
 ## 从源码构建
 
-**源码尚未上传。** 上传后需要 Node.js 和 pnpm。独立打包时，先在基座的 `src/zteplus` 下运行 `go build ./cmd/rpkg`，把环境变量 `RPKG_BIN` 设为生成的工具的绝对路径。开发密钥放在 `.keys/`，包输出到 `release/`。
+需要 Node.js 和 pnpm。独立打包时，先在基座的 `src/zteplus` 下运行 `go build ./cmd/rpkg`，把环境变量 `RPKG_BIN` 设为生成的工具的绝对路径。开发密钥放在 `.keys/`，包输出到 `release/`。
 
 ```powershell
 pnpm install --frozen-lockfile

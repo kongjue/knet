@@ -10,7 +10,7 @@
 <h3>A router dashboard for phones and computers</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.8.1_preview-2563eb?style=flat-square" alt="Version 0.8.1 preview">
+  <img src="https://img.shields.io/badge/version-0.8.2-2563eb?style=flat-square" alt="Version 0.8.2">
   <a href="https://github.com/kongjue/knet/blob/main/README.en.md"><img src="https://img.shields.io/badge/requires_base-kongjue%2Fknet-059669?style=flat-square" alt="Requires base kongjue/knet"></a>
   <img src="https://img.shields.io/badge/UI-desktop_%26_mobile_%C2%B7_light_%26_dark-475569?style=flat-square" alt="Desktop and mobile, light and dark">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-0f172a?style=flat-square" alt="MITNC-1.0"></a>
@@ -49,7 +49,7 @@ We’re starting with ZTE routers and have tested the Nebula MAX (ZXSLC SR1010).
 > [!IMPORTANT]
 > **Requires the KNet base:** This repository is the everyday **web dashboard** and **must run on top of its companion [KNet base (kongjue/knet)](https://github.com/kongjue/knet/blob/main/README.en.md)**. It cannot be installed standalone or on stock firmware. The base provides the capabilities API and 120-second interface trial rollback—always install and update them as a matching pair (**base first, then console**).
 >
-> **Private preview.** No public downloads or source yet. Hardware testing is limited to [one model and firmware version](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md).
+> **Release candidate (0.8.2).** Hardware testing is currently limited to [one model and firmware version](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md).
 
 ---
 
@@ -117,11 +117,11 @@ Router stock firmware (kept intact)
 
 | Part | Repository | Role & requirement | Depends on & version | License |
 | --- | --- | --- | --- | --- |
-| **Base** | [kongjue/knet](https://github.com/kongjue/knet/blob/main/README.en.md) | **Required**: core service & rescue page; installed via knet's `companion/` toolbox | Nebula MAX; version **0.8.1** (compatibility 2.3.7) | GPL-3.0 |
-| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) (**this repository**) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | KNet base ≥ 2.3.7, contract 1.x; version **0.8.1** | MITNC-1.0 (source-available) |
-| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: rule-based proxy add-on | KNet base ≥ 2.2.0, ARM64; version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
+| **Base** | [kongjue/knet](https://github.com/kongjue/knet/blob/main/README.en.md) | **Required**: core service & rescue page; installed via knet's `companion/` toolbox | Nebula MAX; version **0.8.2** | GPL-3.0 |
+| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) (**this repository**) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | Pairs with **KNet base 0.8.x**; version **0.8.2** | MITNC-1.0 (source-available) |
+| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: rule-based proxy add-on | Pairs with **KNet base 0.8.x** (ARM64); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
 
-Install and update in the order **base → console → proxy plugin**. Use matching versions: base `0.8.1`, console `0.8.1`, proxy plugin `1.0.5`.
+Install and update in the order **base → console → proxy plugin**. Match product versions as a batch: base `0.8.2`, console `0.8.2`, proxy plugin `1.0.5`. (Internal plugin compatibility versions inside package manifests are satisfied automatically by the base.)
 
 ---
 
@@ -139,7 +139,7 @@ The console follows the base: models the base does not support are not supported
 ## Install
 
 1. Install the companion **[KNet base](https://github.com/kongjue/knet/blob/main/README.en.md)** first following [knet installation](https://github.com/kongjue/knet/blob/main/docs/INSTALL.en.md) (or [Install with AI](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.en.md)).
-2. On the base's recovery page, upload `knet-console-0.8.1.kpkg` and click "Try and activate". The interface confirms itself once loaded and falls back if not confirmed within 120 seconds.
+2. On the base's recovery page, upload `knet-console-0.8.2-any.kpkg` and click "Try and activate". The interface confirms itself once loaded and falls back if not confirmed within 120 seconds.
 3. Future updates live under "Panel settings → Updates": **update the base first, then the console**.
 
 ---
@@ -173,7 +173,7 @@ If the interface does not open, change the path to `/ui/rescue` for the base's b
 
 ## Build from source
 
-**The source has not been uploaded yet.** Once it is, you need Node.js and pnpm. For a standalone build, run `go build ./cmd/rpkg` in the base's `src/zteplus` and set `RPKG_BIN` to the absolute path of the tool. Development keys live in `.keys/` and packages go to `release/`.
+Requires Node.js and pnpm. For a standalone build, run `go build ./cmd/rpkg` in the base's `src/zteplus` and set `RPKG_BIN` to the absolute path of the tool. Development keys live in `.keys/` and packages go to `release/`.
 
 ```powershell
 pnpm install --frozen-lockfile

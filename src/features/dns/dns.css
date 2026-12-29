@@ -1,0 +1,187 @@
+.dns-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--u5-ink);
+  font-size: var(--u5-fs-base);
+  min-width: 0;
+}
+
+.dns-tabs .u5-seg-outline-btn {
+  min-width: 0;
+  padding: 0 4px;
+  font-size: var(--u5-fs-sm);
+}
+
+.dns-page .dns-select {
+  width: auto;
+  max-width: 100%;
+  padding-right: 26px;
+}
+
+.dns-page textarea.u5-input {
+  height: auto;
+  padding-block: 8px;
+  resize: vertical;
+}
+
+.dns-page label,
+.dns-page fieldset {
+  min-width: 0;
+}
+
+.dns-page button:disabled {
+  cursor: default;
+}
+
+.dns-page summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.dns-page summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Compact 2x2 KPI strip on mobile, 4-column hairline grid on md+ */
+.dns-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--u5-hairline);
+  border-radius: var(--u5-r-md);
+  background: var(--u5-surface);
+  overflow: hidden;
+}
+
+.dns-kpi-cell {
+  min-width: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  border-right: 1px solid var(--u5-hairline);
+  border-bottom: 1px solid var(--u5-hairline);
+}
+
+.dns-kpi-cell:nth-child(2n) {
+  border-right: 0;
+}
+
+.dns-kpi-cell:nth-child(n + 3) {
+  border-bottom: 0;
+}
+
+@media (min-width: 768px) {
+  .dns-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dns-kpi-cell {
+    padding: 12px 14px;
+    border-bottom: 0;
+    border-right: 1px solid var(--u5-hairline);
+  }
+
+  .dns-kpi-cell:nth-child(2n) {
+    border-right: 1px solid var(--u5-hairline);
+  }
+
+  .dns-kpi-cell:last-child {
+    border-right: 0;
+  }
+}
+
+.dns-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+}
+
+.dns-table :is(td, th) {
+  border-bottom: 1px solid var(--u5-hairline);
+  padding: 10px 12px 10px 0;
+  vertical-align: middle;
+}
+
+.dns-table :is(td, th):last-child {
+  text-align: right;
+  padding-right: 0;
+}
+
+.dns-table th {
+  color: var(--u5-ink-3);
+  font-size: var(--u5-fs-xs);
+  font-weight: 500;
+}
+
+.dns-table td {
+  font-size: var(--u5-fs-base);
+}
+
+.dns-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dns-table td:last-child > div {
+  justify-content: flex-end;
+}
+
+.dns-table tbody tr:hover {
+  background: var(--u5-hover);
+}
+
+.dns-table .u5-btn {
+  font-size: var(--u5-fs-sm);
+  padding-inline: 10px;
+}
+
+.dns-bar {
+  height: 4px;
+  background: var(--u5-subtle);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.dns-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--u5-blue);
+}
+
+.dns-save {
+  position: sticky;
+  bottom: 12px;
+  z-index: 3;
+  padding: 12px 16px;
+  border: 1px solid var(--u5-border);
+  border-radius: var(--u5-r-panel);
+  background: var(--u5-surface);
+  box-shadow: var(--u5-shadow-modal);
+}
+
+@media (max-width: 767px) {
+  .dns-page {
+    gap: 14px;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  /* Guarantee >= 40px touch targets on mobile inside DNS pages and dialogs */
+  .dns-page .u5-btn,
+  .dns-page .u5-input,
+  .u5-modal-card .u5-btn,
+  .u5-modal-card .u5-input {
+    min-height: 40px;
+  }
+
+  .dns-save {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    padding: 12px 14px;
+  }
+}
+
+.dns-page input[type="password"]::-ms-reveal {
+  display: none;
+}

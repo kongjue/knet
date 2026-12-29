@@ -1,0 +1,42 @@
+﻿.px-console {
+  font-size: var(--u5-fs-base);
+  color: var(--u5-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.px-console p {
+  color: var(--u5-ink-3);
+  font-size: var(--u5-fs-sm);
+  line-height: 1.65;
+}
+.px-empty svg {
+  color: var(--u5-blue);
+}
+.px-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  margin: clamp(48px, 13vh, 150px) auto;
+  max-width: 360px;
+}
+.px-empty h2 {
+  font-size: var(--u5-fs-lg);
+  font-weight: 650;
+  margin: 20px 0 0;
+}
+.px-empty p {
+  font-size: var(--u5-fs-base);
+  margin: 10px auto 22px;
+}
+
+/* Region code in front of a node or region name, like the flag the original console shows. */
+.px-code {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: var(--u5-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: inherit;
+  opacity: 0.7;
+}
