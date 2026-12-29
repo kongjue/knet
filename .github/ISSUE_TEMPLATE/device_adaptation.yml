@@ -1,0 +1,87 @@
+name: 📡 新机型适配申请
+description: 提交未验证路由器的最小脱敏硬件与固件信息，协助推进免刷机适配
+title: "[适配]: "
+labels:
+  - device-adaptation
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **适配前必读**：KNet 适配以**免刷机、保留原厂固件**为前提。提交前请先查看 [适配说明 (`docs/COMPATIBILITY.md`)](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md) 确认是否已有记录或属于硬件不支持机型，并参考 [AI 适配指引 (`docs/ADAPT-WITH-AI.md`)](https://github.com/kongjue/knet/blob/main/docs/ADAPT-WITH-AI.md) 整理最小脱敏信息。
+        >
+        > **仓库分流与隐私提醒**：仅需新增面板机身图可同步参考 [kongjue/knet-console](https://github.com/kongjue/knet-console/issues/new)。**严禁**提交密码、宽带账号、密钥、订阅链接、MAC 地址、设备序列号、公网 IP 或原始配置文件（`config.bin`）；未确认项一律填写“未知”，不要猜测。
+
+  - type: input
+    id: brand_and_model
+    attributes:
+      label: 品牌与机型名称
+      description: 例如：中兴 问天 BE7200 Pro+
+      placeholder: 中兴 XXX
+    validations:
+      required: true
+
+  - type: input
+    id: backend_model
+    attributes:
+      label: 原厂后台显示的型号
+      description: 来自原厂管理页“设备信息”或工具箱识别结果，未确认请填“未知”
+      placeholder: ZXSLC XXXX
+    validations:
+      required: true
+
+  - type: input
+    id: firmware_version
+    attributes:
+      label: 原厂固件版本
+      description: 例如：V1.0.0.xBx.xxxx，未确认请填“未知”
+      placeholder: V1.0.0.xBx.xxxx
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware_features
+    attributes:
+      label: 网口与已知硬件特征
+      description: 仅填写来自官方规格或原厂管理页的只读信息，不确定的项目请写“未知”
+      value: |
+        - 网口数量与速率：未知（例如 4×2.5G）
+        - 是否内置无线（Wi-Fi）：未知（有 / 无）
+        - 是否有 USB 口：未知（有 / 无）
+    validations:
+      required: true
+
+  - type: textarea
+    id: stock_features
+    attributes:
+      label: 原厂管理页已确认提供的功能（选填）
+      description: 仅记录在原厂页面亲眼确认到的功能，不确定的请写“未知”
+      value: |
+        - 双 WAN：未知（有 / 无）
+        - Mesh 组网：未知（有 / 无）
+        - 设备限速 / 端口转发：未知（有 / 无）
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra_context
+    attributes:
+      label: 本地只读检查输出、期望功能与备注（选填）
+      description: 如已有工具箱 `inspect` 脱敏摘录、期望重点使用的面板功能或脱敏后的报错原文，可贴在此处
+      placeholder: |
+        - 本地只读检查输出（脱敏）：无
+        - 期望在面板里重点使用的功能：例如 双宽带状态、设备管控
+        - 备注与现象：无
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: adaptation_privacy_checklist
+    attributes:
+      label: 适配前提与隐私脱敏自查
+      options:
+        - label: 我已查阅 `docs/COMPATIBILITY.md` 与 `docs/ADAPT-WITH-AI.md`，确认未重复提交且非已知不支持机型
+          required: true
+        - label: 以上信息仅来自原厂规格或只读页面，所有未确认项目均已标注为“未知”
+          required: true
+        - label: 我已移除宽带账号密码、后台密码、密钥、订阅链接、MAC 地址、序列号、公网 IP 及原始 `config.bin`，截图均已使用模拟数据或完全打码
+          required: true

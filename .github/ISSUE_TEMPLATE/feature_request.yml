@@ -1,0 +1,51 @@
+name: ✨ 功能建议（基座 / 工具箱 / 救援页）
+description: 为 KNet 基座、能力接口、工具箱或内置救援页提出新功能或改进建议
+title: "[建议]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **仓库分流提醒**：仅涉及管理面板交互、视觉、机身图或翻译的建议，请前往 [kongjue/knet-console](https://github.com/kongjue/knet-console/issues/new)；涉及代理插件核心功能的建议，请前往 [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/issues/new)。
+        >
+        > **隐私脱敏提醒**：请勿在描述或附图中包含密码、私钥、订阅链接、公网 IP 或真实 `config.bin`。
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景与痛点
+      description: 描述你当前遇到的问题、网络环境或希望覆盖的使用场景
+      placeholder: 当我在使用 ... 时，希望能够 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: 期望行为与建议方案
+      description: 清晰说明你期望 KNet 如何工作，以及你认为合理的交互或实现方式
+      placeholder: 期望新增/改进 ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: involves_console
+    attributes:
+      label: 是否涉及配套管理面板（kongjue/knet-console）
+      description: 跨仓库需求将先在 knet 定义接口与能力约定，再到 knet-console 配套实现
+      options:
+        - 否，仅涉及 KNet 基座 / 工具箱 / 救援页（kongjue/knet）
+        - 是，需要基座与管理面板（kongjue/knet-console）联动改动
+        - 涉及代理插件（kongjue/knet-proxy）联动
+        - 不确定，请维护者协助判断
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: 补充信息（选填）
+      description: 如有设计草图、脱敏示例或参考资料可补充在此
+    validations:
+      required: false

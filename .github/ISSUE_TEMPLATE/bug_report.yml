@@ -1,0 +1,109 @@
+name: 🐛 问题反馈（基座 / 工具箱 / 救援页）
+description: 反馈 KNet 基座服务、双宽带、限速/断网、DNS 过滤、内置救援页或 KNet 工具箱的功能缺陷
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **仓库分流提醒**：仅涉及管理面板界面/样式/机身图/翻译问题请前往 [kongjue/knet-console](https://github.com/kongjue/knet-console/issues/new)；涉及代理插件转发/订阅/规则更新请前往 [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/issues/new)；拿不准可留在本仓由维护者分流。安全漏洞请勿公开提交，参见 `SECURITY.md`。
+        >
+        > **隐私脱敏提醒**：**严禁**粘贴任何密码、私钥、宽带账号、订阅链接、真实 `config.bin`、公网 IP、MAC 地址或设备序列号。
+
+  - type: input
+    id: device_model
+    attributes:
+      label: 路由器品牌与机型
+      description: 例如：中兴星云 MAX
+      placeholder: 中兴星云 MAX
+    validations:
+      required: true
+
+  - type: input
+    id: backend_model
+    attributes:
+      label: 原厂后台显示的型号
+      description: 可在原厂管理页“设备信息”或工具箱中查看，例如：ZXSLC SR1010
+      placeholder: ZXSLC SR1010
+    validations:
+      required: true
+
+  - type: input
+    id: firmware_version
+    attributes:
+      label: 原厂固件版本
+      description: 例如：V1.0.0.2B7.8000
+      placeholder: V1.0.0.2B7.8000
+    validations:
+      required: true
+
+  - type: input
+    id: knet_versions
+    attributes:
+      label: KNet 基座与控制台版本
+      description: 请写明基座版本、控制台版本（如涉及工具箱请一并注明工具箱版本）
+      placeholder: 基座 0.8.1 / 控制台 0.8.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: 涉及模块
+      options:
+        - KNet 基座核心 / 能力探测接口
+        - 双宽带引擎
+        - 设备限速 / 定时断网 / 每日配额
+        - DNS / 去广告
+        - 内置救援页（/ui/rescue）
+        - KNet 工具箱（安装 / 备份 / 还原 / assist）
+        - 在线更新与验签 / 插件宿主
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro_steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序写出可以稳定复现问题的操作步骤
+      placeholder: |
+        1. 打开 ...
+        2. 执行 ...
+        3. 观察到 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_and_actual
+    attributes:
+      label: 预期结果与实际结果
+      description: 请分别说明你期望发生什么，以及实际发生了什么
+      placeholder: |
+        预期结果：
+        实际结果：
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志或报错原文（选填）
+      description: 粘贴前请务必移除密码、私钥、真实 config.bin 内容、公网 IP、MAC/序列号及个人域名记录
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_checklist
+    attributes:
+      label: 隐私脱敏与提交前自查
+      description: 为保护你的设备与家庭网络安全，请逐项确认后提交
+      options:
+        - label: 我已确认内容中**不包含**任何路由器/面板密码、宽带账号密码、私钥、订阅链接或节点信息
+          required: true
+        - label: 我已确认**未附带真实 `config.bin`**，且已抹除公网 IP、MAC 地址、序列号与个人日志信息
+          required: true
+        - label: 我已确认该问题属于 KNet 基座/工具箱/救援页（或不确定归属需在本仓协助分流）
+          required: true
