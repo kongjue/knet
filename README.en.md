@@ -1,4 +1,4 @@
-[简体中文](README.md)
+[中文](README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mark-dark.svg">
@@ -7,58 +7,159 @@
 
 # KNet
 
-KNet runs on the router, applies settings and serves the console.
+**Home network management for the ZTE 星云 MAX router: dual WAN, device controls, ad blocking and outage diagnosis in one web page.**
 
-**KNet 0.8.0 · unreleased**
+KNet lives in the router's extension partition. It does not reflash the router and can be uninstalled. This repository is the core service, called the base. The everyday web interface is [KNet Console](https://github.com/kongjue/knet-console), and [KNet Proxy](https://github.com/kongjue/knet-proxy) is an optional rule-based proxy.
 
-| Repository | Role |
+> **KNet 0.8.1, not publicly released.** There is no download yet and the source has not been uploaded. The KNet installer is in development. The install steps below can be followed once KNet is released.
+
+## Highlights
+
+### Hard to break
+
+- **Changing the interface cannot lock you out.** A new interface starts as a trial. It is kept once it loads and rolled back if it is not confirmed within 120 seconds.
+- **A built-in rescue page.** It works even when the interface is broken. Reinstall the interface, restore settings, disable all plugins or go back to the previous base.
+- **Backups before changes.** Settings are saved before a base update, a plugin install or an interface change. If saving fails, KNet asks you first.
+- **Update from the web page.** Upload the new version, with no reflashing. The base, interface and plugins update separately.
+
+### Finer control
+
+- **Per-device speed limits, scheduled cut-off and daily data quotas.** For example, take a child's tablet offline at 10:30 pm and bring it back at 7 am.
+- **Dual WAN routing.** Choose a line by device or port, set IPv4 and IPv6 separately, and switch over when the main line drops.
+- **Pause ad blocking for one device.** If something is blocked by mistake, turn filtering off for that device for an hour. Other devices are not affected.
+
+### Easier troubleshooting
+
+- **One-click diagnosis.** Checks broadband, DNS and the proxy in one go and gives a conclusion.
+- **A record of what happened.** Devices joining and leaving, line changes and your own actions are logged. You can also run speed tests per line.
+- **Honest about what works.** Features the hardware or firmware cannot do are hidden, and unavailable ones explain why.
+
+See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the interface and the proxy.
+
+![Speed limits, scheduled cut-off and daily quota for one device in KNet Console](docs/assets/device-policy.png)
+
+![Router rescue page after login](docs/assets/rescue.png)
+
+Devices and figures in the screenshots are demo data.
+
+## KNet has three parts
+
+| Part | Repository | Required | Depends on | Version | License |
+| --- | --- | --- | --- | --- | --- |
+| Base | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | Required | 星云 MAX; installed with the toolbox in this repository's `companion/` | 0.8.1 (compatibility version 2.3.7) | GPL-3.0 |
+| Console | [kongjue/knet-console](https://github.com/kongjue/knet-console) | Recommended; without it you only have the rescue page | Base, compatibility version 2.3.7 or later, contract 1.x | 0.8.1 | MITNC-1.0 (source-available) |
+| Proxy plugin | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | Optional | Base, compatibility version 2.2.0 or later; ARM64 | 1.0.5 (package ID `zteclash`) | GPL-3.0-only |
+
+Install in the order base → console → proxy plugin, and update in the same order. Use versions from the same batch: base 0.8.1, console 0.8.1, proxy plugin 1.0.5.
+
+## Compatibility
+
+| Model | KNet |
 | --- | --- |
-| knet | Required router service and built-in recovery page |
-| knet-console | Separately installed management UI requiring the KNet base |
-| knet-proxy | Optional proxy for IPv4 TCP only |
+| 星云 MAX (ZXSLC SR1010), firmware V1.0.0.2B7.8000 | Development and trial model |
+| 星云 MAX PoE (ZXSLC SR1010_P) | Untested; upstream says it uses the same board |
+| Other full models registered by upstream | Untested; this does not mean they work |
+| Lite models (SR6110, SR6211, E2631) | Not supported |
+| Toolbox-only models (SR6001_T, E2631_T) | Not supported |
 
-## Features
+See [Compatibility](docs/COMPATIBILITY.en.md) for the models upstream registered and its results, the hardware each feature needs, and known limits. The console and the proxy plugin follow the base.
 
-Check connections and DNS, manage supported dual-WAN and forwarding settings, install plugins and restore snapshots.
+## Install
 
-![Router recovery page after signing in](docs/assets/rescue.png)
+### Install with AI
 
-![Confirmation dialog for trying and activating a management interface](docs/assets/ui-trial.png)
+Use an AI assistant that can read files and run commands on your computer. Replace `<router address>` with yours and send it this:
 
-Only the Nebula MAX (SR1010) has had substantial hardware testing. Other models remain unconfirmed. Device rate limits and scheduled blocking still need hardware validation.
+```text
+Help me install KNet on my own ZTE 星云 MAX (SR1010) router at <router address>.
+First read docs/INSTALL.en.md, docs/COMPATIBILITY.en.md and docs/INSTALL-WITH-AI.en.md
+in https://github.com/kongjue/knet, and follow the install prompt there.
+Work on this one router only and do not scan the network. Start with read-only checks, and
+stop if the model, firmware or package does not match.
+I type every password myself. Do not ask for passwords or record them.
+Before each change to the router, tell me what will change and what it affects, then wait
+for me to reply "confirm". Do not go on unless the stock configuration backup succeeded.
+```
 
-## Install and update
+The AI reads the documents, checks the model and packages, and tells you what to click next. You type the passwords and confirm the changes. Prompts for updating, troubleshooting and restoring stock are in [Install with AI](docs/INSTALL-WITH-AI.en.md).
 
-Back up the router configuration and retain working packages. KNet has no one-click installer yet. For initial access, see the [ZTEPlus](https://github.com/MiohalationM/zteplus) documentation.
+### Install by hand
 
-1. Manually select the **KNet base package** for your model in the upstream toolbox.
-2. Open the base management address, set a password or sign in, then upload `knet-console-0.8.0.kpkg` on the recovery page. Start a trial. The UI confirms automatically after loading or falls back after 120 seconds.
-3. For proxy support, import `zteclash-1.0.5-arm64.kpkg` locally in plugin management, configure it and enable it.
+Full steps are in [Install](docs/INSTALL.en.md). Overview:
 
-Update the base first, then import and try the new UI. Update plugins separately. Both UI and plugin packages use `.kpkg` and also accept `.rpkg`. A KNet update feed and curated plugin list are planned.
+1. Check the model and firmware, write down your broadband account, and connect the computer with a cable.
+2. Use the toolbox built from this repository's `companion/` (program name `knet-tool`, no download yet) to enable access. The toolbox backs up the stock configuration first.
+3. In the toolbox's "一键安装" section, click "选择本地安装包", choose the KNet base package, verify its source and SHA-256, then confirm installation.
+4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.1.kpkg` from the [console](https://github.com/kongjue/knet-console) and click "试用并启用".
+5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from the [proxy plugin](https://github.com/kongjue/knet-proxy) in the console under "面板设置 → 更新".
 
-## Recovery
+## What has been tested
 
-Open `/ui/rescue` on the same management host. Sign in to inspect the fallback reason, reinstall or revert the UI, or disable all plugins. Use `/ui/default` to leave recovery in this browser. If recovery also fails, check local connectivity and the base service.
+On 2026-12-29 the maintainer tested these on one 星云 MAX (SR1010):
+
+| Feature | Result |
+| --- | --- |
+| Installing the base, installing the console from the rescue page, automatic confirmation after the trial | Passed |
+| Updating by upload in the web page (0.8.0 → 0.8.1) | Passed; the base was back in about 10 seconds and the internet stayed up |
+| Two broadband lines online together, IPv4 and IPv6 status | Passed |
+| Download limit for one device, and removing it | Passed, confirmed with a speed test on a phone |
+| Scheduled cut-off for one device, and recovery on time | Passed for IPv4 and IPv6 |
+| Upload limits, daily quotas, automatic WAN failover, trial timeout rollback | Not tested on hardware |
+
+Other features have unit tests or were tried with demo data, and were not tested one by one on hardware.
+
+## What KNet added or changed compared with upstream
+
+The KNet base is a modified version of ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0). KNet removed the web panel built into upstream. It added the interface trial and rescue page listed above, the capabilities API, pre-change snapshots, a built-in dual WAN engine, device controls, network history and diagnostics, and it changed the update signature and the package format. Encrypted DNS, domain filtering, the plugin platform, safe mode and configuration snapshots came from upstream and are not counted here. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream).
+
+## Rescue
+
+When the interface will not open, change the address path to `/ui/rescue`. Only the current browser switches to the rescue page. After logging in you can see why the interface was rolled back, reinstall or roll back the interface, restore settings, and disable all plugins. When you are done, visit `/ui/default`. If even the rescue page will not open, use the toolbox's "网络与插件救援". See [Install, section 9](docs/INSTALL.en.md#9-when-something-goes-wrong).
+
+## FAQ
+
+**Can I install it on other models?**　Not on Lite models or toolbox-only models. Other full models have not been tested. See [Compatibility](docs/COMPATIBILITY.en.md).
+
+**Can it run alongside ZTEPlus?**　No. The KNet base installs in the place of upstream ZTEPlus, so installing KNet replaces ZTEPlus.
+
+**Does the proxy handle UDP and IPv6?**　No. The proxy plugin only takes over IPv4 TCP. See [knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does).
+
+**Why does the toolbox call it an unsigned package?**　The toolbox could not verify a KNet signature. Verify the source and SHA-256 with the package provider. Stop if you cannot verify them.
+
+**Does it change the stock system?**　It does not reflash the firmware. The toolbox's changes go into the extension partition and configuration tables, which can be reverted. You can uninstall or restore stock with the toolbox. See [Install, section 10](docs/INSTALL.en.md#10-uninstall).
 
 ## Build from source
 
-Use PowerShell and Go 1.26.12 at the source root. The Linux ARM64 output `dist-sr1010/zteplus` is an uncompressed executable.
+**The source has not been uploaded yet.** Once it is, run this in the source root with PowerShell and Go 1.26.12 (the toolchain set in `src/zteplus/go.mod`):
 
 ```powershell
 ./build-sr1010.ps1
 ```
 
-## Source layout
+The script cross-compiles for Linux ARM64 and writes `dist-sr1010/zteplus`. That is an uncompressed executable. It still has to be compressed into an install package, and the compression must use a CRC32 check:
 
-`src/zteplus/` contains the Go service, rescue UI and packager. See `companion/` for upstream toolbox code, `hot/` for deployment scripts and `docs/console-contract/` for the API contract.
+```sh
+xz -T0 -9e --check=crc32 -k dist-sr1010/zteplus
+```
 
-## License and origins
+Source layout: `src/zteplus/` holds the Go service, the rescue page and the packaging tools. `companion/` is the toolbox. `hot/` holds development deploy scripts. `docs/console-contract/` is the contract between the base and the interface.
 
-Based on [ZTEPlus](https://github.com/MiohalationM/zteplus) 2.3.7 · MiohalationM · GPL-3.0 · [LICENSE](LICENSE)
+## Acknowledgements
 
-See [source information](SOURCE-OFFER.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+KNet stands on these projects:
 
-## Safety and disclaimer
+- **ZTEPlus**, by MiohalationM and contributors, GPL-3.0. The KNet base, toolbox and model support all come from ZTEPlus 2.3.7. Without its groundwork and hardware acceptance tests on each model there would be no KNet.
+- [Dual WAN manager](https://github.com/kongjue/zteplus-plugin-dualwan-ipv6) (kongjue/zteplus-plugin-dualwan-ipv6), GPL-3.0. The dual WAN engine in the base comes from this plugin.
+- [HomeLab OS](https://github.com/imetn/homelab-os), by Ethan Zhao and contributors, MITNC-1.0. The [console](https://github.com/kongjue/knet-console) interface comes from it.
+- [ZTEClash](https://github.com/longwudf/zteplus-plugin-zteclash), by longwudf, GPL-3.0. The [proxy plugin](https://github.com/kongjue/knet-proxy) comes from it.
+- [Dropbear](https://github.com/mkj/dropbear) (Matt Johnston and others, MIT-style), [musl](https://musl.libc.org/) (MIT) and the [Go](https://go.dev/) extension libraries (BSD-3-Clause), used by the toolbox.
 
-Use only on your own equipment. Back up first and restrict management access to trusted networks. You assume the risk of outages or lost settings. This unofficial project is unaffiliated with and has no authorization or endorsement from ZTE, Ubiquiti or upstream authors.
+The acknowledgements for the interface and the proxy are in their own repositories. The full third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+
+The KNet base is released under [GPL-3.0](LICENSE). It is a modified version of ZTEPlus 2.3.7 and keeps the original copyright notices. See [SOURCE-OFFER.md](SOURCE-OFFER.md) for corresponding source. The console and the proxy plugin are separate packages; see their repositories for their licenses.
+
+## Disclaimer
+
+Use it only on your own devices. Back up before installing, and expose the management interface only to trusted networks. Configuration mistakes can cut off your internet or lose settings, and you bear that risk. This is an unofficial project. It has no connection with ZTE, Ubiquiti or any of the upstream authors, and is not authorized or endorsed by them.
