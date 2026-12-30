@@ -4,7 +4,8 @@
 # Usable both locally and inside GitHub Actions (ubuntu-latest).
 #
 # Usage:
-#   companion/scripts/build-android.sh [output-apk] [version]
+#   bash companion/scripts/build-android.sh [output-apk] [version]
+#   bash companion/scripts/build-android.sh --print-version-code 0.8.4-beta.3
 #
 # Optional environment variables:
 #   OUTPUT_APK                Output APK path (default: <repo>/dist/ZTEPlus-Tool-android-arm64.apk for signed release,
@@ -12,6 +13,7 @@
 #   VERSION                   Release version name (e.g. 1.0.0 or v1.0.0)
 #   ANDROID_VERSION_NAME      Alternative version name override
 #   ANDROID_VERSION_CODE      Explicit integer versionCode override
+#   ANDROID_PREVIOUS_VERSION_CODE  Highest previously distributed code for this app
 #   ANDROID_BUILD_TYPE        "release" or "debug" (default: release if ANDROID_KEYSTORE_PATH is set, else debug)
 #   REQUIRE_RELEASE_SIGNING   Set to "1" to fail loudly if release keystore env vars are missing
 #   SKIP_GOMOBILE_IF_AAR_EXISTS Set to "1" to reuse an existing prebuilt companion/android/app/libs/zteplus.aar (CI cache)
@@ -41,6 +43,15 @@ GOMOBILE_TARGET="${GOMOBILE_TARGET:-android/arm64}"
 GOMOBILE_VERSION="${GOMOBILE_VERSION:-v0.0.0-20261210021432-8278c22f72ca}"
 ANDROID_API="${ANDROID_API:-26}"
 ZTEPLUS_ABIS="${ZTEPLUS_ABIS:-arm64-v8a}"
+
+# Resolve before touching the SDK, keystore, Go modules or network.
+CLEAN_VERSION="${RAW_VERSION#v}"
+VERSION_SOURCE="$ANDROID_DIR/buildSrc/src/main/java/knet/AndroidVersion.java"
+VERSION_CODE="$("${JAVA_HOME:+$JAVA_HOME/bin/}java" "$VERSION_SOURCE" "$RAW_VERSION")"
+if [ "${1:-}" = "--print-version-code" ]; then
+  printf '%s\n' "$VERSION_CODE"
+  exit 0
+fi
 
 if [ ! -d "${COMPANION_DIR}/core/mobile" ]; then
   echo "ERROR: companion/core/mobile not found under ${COMPANION_DIR}" >&2
@@ -178,24 +189,6 @@ else
         echo "[android] WARNING: building without release signing; outputting preview APK ${OUTPUT_APK} instead of release-named ${RAW_BASE}." >&2
         ;;
     esac
-  fi
-fi
-
-# Compute optional version properties.
-CLEAN_VERSION="${RAW_VERSION#v}"
-VERSION_CODE="${ANDROID_VERSION_CODE:-}"
-if [ -z "$VERSION_CODE" ] && [ -n "$CLEAN_VERSION" ]; then
-  # Parse leading MAJOR.MINOR.PATCH -> MAJOR*10000 + MINOR*100 + PATCH (e.g. 1.0.0 -> 10000).
-  SEMVER_CORE="${CLEAN_VERSION%%-*}"
-  SEMVER_CORE="${SEMVER_CORE%%+*}"
-  if [[ "$SEMVER_CORE" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-    V_MAJ=$((10#${BASH_REMATCH[1]}))
-    V_MIN=$((10#${BASH_REMATCH[2]}))
-    V_PAT=$((10#${BASH_REMATCH[3]}))
-    VERSION_CODE=$((V_MAJ * 10000 + V_MIN * 100 + V_PAT))
-    if [ "$VERSION_CODE" -lt 1 ]; then
-      VERSION_CODE=1
-    fi
   fi
 fi
 

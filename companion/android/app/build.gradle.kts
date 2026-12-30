@@ -1,3 +1,5 @@
+import knet.AndroidVersion
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,13 +16,15 @@ val configuredAbis: List<String> = providers.gradleProperty("zteplusAbis")
 
 val resolvedVersionName: String = providers.gradleProperty("zteplusVersion")
     .orElse(providers.environmentVariable("ANDROID_VERSION_NAME"))
-    .map { it.trim().ifEmpty { "1.1.2" } }
-    .getOrElse("1.1.2")
+    .map { it.trim().ifEmpty { AndroidVersion.DEFAULT_NAME } }
+    .getOrElse(AndroidVersion.DEFAULT_NAME)
 
-val resolvedVersionCode: Int = providers.gradleProperty("zteplusVersionCode")
-    .orElse(providers.environmentVariable("ANDROID_VERSION_CODE"))
-    .map { raw -> raw.trim().toIntOrNull()?.takeIf { it > 0 } ?: 10102 }
-    .getOrElse(10102)
+val resolvedVersionCode = AndroidVersion.resolve(
+    resolvedVersionName,
+    providers.gradleProperty("zteplusVersionCode")
+        .orElse(providers.environmentVariable("ANDROID_VERSION_CODE")).orNull,
+    providers.environmentVariable("ANDROID_PREVIOUS_VERSION_CODE").orNull,
+)
 
 val releaseKeystorePath: String = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
 val hasReleaseSigning: Boolean = releaseKeystorePath.isNotEmpty()
