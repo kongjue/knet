@@ -30,17 +30,38 @@ type consoleFallback struct {
 	Message       string `json:"message"`
 	At            int64  `json:"at"`
 }
+type consoleConfirmRecord struct {
+	token    string
+	id       string
+	sha      string
+	version  string
+	revision int64
+	at       int64
+}
 type consoleState struct {
 	sync.Mutex
-	startup       rpkghost.StartupConsole
-	startupActive bool
-	confirmed     rpkghost.ConsolePage
-	trials        map[string]consoleTrial
-	last          *consoleFallback
+	now            func() time.Time
+	startup        rpkghost.StartupConsole
+	startupActive  bool
+	confirmed      rpkghost.ConsolePage
+	trials         map[string]consoleTrial
+	last           *consoleFallback
+	lastMCPConfirm *consoleConfirmRecord
 }
 
-const rescueCookie = "router_rescue"
-const consoleAPI = "/api/v1/console-ui"
+const (
+	rescueCookie       = "router_rescue"
+	consoleAPI         = "/api/v1/console-ui"
+	mcpConsoleTrialKey = "__mcp_console_trial__"
+	consoleTrialTTL    = 120 * time.Second
+)
+
+func (c *consoleState) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
+}
 
 func needsPassword(p, old rpkghost.ConsolePage) bool {
 	return old.ID == "" || old.Publisher == "" || old.Publisher != p.Publisher || p.Signature != rpkg.SigVerified || old.Signature != rpkg.SigVerified
@@ -87,7 +108,7 @@ func (s *Server) consoleRoutes(m *http.ServeMux) {
 	}
 }
 func consoleSession(r *http.Request) string {
-	if c, e := r.Cookie(auth.CookieName); e == nil {
+	if c, e := r.Cookie(auth.CookieName); e == nil && c.Value != "" && c.Value != mcpConsoleTrialKey {
 		return c.Value
 	}
 	return ""
@@ -103,7 +124,7 @@ var fallbackMessages = map[string]string{
 }
 
 func (c *consoleState) record(id, reason string) {
-	c.last = &consoleFallback{ID: id, Reason: reason, Message: fallbackMessages[reason], At: time.Now().Unix()}
+	c.last = &consoleFallback{ID: id, Reason: reason, Message: fallbackMessages[reason], At: c.clock().Unix()}
 }
 func consoleCheck(m *rpkghost.Manager, safe bool, id, sha string) (rpkghost.ConsolePage, string) {
 	if safe {
@@ -134,9 +155,10 @@ func startupRoot(b consoleBackend) string {
 func (c *consoleState) resolve(b consoleBackend, r *http.Request) (rpkghost.ConsolePage, *consoleTrial, bool) {
 	m, safe := b.ConsoleHost()
 	key := consoleSession(r)
-	now := time.Now().Unix()
+	curNow := c.clock()
+	now := curNow.Unix()
 	for k, t := range c.trials {
-		if t.Expires <= now || (!t.deadline.IsZero() && !time.Now().Before(t.deadline)) || safe {
+		if t.Expires <= now || (!t.deadline.IsZero() && !curNow.Before(t.deadline)) || safe {
 			why := "not_confirmed"
 			if safe {
 				why = "safe_mode"
@@ -267,11 +289,11 @@ func (s *Server) consoleAPI(w http.ResponseWriter, r *http.Request) {
 		if c.trials == nil {
 			c.trials = make(map[string]consoleTrial)
 		}
-		deadline := time.Now().Add(120 * time.Second)
+		deadline := c.clock().Add(consoleTrialTTL)
 		c.trials[key] = consoleTrial{ID: p.ID, Token: rand.Text(), Expires: deadline.Unix(), sha: p.SHA256, deadline: deadline}
 		http.SetCookie(w, &http.Cookie{Name: rescueCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil})
 	case consoleAPI + "/confirm":
-		if t == nil || t.Token != req.Token || !time.Now().Before(t.deadline) {
+		if t == nil || t.Token != req.Token || !c.clock().Before(t.deadline) {
 			writeError(w, 409, "not_confirmed", "试用已失效")
 			return
 		}
@@ -287,6 +309,7 @@ func (s *Server) consoleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		c.trials = nil
 		c.last = nil
+		c.lastMCPConfirm = nil
 	case consoleAPI + "/reset":
 		if err := c.resetLocked(b); err != nil {
 			writeError(w, 500, "internal", "无法保存界面设置")
@@ -334,6 +357,7 @@ func (c *consoleState) resetLocked(b consoleBackend) error {
 	}
 	c.trials = nil
 	c.last = nil
+	c.lastMCPConfirm = nil
 	return nil
 }
 
@@ -355,6 +379,9 @@ func (s *Server) watchConsoleChanges() {
 				delete(c.trials, k)
 				c.record(t.ID, reason)
 			}
+		}
+		if c.lastMCPConfirm != nil && (id == "" || c.lastMCPConfirm.id == id) {
+			c.lastMCPConfirm = nil
 		}
 		active, sha := b.ConsoleSelection()
 		if active == "" || (id != "" && active != id) {

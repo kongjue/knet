@@ -154,8 +154,8 @@ func TestAIAdminEndpointsAndAuthBoundaries(t *testing.T) {
 	}
 	if out["enabled"] != false || out["configured"] != false || out["allow_write"] != false ||
 		out["allow_stock_tuning"] != false || out["allow_stock_web"] != false || out["allow_update"] != false ||
-		out["endpoint_path"] != "/api/v1/mcp" || out["tool_count"] != float64(42) ||
-		out["read_tools"] != float64(23) || out["write_tools"] != float64(19) || out["update_tools"] != float64(3) {
+		out["endpoint_path"] != "/api/v1/mcp" || out["tool_count"] != float64(45) ||
+		out["read_tools"] != float64(23) || out["write_tools"] != float64(22) || out["update_tools"] != float64(6) {
 		t.Fatalf("unexpected initial AIStatus: %s", raw)
 	}
 
@@ -287,8 +287,8 @@ func TestMCPAuthOriginAndHTTPMethods(t *testing.T) {
 func TestMCPCatalogReadOnlyModeResourcesAndPrompts(t *testing.T) {
 	srv, be, ts := testServer(t, false)
 	total, readOnly, write := srv.MCPServer().ToolCounts()
-	if total != 42 || readOnly != 23 || write != 19 {
-		t.Fatalf("ToolCounts()=(%d,%d,%d) want (42,23,19)", total, readOnly, write)
+	if total != 45 || readOnly != 23 || write != 22 {
+		t.Fatalf("ToolCounts()=(%d,%d,%d) want (45,23,22)", total, readOnly, write)
 	}
 
 	c := newClient(t, ts)

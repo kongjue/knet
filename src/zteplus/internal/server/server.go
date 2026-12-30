@@ -30,6 +30,7 @@ import (
 // Config wires the HTTP layer.
 type Config struct {
 	Restart        func()
+	ConsoleClock   func() time.Time
 	Listen         string
 	PanelDir       string
 	SessionTTL     time.Duration
@@ -120,10 +121,11 @@ func New(be Backend, cfg Config) *Server {
 	}
 	s := &Server{
 		be: be, cfg: cfg,
-		sessions: auth.NewSessionManager(cfg.SessionTTL),
-		limiter:  auth.NewLimiter(cfg.MaxFailures, cfg.Window, cfg.Lockout),
-		log:      cfg.Logger,
-		started:  time.Now(),
+		consoleUI: consoleState{now: cfg.ConsoleClock},
+		sessions:  auth.NewSessionManager(cfg.SessionTTL),
+		limiter:   auth.NewLimiter(cfg.MaxFailures, cfg.Window, cfg.Lockout),
+		log:       cfg.Logger,
+		started:   time.Now(),
 	}
 	if be != nil {
 		s.sessions.ConfigureSigning(be.SessionSecret(), be.SessionEpoch)

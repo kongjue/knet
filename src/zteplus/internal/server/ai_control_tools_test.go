@@ -220,7 +220,7 @@ func TestAIControlToolsPermissionsOffByDefault(t *testing.T) {
 			t.Fatalf("read tool %s missing", n)
 		}
 	}
-	for _, n := range []string{"device_policy_set", "device_policy_clear", "device_policy_override", "update_check", "update_apply", "update_rollback", "console_reset"} {
+	for _, n := range []string{"device_policy_set", "device_policy_clear", "device_policy_override", "update_check", "update_apply", "update_rollback", "console_trial_start", "console_trial_confirm", "console_rollback", "console_reset"} {
 		if names[n] {
 			t.Fatalf("%s listed with default permissions", n)
 		}
@@ -233,7 +233,7 @@ func TestAIControlToolsPermissionsOffByDefault(t *testing.T) {
 	// allow_write alone does not unlock update tools.
 	tok = enableAI(t, c)
 	names = toolNames(t, ts, tok)
-	if names["update_apply"] || names["update_check"] || !names["device_policy_set"] || !names["console_reset"] {
+	if names["update_apply"] || names["update_check"] || names["console_trial_start"] || names["console_trial_confirm"] || names["console_rollback"] || !names["device_policy_set"] || !names["console_reset"] {
 		t.Fatalf("unexpected tool list with allow_write: %v", names)
 	}
 	_, _, isErr, raw = mcpCallTool(t, ts, tok, "update_apply", nil)

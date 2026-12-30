@@ -24,12 +24,12 @@ const (
 	AIEndpointPath = "/api/v1/mcp"
 
 	// Tool catalog counts exposed in AIStatus.
-	AIToolCount         = 42
+	AIToolCount         = 45
 	AIReadToolCount     = 23
-	AIWriteToolCount    = 19
+	AIWriteToolCount    = 22
 	AIStockToolCount    = 6
 	AIStockWebToolCount = 2
-	AIUpdateToolCount   = 3
+	AIUpdateToolCount   = 6
 )
 
 // AIToolItem describes one selectable MCP tool in the admin UI and status API.
@@ -105,9 +105,12 @@ var aiToolCatalog = []AIToolItem{
 	{Name: "update_apply", Category: "self_update", Label: "更新基座", Description: "从自有更新源下载并校验签名，预览后凭确认令牌安装，失败自动退回（需开启基座更新权限）", Write: true, Update: true},
 	{Name: "update_rollback", Category: "self_update", Label: "退回上一版基座", Description: "退回保留的上一版基座并重启（默认 dry_run 预览，需开启基座更新权限）", Write: true, Update: true},
 
-	// 10. Console UI package (status and fall back to the rescue page only).
-	{Name: "console_status", Category: "console_ui", Label: "界面包状态", Description: "查看正在使用的界面包、可选界面包、是否需要面板密码与上次退回原因", Write: false},
-	{Name: "console_reset", Category: "console_ui", Label: "切回救援页", Description: "不再使用界面包，所有浏览器回到内置救援页（默认 dry_run 预览）；启用界面包须由用户在面板操作", Write: true},
+	// 10. Console UI package (status, controlled trial/confirm/rollback for same verified publisher, and rescue fallback).
+	{Name: "console_status", Category: "console_ui", Label: "界面包状态", Description: "查看正在使用的界面包、可选界面包、MCP 试用状态、可回退旧版、是否需要面板密码与上次退回原因", Write: false},
+	{Name: "console_trial_start", Category: "console_ui", Label: "开始试用界面包", Description: "为已验证且同发布者的界面包启动 120 秒试用（默认 dry_run 预览，绝不接收密码，需写权限与更新权限）", Write: true, Update: true},
+	{Name: "console_trial_confirm", Category: "console_ui", Label: "确认试用界面包", Description: "凭试用令牌确认当前 MCP 试用中的新界面并切换全局（默认 dry_run 预览，需写权限与更新权限）", Write: true, Update: true},
+	{Name: "console_rollback", Category: "console_ui", Label: "取消试用或回退界面包", Description: "取消进行中的 MCP 界面试用，或将界面包回退到保留的上一版（默认 dry_run 预览，需写权限与更新权限）", Write: true, Update: true},
+	{Name: "console_reset", Category: "console_ui", Label: "切回救援页", Description: "不再使用界面包，所有浏览器回到内置救援页（默认 dry_run 预览）；首次启用或换发布者须由用户在面板操作", Write: true},
 }
 
 var aiToolIndex = func() map[string]AIToolItem {

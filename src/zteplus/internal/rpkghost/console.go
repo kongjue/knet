@@ -99,6 +99,27 @@ func (m *Manager) ConsolePage(id string) (ConsolePage, string) {
 func (m *Manager) ConfirmedConsole(id, sha string) (ConsolePage, string) {
 	return m.consoleVersion(id, sha, true)
 }
+
+// PreviousConsole verifies and returns the kept rollback package (pkg.prev)
+// for a console UI package, without mutating flash or registry state.
+func (m *Manager) PreviousConsole(id string) (ConsolePage, string) {
+	if !rpkg.ValidID(id) {
+		return ConsolePage{}, "missing"
+	}
+	m.mu.Lock()
+	p := m.plugins[id]
+	if p == nil {
+		m.mu.Unlock()
+		return ConsolePage{}, "missing"
+	}
+	prevSHA := p.rec.PreviousSHA
+	curSHA := p.rec.PackageSHA256
+	m.mu.Unlock()
+	if prevSHA == "" || prevSHA == curSHA {
+		return ConsolePage{}, "no_backup"
+	}
+	return m.ConfirmedConsole(id, prevSHA)
+}
 func (m *Manager) consoleVersion(id, sha string, confirmed bool) (ConsolePage, string) {
 	m.mu.Lock()
 	p := m.plugins[id]

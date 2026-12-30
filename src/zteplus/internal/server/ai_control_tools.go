@@ -6,6 +6,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -23,6 +24,8 @@ import (
 	"zteplus/internal/devpolicy"
 	"zteplus/internal/mcp"
 	"zteplus/internal/model"
+	"zteplus/internal/rpkg"
+	"zteplus/internal/rpkghost"
 	"zteplus/internal/util"
 )
 
@@ -1016,6 +1019,37 @@ func (s *Server) handleUpdateRollbackTool(ctx context.Context, raw json.RawMessa
 
 // ---- console UI package ----
 
+func consoleSHAPrefix(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
+}
+
+func consolePageSummary(p rpkghost.ConsolePage) map[string]any {
+	return map[string]any{
+		"id":            p.ID,
+		"name":          p.Name,
+		"version":       p.Version,
+		"revision":      p.Revision,
+		"publisher":     p.Publisher,
+		"signature":     p.Signature,
+		"compatible":    p.Compatible,
+		"sha256_prefix": consoleSHAPrefix(p.SHA256),
+	}
+}
+
+func remainingTrialSeconds(now, deadline time.Time) int64 {
+	if deadline.IsZero() || !now.Before(deadline) {
+		return 0
+	}
+	rem := int64(math.Ceil(deadline.Sub(now).Seconds()))
+	if rem < 1 {
+		return 1
+	}
+	return rem
+}
+
 func (s *Server) consoleStatusForAI(ctx context.Context) (map[string]any, bool) {
 	b, ok := s.be.(consoleBackend)
 	if !ok {
@@ -1040,6 +1074,33 @@ func (s *Server) consoleStatusForAI(ctx context.Context) (map[string]any, bool) 
 	if trials > 0 {
 		out["trials_running"] = trials
 	}
+	if mt, ok := c.trials[mcpConsoleTrialKey]; ok && mt.ID != "" {
+		now := c.clock()
+		info := map[string]any{
+			"id":                mt.ID,
+			"expires_at":        mt.Expires,
+			"remaining_seconds": remainingTrialSeconds(now, mt.deadline),
+			"sha256_prefix":     consoleSHAPrefix(mt.sha),
+		}
+		if m != nil && !safe {
+			if p, why := m.ConsolePage(mt.ID); why == "" && p.SHA256 == mt.sha {
+				info["version"] = p.Version
+				info["revision"] = p.Revision
+			}
+		}
+		out["mcp_trial"] = info
+	}
+	if m != nil && !safe {
+		rollbacks := map[string]any{}
+		for _, id := range m.ConsoleIDs() {
+			if prev, why := m.PreviousConsole(id); why == "" {
+				rollbacks[id] = consolePageSummary(prev)
+			}
+		}
+		if len(rollbacks) > 0 {
+			out["rollback_available"] = rollbacks
+		}
+	}
 	return out, true
 }
 
@@ -1054,6 +1115,573 @@ func (s *Server) handleConsoleStatusTool(ctx context.Context, raw json.RawMessag
 	out["note"] = aiDataNote
 	out["password_note"] = "needs_password=true 的界面包，启用时要输入面板密码（" + aiPanelPasswordNote + "），只能由用户在面板「界面」里操作，AI 无法代办。"
 	return mcp.JSONResult(out, "console status"), nil
+}
+
+func (s *Server) consolePreflightTargetLocked(b consoleBackend, r *http.Request, id string) (rpkghost.ConsolePage, *rpkghost.Manager, *mcp.ToolResult) {
+	c := &s.consoleUI
+	_, _, safe := c.resolve(b, r)
+	if safe {
+		res := aiErrorData("safe_mode", fallbackMessages["safe_mode"], nil)
+		return rpkghost.ConsolePage{}, nil, &res
+	}
+	m, _ := b.ConsoleHost()
+	if m == nil {
+		if startupRoot(b) != "" {
+			res := aiErrorData("starting", "正在启动，请稍后再试", nil)
+			return rpkghost.ConsolePage{}, nil, &res
+		}
+		res := aiErrorData("disabled", "界面包不可用", nil)
+		return rpkghost.ConsolePage{}, nil, &res
+	}
+	p, why := m.ConsolePage(id)
+	if why == "" && !p.Compatible {
+		why = "incompatible"
+	}
+	if why == "" {
+		_, why = p.Read("index.html")
+	}
+	if why != "" {
+		msg := fallbackMessages[why]
+		if msg == "" {
+			msg = "界面包不可用：" + why
+		}
+		res := aiErrorData(why, msg, nil)
+		return rpkghost.ConsolePage{}, m, &res
+	}
+	if p.Signature != rpkg.SigVerified {
+		res := aiErrorData("bad_signature", "界面包签名未通过校验，AI 只允许试用已验证签名的官方界面包。", map[string]any{"signature": p.Signature})
+		return rpkghost.ConsolePage{}, m, &res
+	}
+	if needsPassword(p, c.confirmed) {
+		res := aiErrorData("password_required", "首次启用、更换发布者或签名未验证的界面包需要输入面板密码（"+aiPanelPasswordNote+"），请由用户在面板或救援页操作，AI 不能代传密码。", map[string]any{"needs_password": true})
+		return rpkghost.ConsolePage{}, m, &res
+	}
+	return p, m, nil
+}
+
+func (s *Server) handleConsoleTrialStartTool(ctx context.Context, raw json.RawMessage) (mcp.ToolResult, error) {
+	if err := strictArgs(raw, "id", "dry_run"); err != nil {
+		return mcp.ErrorResult(err.Error()), nil
+	}
+	args, err := mcp.DecodeArgs[struct {
+		ID     string `json:"id"`
+		DryRun *bool  `json:"dry_run"`
+	}](raw)
+	if err != nil {
+		return mcp.ErrorResult(err.Error()), nil
+	}
+	b, ok := s.be.(consoleBackend)
+	if !ok {
+		return mcp.ErrorResult("当前版本不支持界面包"), nil
+	}
+	id := strings.TrimSpace(args.ID)
+	if id == "" || !rpkg.ValidID(id) {
+		return aiErrorData("invalid_id", "请提供合法的界面包 id（如 knet-console）", nil), nil
+	}
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, consoleAPI+"/trial", nil)
+	c := &s.consoleUI
+	c.Lock()
+	p, _, fail := s.consolePreflightTargetLocked(b, req, id)
+	if fail != nil {
+		c.Unlock()
+		return *fail, nil
+	}
+	var active any
+	if c.confirmed.ID != "" {
+		active = consolePageSummary(c.confirmed)
+	}
+	if p.ID == c.confirmed.ID && p.SHA256 == c.confirmed.SHA256 {
+		c.Unlock()
+		tr := mcp.JSONResult(map[string]any{
+			"dry_run":        dryRunOf(args.DryRun),
+			"already_active": true,
+			"active":         active,
+			"message":        "该版本界面包已经是当前全局生效版本，无需再次试用。",
+			"note":           aiDataNote,
+		}, "dry_run: console_trial_start (already active)")
+		tr.DryRun, tr.NoMutation = true, true
+		return tr, nil
+	}
+	if existing, ok := c.trials[mcpConsoleTrialKey]; ok && existing.ID != "" {
+		now := c.clock()
+		rem := remainingTrialSeconds(now, existing.deadline)
+		if existing.ID == p.ID && existing.sha == p.SHA256 {
+			c.Unlock()
+			if dryRunOf(args.DryRun) {
+				tr := mcp.JSONResult(map[string]any{
+					"dry_run":          true,
+					"already_in_trial": true,
+					"current":          active,
+					"target":           consolePageSummary(p),
+					"trial": map[string]any{
+						"id":                existing.ID,
+						"version":           p.Version,
+						"revision":          p.Revision,
+						"expires_at":        existing.Expires,
+						"remaining_seconds": rem,
+					},
+					"next": "该界面包已在 120 秒 MCP 试用窗内；可直接核验后调用 console_trial_confirm 或 console_rollback(mode=\"trial_cancel\")。",
+					"note": aiDataNote,
+				}, "dry_run: console_trial_start (already in trial)")
+				tr.DryRun, tr.NoMutation = true, true
+				return tr, nil
+			}
+			tr := mcp.JSONResult(map[string]any{
+				"dry_run":          false,
+				"idempotent":       true,
+				"already_in_trial": true,
+				"current":          active,
+				"trial": map[string]any{
+					"id":                existing.ID,
+					"version":           p.Version,
+					"revision":          p.Revision,
+					"sha256_prefix":     consoleSHAPrefix(existing.sha),
+					"token":             existing.Token,
+					"expires_at":        existing.Expires,
+					"remaining_seconds": rem,
+				},
+				"next": "复用当前未过期的 120 秒试用令牌（未延长到期时间）。核验界面正常并经用户同意后调用 console_trial_confirm(dry_run=false, token=...)。",
+				"note": aiDataNote,
+			}, "console_trial_start: idempotent existing trial")
+			tr.NoMutation = true
+			return tr, nil
+		}
+		c.Unlock()
+		return aiErrorData("trial_in_progress", "已有另一个 MCP 界面试用正在进行，请先确认、取消或等待 120 秒超时后再发起新试用。", map[string]any{
+			"active_trial_id":   existing.ID,
+			"remaining_seconds": rem,
+		}), nil
+	}
+	if dryRunOf(args.DryRun) {
+		c.Unlock()
+		tr := mcp.JSONResult(map[string]any{
+			"dry_run":           true,
+			"current":           active,
+			"target":            consolePageSummary(p),
+			"trial_ttl_seconds": int(consoleTrialTTL.Seconds()),
+			"change":            "将先自动备份设置，再开启 120 秒受控试用（不立即切换其他浏览器默认界面）；确认前超时自动保持原已确认版本。",
+			"next":              "核对目标版本与签名信息，经用户同意后调用 console_trial_start(id=\"" + p.ID + "\", dry_run=false)。",
+			"note":              aiDataNote,
+		}, fmt.Sprintf("dry_run: console_trial_start %s@%s+%d", p.ID, p.Version, p.Revision))
+		tr.DryRun = true
+		return tr, nil
+	}
+	c.Unlock()
+
+	// Take pre-change snapshot outside c.Lock(), matching HTTP POST /api/v1/console-ui/trial.
+	if err := takeSnapshot(ctx, s.be, SnapshotBeforeConsole, id); err != nil {
+		return mcp.ErrorResult("自动备份失败，还没有开始试用：" + err.Error()), nil
+	}
+
+	c.Lock()
+	defer c.Unlock()
+	p, _, fail = s.consolePreflightTargetLocked(b, req, id)
+	if fail != nil {
+		return *fail, nil
+	}
+	if p.ID == c.confirmed.ID && p.SHA256 == c.confirmed.SHA256 {
+		tr := mcp.JSONResult(map[string]any{
+			"dry_run":        false,
+			"already_active": true,
+			"active":         consolePageSummary(c.confirmed),
+			"message":        "该版本界面包已经是当前全局生效版本，无需再次试用。",
+			"note":           aiDataNote,
+		}, "console_trial_start: already active")
+		tr.NoMutation = true
+		return tr, nil
+	}
+	if existing, ok := c.trials[mcpConsoleTrialKey]; ok && existing.ID != "" {
+		now := c.clock()
+		rem := remainingTrialSeconds(now, existing.deadline)
+		if existing.ID == p.ID && existing.sha == p.SHA256 {
+			tr := mcp.JSONResult(map[string]any{
+				"dry_run":          false,
+				"idempotent":       true,
+				"already_in_trial": true,
+				"trial": map[string]any{
+					"id":                existing.ID,
+					"version":           p.Version,
+					"revision":          p.Revision,
+					"sha256_prefix":     consoleSHAPrefix(existing.sha),
+					"token":             existing.Token,
+					"expires_at":        existing.Expires,
+					"remaining_seconds": rem,
+				},
+				"note": aiDataNote,
+			}, "console_trial_start: idempotent existing trial")
+			tr.NoMutation = true
+			return tr, nil
+		}
+		return aiErrorData("trial_in_progress", "已有另一个 MCP 界面试用正在进行，请先确认、取消或等待超时。", map[string]any{
+			"active_trial_id":   existing.ID,
+			"remaining_seconds": rem,
+		}), nil
+	}
+	if c.trials == nil {
+		c.trials = make(map[string]consoleTrial)
+	}
+	now := c.clock()
+	deadline := now.Add(consoleTrialTTL)
+	tok := rand.Text()
+	c.trials[mcpConsoleTrialKey] = consoleTrial{
+		ID:       p.ID,
+		Token:    tok,
+		Expires:  deadline.Unix(),
+		sha:      p.SHA256,
+		deadline: deadline,
+	}
+	c.lastMCPConfirm = nil
+	var cur any
+	if c.confirmed.ID != "" {
+		cur = consolePageSummary(c.confirmed)
+	}
+	return mcp.JSONResult(map[string]any{
+		"dry_run": false,
+		"current": cur,
+		"trial": map[string]any{
+			"id":                p.ID,
+			"version":           p.Version,
+			"revision":          p.Revision,
+			"publisher":         p.Publisher,
+			"signature":         p.Signature,
+			"sha256_prefix":     consoleSHAPrefix(p.SHA256),
+			"token":             tok,
+			"expires_at":        deadline.Unix(),
+			"remaining_seconds": remainingTrialSeconds(now, deadline),
+		},
+		"next": "新界面包已进入 120 秒 MCP 试用窗（尚未切换全局）。确认健康与用户同意后，在到期前调用 console_trial_confirm(dry_run=false, token=<上面的 token>) 切换全局；若发现异常可立即调用 console_rollback(mode=\"trial_cancel\", dry_run=false)，或等待 120 秒自动失效。",
+		"note": aiDataNote,
+	}, fmt.Sprintf("console_trial_start: %s@%s+%d", p.ID, p.Version, p.Revision)), nil
+}
+
+func (s *Server) handleConsoleTrialConfirmTool(ctx context.Context, raw json.RawMessage) (mcp.ToolResult, error) {
+	if err := strictArgs(raw, "token", "dry_run"); err != nil {
+		return mcp.ErrorResult(err.Error()), nil
+	}
+	args, err := mcp.DecodeArgs[struct {
+		Token  string `json:"token"`
+		DryRun *bool  `json:"dry_run"`
+	}](raw)
+	if err != nil {
+		return mcp.ErrorResult(err.Error()), nil
+	}
+	b, ok := s.be.(consoleBackend)
+	if !ok {
+		return mcp.ErrorResult("当前版本不支持界面包"), nil
+	}
+	tok := strings.TrimSpace(args.Token)
+	if tok == "" {
+		return aiErrorData("missing_token", "缺少 token：请先通过 console_trial_start(dry_run=false) 获取本次试用令牌。", nil), nil
+	}
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, consoleAPI+"/confirm", nil)
+	c := &s.consoleUI
+	c.Lock()
+	defer c.Unlock()
+	_, _, safe := c.resolve(b, req)
+	if safe {
+		return aiErrorData("safe_mode", fallbackMessages["safe_mode"], nil), nil
+	}
+	m, _ := b.ConsoleHost()
+	t, hasTrial := c.trials[mcpConsoleTrialKey]
+	if !hasTrial || t.ID == "" {
+		// Idempotent replay of the immediately preceding confirmed MCP trial token.
+		if c.lastMCPConfirm != nil &&
+			subtle.ConstantTimeCompare([]byte(c.lastMCPConfirm.token), []byte(tok)) == 1 &&
+			c.confirmed.ID == c.lastMCPConfirm.id &&
+			c.confirmed.SHA256 == c.lastMCPConfirm.sha {
+			tr := mcp.JSONResult(map[string]any{
+				"dry_run":           dryRunOf(args.DryRun),
+				"idempotent":        true,
+				"already_confirmed": true,
+				"active":            consolePageSummary(c.confirmed),
+				"message":           "该试用令牌已完成确认并生效，无需重复提交。",
+				"note":              aiDataNote,
+			}, "console_trial_confirm: idempotent already confirmed")
+			tr.NoMutation = true
+			if dryRunOf(args.DryRun) {
+				tr.DryRun = true
+			}
+			return tr, nil
+		}
+		if c.last != nil && c.last.Reason == "not_confirmed" && !c.last.awaitingTrial {
+			return aiErrorData("trial_expired", "试用已超时或已失效，请重新发起试用。", map[string]any{"last_fallback": c.last}), nil
+		}
+		return aiErrorData("no_active_trial", "当前没有进行中的 MCP 界面试用，请先调用 console_trial_start。", nil), nil
+	}
+	now := c.clock()
+	if !now.Before(t.deadline) || t.Expires <= now.Unix() {
+		delete(c.trials, mcpConsoleTrialKey)
+		c.record(t.ID, "not_confirmed")
+		return aiErrorData("trial_expired", "试用已超时，已自动失效，请重新发起试用。", map[string]any{"last_fallback": c.last}), nil
+	}
+	if subtle.ConstantTimeCompare([]byte(t.Token), []byte(tok)) != 1 {
+		return aiErrorData("invalid_token", "试用令牌不匹配，请使用本次 console_trial_start 返回的 token。", nil), nil
+	}
+	if m == nil {
+		return aiErrorData("disabled", "界面包不可用", nil), nil
+	}
+	p, why := m.ConsolePage(t.ID)
+	if why == "" && p.SHA256 != t.sha {
+		why = "not_confirmed"
+	}
+	if why == "" && !p.Compatible {
+		why = "incompatible"
+	}
+	if why == "" && p.Signature != rpkg.SigVerified {
+		why = "damaged"
+	}
+	if why == "" {
+		_, why = p.Read("index.html")
+	}
+	if why != "" {
+		delete(c.trials, mcpConsoleTrialKey)
+		c.record(t.ID, why)
+		msg := fallbackMessages[why]
+		if msg == "" {
+			msg = "界面包校验失败：" + why
+		}
+		return aiErrorData(why, msg, nil), nil
+	}
+	var current any
+	if c.confirmed.ID != "" {
+		current = consolePageSummary(c.confirmed)
+	}
+	if dryRunOf(args.DryRun) {
+		tr := mcp.JSONResult(map[string]any{
+			"dry_run":           true,
+			"current":           current,
+			"target":            consolePageSummary(p),
+			"remaining_seconds": remainingTrialSeconds(now, t.deadline),
+			"change":            "将把全局默认界面切换为目标界面包；所有浏览器下次加载即使用新界面。",
+			"next":              "经用户确认后，在试用窗到期前调用 console_trial_confirm(dry_run=false, token=...)。",
+			"note":              aiDataNote,
+		}, fmt.Sprintf("dry_run: console_trial_confirm %s@%s+%d", p.ID, p.Version, p.Revision))
+		tr.DryRun = true
+		return tr, nil
+	}
+	if err := b.SetConsoleSelection(t.ID, t.sha); err != nil {
+		return mcp.ErrorResult("无法保存界面设置：" + err.Error()), nil
+	}
+	c.confirmed = p
+	c.trials = nil
+	c.last = nil
+	c.lastMCPConfirm = &consoleConfirmRecord{
+		token:    tok,
+		id:       p.ID,
+		sha:      p.SHA256,
+		version:  p.Version,
+		revision: p.Revision,
+		at:       now.Unix(),
+	}
+	return mcp.JSONResult(map[string]any{
+		"dry_run":   false,
+		"confirmed": true,
+		"previous":  current,
+		"active":    consolePageSummary(p),
+		"next":      "新界面已全局生效。如需退回上一版界面包，可调用 console_rollback；如需切回内置救援页，可调用 console_reset。",
+		"note":      aiDataNote,
+	}, fmt.Sprintf("console_trial_confirm: %s@%s+%d", p.ID, p.Version, p.Revision)), nil
+}
+
+func (s *Server) handleConsoleRollbackTool(ctx context.Context, raw json.RawMessage) (mcp.ToolResult, error) {
+	if err := strictArgs(raw, "id", "mode", "dry_run"); err != nil {
+		return mcp.ErrorResult(err.Error()), nil
+	}
+	args, err := mcp.DecodeArgs[struct {
+		ID     string `json:"id"`
+		Mode   string `json:"mode"`
+		DryRun *bool  `json:"dry_run"`
+	}](raw)
+	if err != nil {
+		return mcp.ErrorResult(err.Error()), nil
+	}
+	b, ok := s.be.(consoleBackend)
+	if !ok {
+		return mcp.ErrorResult("当前版本不支持界面包"), nil
+	}
+	mode := strings.ToLower(strings.TrimSpace(args.Mode))
+	if mode == "" {
+		mode = "auto"
+	}
+	if mode != "auto" && mode != "trial_cancel" && mode != "package_rollback" {
+		return aiErrorData("invalid_mode", "mode 仅支持 auto、trial_cancel 或 package_rollback", nil), nil
+	}
+	reqID := strings.TrimSpace(args.ID)
+	if reqID != "" && !rpkg.ValidID(reqID) {
+		return aiErrorData("invalid_id", "界面包 id 不合法", nil), nil
+	}
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, consoleAPI+"/rollback", nil)
+	c := &s.consoleUI
+	c.Lock()
+	_, _, safe := c.resolve(b, req)
+	m, _ := b.ConsoleHost()
+	mt, hasMCPTrial := c.trials[mcpConsoleTrialKey]
+
+	// Branch 1: cancel an active MCP trial without touching global confirmed selection.
+	if mode == "trial_cancel" || (mode == "auto" && hasMCPTrial && mt.ID != "") {
+		if !hasMCPTrial || mt.ID == "" {
+			c.Unlock()
+			return aiErrorData("no_active_trial", "当前没有进行中的 MCP 界面试用可取消。", nil), nil
+		}
+		if reqID != "" && reqID != mt.ID {
+			c.Unlock()
+			return aiErrorData("id_mismatch", fmt.Sprintf("当前 MCP 试用中的界面包是 %s，与请求的 %s 不一致。", mt.ID, reqID), nil), nil
+		}
+		var active any
+		if c.confirmed.ID != "" {
+			active = consolePageSummary(c.confirmed)
+		}
+		canceledInfo := map[string]any{
+			"id":            mt.ID,
+			"sha256_prefix": consoleSHAPrefix(mt.sha),
+			"expires_at":    mt.Expires,
+		}
+		if dryRunOf(args.DryRun) {
+			c.Unlock()
+			tr := mcp.JSONResult(map[string]any{
+				"dry_run":        true,
+				"action":         "trial_cancel",
+				"canceled_trial": canceledInfo,
+				"active":         active,
+				"change":         "将立即终止本次 MCP 界面试用，继续保持当前已确认界面（不修改全局设置，不删除已安装包）。",
+				"next":           "确认后调用 console_rollback(mode=\"trial_cancel\", dry_run=false)。",
+				"note":           aiDataNote,
+			}, "dry_run: console_rollback (trial_cancel)")
+			tr.DryRun = true
+			return tr, nil
+		}
+		delete(c.trials, mcpConsoleTrialKey)
+		c.record(mt.ID, "not_confirmed")
+		c.lastMCPConfirm = nil
+		c.Unlock()
+		return mcp.JSONResult(map[string]any{
+			"dry_run":        false,
+			"action":         "trial_cancel",
+			"canceled_trial": canceledInfo,
+			"active":         active,
+			"message":        "已取消当前 MCP 界面试用，继续保持原已确认界面。",
+			"note":           aiDataNote,
+		}, fmt.Sprintf("console_rollback: canceled trial %s", mt.ID)), nil
+	}
+
+	// Branch 2: roll back installed console UI package to its kept previous version (pkg.prev).
+	if safe {
+		c.Unlock()
+		return aiErrorData("safe_mode", fallbackMessages["safe_mode"], nil), nil
+	}
+	if m == nil {
+		c.Unlock()
+		if startupRoot(b) != "" {
+			return aiErrorData("starting", "正在启动，请稍后再试", nil), nil
+		}
+		return aiErrorData("disabled", "界面包不可用", nil), nil
+	}
+	consoleIDs := m.ConsoleIDs()
+	targetID := reqID
+	if targetID == "" {
+		if c.confirmed.ID != "" {
+			targetID = c.confirmed.ID
+		} else if len(consoleIDs) == 1 {
+			targetID = consoleIDs[0]
+		} else {
+			c.Unlock()
+			return aiErrorData("missing_id", "请明确指定要回退的界面包 id（如 knet-console）。", map[string]any{"console_ids": consoleIDs}), nil
+		}
+	}
+	if !slices.Contains(consoleIDs, targetID) {
+		c.Unlock()
+		return aiErrorData("not_console_package", fmt.Sprintf("包 %q 不是已安装的界面包，console_rollback 仅允许回退系统界面包。", targetID), map[string]any{"console_ids": consoleIDs}), nil
+	}
+	prevPage, why := m.PreviousConsole(targetID)
+	if why != "" {
+		c.Unlock()
+		if why == "no_backup" {
+			return aiErrorData("no_rollback_available", "该界面包没有保留上一版备份，无法回退。", map[string]any{"id": targetID}), nil
+		}
+		msg := fallbackMessages[why]
+		if msg == "" {
+			msg = "上一版界面包校验失败：" + why
+		}
+		return aiErrorData(why, msg, map[string]any{"id": targetID}), nil
+	}
+	if !prevPage.Compatible {
+		c.Unlock()
+		return aiErrorData("incompatible", fallbackMessages["incompatible"], map[string]any{"rollback_to": consolePageSummary(prevPage)}), nil
+	}
+	if prevPage.Signature != rpkg.SigVerified {
+		c.Unlock()
+		return aiErrorData("bad_signature", "上一版界面包签名未通过校验，已拒绝自动回退。", map[string]any{"rollback_to": consolePageSummary(prevPage)}), nil
+	}
+	if needsPassword(prevPage, c.confirmed) {
+		c.Unlock()
+		return aiErrorData("password_required", "回退目标与当前已确认界面发布者不同或尚未通过面板密码确认，请由用户在面板或救援页操作。", map[string]any{"rollback_to": consolePageSummary(prevPage)}), nil
+	}
+	rb, ok := s.be.(interface {
+		RPKGRollback(context.Context, string) (rpkghost.Item, error)
+	})
+	if !ok {
+		c.Unlock()
+		return mcp.ErrorResult("当前版本不支持界面包回退"), nil
+	}
+	curPage, _ := m.ConsolePage(targetID)
+	var currentView any
+	if curPage.ID != "" {
+		currentView = consolePageSummary(curPage)
+	}
+	if dryRunOf(args.DryRun) {
+		c.Unlock()
+		tr := mcp.JSONResult(map[string]any{
+			"dry_run":     true,
+			"action":      "package_rollback",
+			"id":          targetID,
+			"current":     currentView,
+			"rollback_to": consolePageSummary(prevPage),
+			"change":      "将先自动备份设置，再把界面包恢复到保留的上一版并切换为全局默认界面（旧备份在恢复后会清理，不会重复回退）。",
+			"next":        "用户同意后调用 console_rollback(id=\"" + targetID + "\", mode=\"package_rollback\", dry_run=false)。",
+			"note":        aiDataNote,
+		}, fmt.Sprintf("dry_run: console_rollback %s -> %s+%d", targetID, prevPage.Version, prevPage.Revision))
+		tr.DryRun = true
+		return tr, nil
+	}
+	c.Unlock()
+
+	if err := takeSnapshot(ctx, s.be, SnapshotBeforeConsole, "rollback-"+targetID); err != nil {
+		return mcp.ErrorResult("自动备份失败，还没有执行回退：" + err.Error()), nil
+	}
+	item, err := rb.RPKGRollback(ctx, targetID)
+	if err != nil {
+		return aiErrorData("rollback_failed", "界面包回退失败："+err.Error(), map[string]any{"id": targetID}), nil
+	}
+
+	c.Lock()
+	defer c.Unlock()
+	restored, why := m.ConsolePage(targetID)
+	if why != "" || !restored.Compatible || restored.Signature != rpkg.SigVerified {
+		return aiErrorData("rollback_verify_failed", "界面包已恢复但校验未通过，已回落至救援页供人工核对。", map[string]any{"id": targetID, "reason": why}), nil
+	}
+	if _, why := restored.Read("index.html"); why != "" {
+		return aiErrorData("rollback_verify_failed", "恢复后的界面包 index.html 校验未通过，已回落至救援页。", map[string]any{"id": targetID, "reason": why}), nil
+	}
+	if err := b.SetConsoleSelection(targetID, restored.SHA256); err != nil {
+		return mcp.ErrorResult("界面包已恢复，但保存界面选择失败：" + err.Error()), nil
+	}
+	c.confirmed = restored
+	c.trials = nil
+	c.last = nil
+	c.lastMCPConfirm = nil
+	return mcp.JSONResult(map[string]any{
+		"dry_run":        false,
+		"action":         "package_rollback",
+		"id":             targetID,
+		"previous":       currentView,
+		"rolled_back_to": consolePageSummary(restored),
+		"item_version":   item.Manifest.Version,
+		"next":           "界面包已回退到上一版并生效；刷新浏览器即可看到恢复后的界面。",
+		"note":           aiDataNote,
+	}, fmt.Sprintf("console_rollback: %s -> %s+%d", targetID, restored.Version, restored.Revision)), nil
 }
 
 func (s *Server) handleConsoleResetTool(ctx context.Context, raw json.RawMessage) (mcp.ToolResult, error) {
@@ -1236,16 +1864,70 @@ func (s *Server) registerControlTools(srv *mcp.Server) {
 	srv.RegisterTool(mcp.ToolDef{
 		Name:        "console_status",
 		Title:       "Console UI Status",
-		Description: "Read which console UI package is in use, the installed options (version, publisher, signature, compatible, needs_password) and the last automatic fallback. Enabling a package is left to the user: a new publisher needs the 面板密码 (KNet panel login password) entered in the panel.",
+		Description: "Read which console UI package is in use, the installed options (version, publisher, signature, compatible, needs_password), active MCP trial window status (without exposing secret token), available rollback package, and the last automatic fallback. First-time activation or publisher changes still require the 面板密码 entered by the user in the panel.",
 		InputSchema: noArgs,
 		ReadOnly:    true,
 		Idempotent:  true,
 		Handler:     s.handleConsoleStatusTool,
 	})
 	srv.RegisterTool(mcp.ToolDef{
+		Name:        "console_trial_start",
+		Title:       "Start Console UI Trial",
+		Description: "Preview (dry_run=true by default) or start a 120-second controlled trial for an already-installed, verified console UI package from the same trusted publisher (needs_password=false). Takes a config snapshot first, never accepts passwords or package URLs, does not switch global browsers until confirmed, and automatically expires after 120 seconds. Requires allow_write and allow_update.",
+		InputSchema: map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{"id"},
+			"properties": map[string]any{
+				"id":      map[string]any{"type": "string", "description": "已安装的界面包 ID（如 knet-console）"},
+				"dry_run": dryRunProp,
+			},
+		},
+		ReadOnly:   false,
+		Update:     true,
+		Idempotent: true,
+		Handler:    s.handleConsoleTrialStartTool,
+	})
+	srv.RegisterTool(mcp.ToolDef{
+		Name:        "console_trial_confirm",
+		Title:       "Confirm Console UI Trial",
+		Description: "Preview (dry_run=true by default) or confirm the active 120-second MCP console UI trial using the one-time token returned by console_trial_start, switching the global default UI after re-verifying package signature and integrity. Requires allow_write and allow_update.",
+		InputSchema: map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{"token"},
+			"properties": map[string]any{
+				"token":   map[string]any{"type": "string", "description": "console_trial_start(dry_run=false) 返回的一次性试用令牌"},
+				"dry_run": dryRunProp,
+			},
+		},
+		ReadOnly:   false,
+		Update:     true,
+		Idempotent: true,
+		Handler:    s.handleConsoleTrialConfirmTool,
+	})
+	srv.RegisterTool(mcp.ToolDef{
+		Name:        "console_rollback",
+		Title:       "Cancel Trial or Roll Back Console UI",
+		Description: "Preview (dry_run=true by default) or either cancel an active MCP console UI trial (mode=trial_cancel) or roll back an installed console UI package to its verified kept previous version (mode=package_rollback; mode=auto cancels an active trial first, otherwise rolls back the package). Backs up settings before package rollback and refuses non-console plugins or unverified targets. Requires allow_write and allow_update.",
+		InputSchema: map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"properties": map[string]any{
+				"id":      map[string]any{"type": "string", "description": "界面包 ID（可选，未传时默认当前生效或唯一的界面包）"},
+				"mode":    map[string]any{"type": "string", "enum": []string{"auto", "trial_cancel", "package_rollback"}, "description": "回退模式：auto（默认，有试用先取消试用，否则回退上一版包）、trial_cancel 或 package_rollback"},
+				"dry_run": dryRunProp,
+			},
+		},
+		ReadOnly:    false,
+		Update:      true,
+		Destructive: true,
+		Handler:     s.handleConsoleRollbackTool,
+	})
+	srv.RegisterTool(mcp.ToolDef{
 		Name:        "console_reset",
 		Title:       "Switch to Rescue Page",
-		Description: "Preview (dry_run=true by default) or stop using the console UI package so every browser gets the base's built-in rescue page. The package is not removed. Requires allow_write. Re-enabling a package is done by the user in the panel.",
+		Description: "Preview (dry_run=true by default) or stop using the console UI package so every browser gets the base's built-in rescue page. The package is not removed. Requires allow_write. Re-enabling a package from rescue requires the user in the panel.",
 		InputSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,

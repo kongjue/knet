@@ -29,7 +29,7 @@ func TestStockWebMCPAuthGatingAndEndpoints(t *testing.T) {
 	if tok == "" {
 		t.Fatalf("missing AI token: %s", raw)
 	}
-	if int(out["tool_count"].(float64)) != server.AIToolCount || server.AIToolCount != 42 {
+	if int(out["tool_count"].(float64)) != server.AIToolCount || server.AIToolCount != 45 {
 		t.Fatalf("tool_count=%v const=%d", out["tool_count"], server.AIToolCount)
 	}
 	if out["allow_stock_web"] != false {

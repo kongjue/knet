@@ -30,7 +30,7 @@ func TestAppAIConfigAndTokenLifecycle(t *testing.T) {
 	if st.Enabled || st.Configured || st.Token != "" || st.AllowWrite || st.AllowUpdate {
 		t.Fatalf("initial AIStatus unexpected: %+v", st)
 	}
-	if st.EndpointPath != "/api/v1/mcp" || st.ToolCount != 42 || st.ReadTools != 23 || st.WriteTools != 19 || st.StockTools != 6 || st.StockWebTools != 2 || st.UpdateTools != 3 {
+	if st.EndpointPath != "/api/v1/mcp" || st.ToolCount != 45 || st.ReadTools != 23 || st.WriteTools != 22 || st.StockTools != 6 || st.StockWebTools != 2 || st.UpdateTools != 6 {
 		t.Fatalf("unexpected AIStatus metadata: %+v", st)
 	}
 	if st.RecentCalls == nil || len(st.RecentCalls) != 0 {
@@ -102,9 +102,10 @@ func TestAppAIConfigAndTokenLifecycle(t *testing.T) {
 	for _, tl := range st.Tools {
 		toolEnabled[tl.Name] = tl.Enabled
 	}
-	if !toolEnabled["update_check"] || toolEnabled["update_apply"] || toolEnabled["update_rollback"] {
-		t.Fatalf("read-only + allow_update tool enablement wrong: check=%v apply=%v rollback=%v",
-			toolEnabled["update_check"], toolEnabled["update_apply"], toolEnabled["update_rollback"])
+	if !toolEnabled["update_check"] || toolEnabled["update_apply"] || toolEnabled["update_rollback"] || toolEnabled["console_trial_start"] || toolEnabled["console_trial_confirm"] || toolEnabled["console_rollback"] {
+		t.Fatalf("read-only + allow_update tool enablement wrong: check=%v apply=%v rollback=%v trial_start=%v trial_confirm=%v console_rollback=%v",
+			toolEnabled["update_check"], toolEnabled["update_apply"], toolEnabled["update_rollback"],
+			toolEnabled["console_trial_start"], toolEnabled["console_trial_confirm"], toolEnabled["console_rollback"])
 	}
 
 	// Delete clears token, disables AI, and resets AllowUpdate.
