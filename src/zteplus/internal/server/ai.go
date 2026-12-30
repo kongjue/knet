@@ -121,7 +121,7 @@ var aiToolIndex = func() map[string]AIToolItem {
 	return m
 }()
 
-// AIToolCatalog returns a copy of the ordered 42-tool catalog.
+// AIToolCatalog returns a copy of the ordered tool catalog.
 func AIToolCatalog() []AIToolItem {
 	return slices.Clone(aiToolCatalog)
 }
@@ -290,6 +290,16 @@ func (s *Server) handleAISkillGet(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(aiRouterSkillMarkdown))
 }
 
+// A new MCP credential must not inherit an outstanding trial or its replay token.
+func (s *Server) invalidateConsoleTrial() {
+	c := &s.consoleUI
+	c.Lock()
+	defer c.Unlock()
+	c.mcpGeneration++
+	delete(c.trials, mcpConsoleTrialKey)
+	c.lastMCPConfirm = nil
+}
+
 func (s *Server) handleAIPatch(w http.ResponseWriter, r *http.Request) {
 	var patch AIPatch
 	if !decodeJSON(w, r, &patch, 8192) {
@@ -304,6 +314,9 @@ func (s *Server) handleAIPatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "ai_update_failed", err.Error())
 		return
 	}
+	if !st.Enabled || !st.AllowWrite || !st.AllowUpdate || patch.DisabledTools != nil {
+		s.invalidateConsoleTrial()
+	}
 	s.writeAIStatus(w, st)
 }
 
@@ -313,6 +326,7 @@ func (s *Server) handleAITokenRotate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "ai_token_rotate_failed", err.Error())
 		return
 	}
+	s.invalidateConsoleTrial()
 	s.writeAIStatus(w, st)
 }
 
@@ -322,6 +336,7 @@ func (s *Server) handleAITokenDelete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "ai_token_delete_failed", err.Error())
 		return
 	}
+	s.invalidateConsoleTrial()
 	s.writeAIStatus(w, st)
 }
 

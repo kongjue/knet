@@ -34,9 +34,7 @@ type consoleConfirmRecord struct {
 	token    string
 	id       string
 	sha      string
-	version  string
-	revision int64
-	at       int64
+	deadline time.Time
 }
 type consoleState struct {
 	sync.Mutex
@@ -47,6 +45,7 @@ type consoleState struct {
 	trials         map[string]consoleTrial
 	last           *consoleFallback
 	lastMCPConfirm *consoleConfirmRecord
+	mcpGeneration  uint64
 }
 
 const (
@@ -156,6 +155,9 @@ func (c *consoleState) resolve(b consoleBackend, r *http.Request) (rpkghost.Cons
 	m, safe := b.ConsoleHost()
 	key := consoleSession(r)
 	curNow := c.clock()
+	if c.lastMCPConfirm != nil && !curNow.Before(c.lastMCPConfirm.deadline) {
+		c.lastMCPConfirm = nil
+	}
 	now := curNow.Unix()
 	for k, t := range c.trials {
 		if t.Expires <= now || (!t.deadline.IsZero() && !curNow.Before(t.deadline)) || safe {

@@ -1267,6 +1267,7 @@ func (s *Server) handleConsoleTrialStartTool(ctx context.Context, raw json.RawMe
 		tr.DryRun = true
 		return tr, nil
 	}
+	generation := c.mcpGeneration
 	c.Unlock()
 
 	// Take pre-change snapshot outside c.Lock(), matching HTTP POST /api/v1/console-ui/trial.
@@ -1276,7 +1277,14 @@ func (s *Server) handleConsoleTrialStartTool(ctx context.Context, raw json.RawMe
 
 	c.Lock()
 	defer c.Unlock()
+	if generation != c.mcpGeneration {
+		return mcp.ErrorResult("授权已变化，请重新预检"), nil
+	}
+	expected := p.SHA256
 	p, _, fail = s.consolePreflightTargetLocked(b, req, id)
+	if fail == nil && p.SHA256 != expected {
+		return aiErrorData("target_changed", "备份期间界面包已变化，请重新预检。", nil), nil
+	}
 	if fail != nil {
 		return *fail, nil
 	}
@@ -1432,6 +1440,10 @@ func (s *Server) handleConsoleTrialConfirmTool(ctx context.Context, raw json.Raw
 	if why == "" && p.Signature != rpkg.SigVerified {
 		why = "damaged"
 	}
+	if why == "" && needsPassword(p, c.confirmed) {
+		delete(c.trials, mcpConsoleTrialKey)
+		return aiErrorData("password_required", "当前界面授权已变化，请在面板重新确认。", nil), nil
+	}
 	if why == "" {
 		_, why = p.Read("index.html")
 	}
@@ -1471,9 +1483,7 @@ func (s *Server) handleConsoleTrialConfirmTool(ctx context.Context, raw json.Raw
 		token:    tok,
 		id:       p.ID,
 		sha:      p.SHA256,
-		version:  p.Version,
-		revision: p.Revision,
-		at:       now.Unix(),
+		deadline: t.deadline,
 	}
 	return mcp.JSONResult(map[string]any{
 		"dry_run":   false,
@@ -1619,14 +1629,12 @@ func (s *Server) handleConsoleRollbackTool(ctx context.Context, raw json.RawMess
 		c.Unlock()
 		return aiErrorData("password_required", "回退目标与当前已确认界面发布者不同或尚未通过面板密码确认，请由用户在面板或救援页操作。", map[string]any{"rollback_to": consolePageSummary(prevPage)}), nil
 	}
-	rb, ok := s.be.(interface {
-		RPKGRollback(context.Context, string) (rpkghost.Item, error)
-	})
-	if !ok {
+	curPage, reason := m.ConsolePage(targetID)
+	if reason != "" {
 		c.Unlock()
-		return mcp.ErrorResult("当前版本不支持界面包回退"), nil
+		return aiErrorData(reason, "无法核实当前界面包，请在救援页核对。", nil), nil
 	}
-	curPage, _ := m.ConsolePage(targetID)
+	active := c.confirmed
 	var currentView any
 	if curPage.ID != "" {
 		currentView = consolePageSummary(curPage)
@@ -1646,27 +1654,48 @@ func (s *Server) handleConsoleRollbackTool(ctx context.Context, raw json.RawMess
 		tr.DryRun = true
 		return tr, nil
 	}
+	generation := c.mcpGeneration
 	c.Unlock()
-
+	// A retried cancellation must never escalate into a package rollback.
+	if mode != "package_rollback" {
+		return aiErrorData("explicit_mode_required", "回退安装包须明确指定 mode=package_rollback。", nil), nil
+	}
+	if gate, ok := s.be.(interface{ TryPackageWork() (func(), bool) }); ok {
+		release, acquired := gate.TryPackageWork()
+		if !acquired {
+			return mcp.ErrorResult("已有安装或更新正在进行"), nil
+		}
+		defer release()
+	}
 	if err := takeSnapshot(ctx, s.be, SnapshotBeforeConsole, "rollback-"+targetID); err != nil {
 		return mcp.ErrorResult("自动备份失败，还没有执行回退：" + err.Error()), nil
 	}
-	item, err := rb.RPKGRollback(ctx, targetID)
-	if err != nil {
-		return aiErrorData("rollback_failed", "界面包回退失败："+err.Error(), map[string]any{"id": targetID}), nil
-	}
-
 	c.Lock()
 	defer c.Unlock()
+	_, _, safe = c.resolve(b, req)
+	host, disabled := b.ConsoleHost()
+	if generation != c.mcpGeneration || safe || disabled || host != m || c.confirmed.ID != active.ID || c.confirmed.SHA256 != active.SHA256 {
+		return aiErrorData("target_changed", "备份期间界面状态已变化，请重新预检。", nil), nil
+	}
+	prev, why := m.PreviousConsole(targetID)
+	if why != "" || prev.SHA256 != prevPage.SHA256 || !prev.Compatible || needsPassword(prev, c.confirmed) {
+		return aiErrorData("target_changed", "回退目标已变化或不可用，请重新预检。", nil), nil
+	}
+	// The selected digest resolves in pkg.prev before the swap and pkg afterwards.
+	// Persist it first so a failed settings write cannot consume the only backup.
+	if err := b.SetConsoleSelection(targetID, prev.SHA256); err != nil {
+		return mcp.ErrorResult("无法保存界面选择，未回退安装包：" + err.Error()), nil
+	}
+	item, err := m.RollbackConsole(ctx, curPage, prev)
+	if err != nil {
+		if undo := b.SetConsoleSelection(active.ID, active.SHA256); undo != nil {
+			return aiErrorData("rollback_incomplete", "回退失败且无法恢复原界面选择，请在救援页核对。", nil), nil
+		}
+		return aiErrorData("rollback_failed", "界面包回退失败："+err.Error(), nil), nil
+	}
 	restored, why := m.ConsolePage(targetID)
-	if why != "" || !restored.Compatible || restored.Signature != rpkg.SigVerified {
-		return aiErrorData("rollback_verify_failed", "界面包已恢复但校验未通过，已回落至救援页供人工核对。", map[string]any{"id": targetID, "reason": why}), nil
-	}
-	if _, why := restored.Read("index.html"); why != "" {
-		return aiErrorData("rollback_verify_failed", "恢复后的界面包 index.html 校验未通过，已回落至救援页。", map[string]any{"id": targetID, "reason": why}), nil
-	}
-	if err := b.SetConsoleSelection(targetID, restored.SHA256); err != nil {
-		return mcp.ErrorResult("界面包已恢复，但保存界面选择失败：" + err.Error()), nil
+	if why != "" || restored.SHA256 != prev.SHA256 || !restored.Compatible || needsPassword(restored, active) {
+		return aiErrorData("rollback_verify_failed", "回退后的界面校验失败，请在救援页核对。", nil), nil
 	}
 	c.confirmed = restored
 	c.trials = nil
@@ -1909,13 +1938,13 @@ func (s *Server) registerControlTools(srv *mcp.Server) {
 	srv.RegisterTool(mcp.ToolDef{
 		Name:        "console_rollback",
 		Title:       "Cancel Trial or Roll Back Console UI",
-		Description: "Preview (dry_run=true by default) or either cancel an active MCP console UI trial (mode=trial_cancel) or roll back an installed console UI package to its verified kept previous version (mode=package_rollback; mode=auto cancels an active trial first, otherwise rolls back the package). Backs up settings before package rollback and refuses non-console plugins or unverified targets. Requires allow_write and allow_update.",
+		Description: "Preview (dry_run=true by default) or either cancel an active MCP console UI trial (mode=trial_cancel) or roll back an installed console UI package to its verified kept previous version (mode=package_rollback; mode=auto may cancel a trial but only previews package rollback). Backs up settings before package rollback and refuses non-console plugins or unverified targets. Requires allow_write and allow_update.",
 		InputSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
 			"properties": map[string]any{
 				"id":      map[string]any{"type": "string", "description": "界面包 ID（可选，未传时默认当前生效或唯一的界面包）"},
-				"mode":    map[string]any{"type": "string", "enum": []string{"auto", "trial_cancel", "package_rollback"}, "description": "回退模式：auto（默认，有试用先取消试用，否则回退上一版包）、trial_cancel 或 package_rollback"},
+				"mode":    map[string]any{"type": "string", "enum": []string{"auto", "trial_cancel", "package_rollback"}, "description": "回退模式：auto（默认，有试用先取消试用，回退安装包必须显式指定模式）、trial_cancel 或 package_rollback"},
 				"dry_run": dryRunProp,
 			},
 		},

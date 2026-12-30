@@ -3314,6 +3314,23 @@ func (m *Manager) Restart(ctx context.Context, id string) (Item, error) {
 
 // Rollback restores pkg.prev and config.prev for a plugin.
 func (m *Manager) Rollback(ctx context.Context, id string) (Item, error) {
+	return m.rollback(ctx, id, nil)
+}
+
+// RollbackConsole pins both verified slots under
+// the package lock. A stale preview must never roll back a replacement package.
+func (m *Manager) RollbackConsole(ctx context.Context, current, previous ConsolePage) (Item, error) {
+	return m.rollback(ctx, current.ID, func(p *managedPlugin) error {
+		if previous.ID != current.ID || !previous.Previous() || previous.Signature != rpkg.SigVerified ||
+			!previous.Compatible || p.rec.ConsoleDisabled || p.rec.PackageSHA256 != current.SHA256 ||
+			p.rec.PreviousSHA != previous.SHA256 || p.rec.PreviousSource.TreeSHA256 != previous.tree {
+			return ErrBusy
+		}
+		return ctx.Err()
+	})
+}
+
+func (m *Manager) rollback(ctx context.Context, id string, check func(*managedPlugin) error) (Item, error) {
 	if err := m.guardErr(); err != nil {
 		return Item{}, err
 	}
@@ -3325,6 +3342,11 @@ func (m *Manager) Rollback(ctx context.Context, id string) (Item, error) {
 	}
 	if p.startDone != nil || p.stopping || p.reloading {
 		return Item{}, ErrBusy
+	}
+	if check != nil {
+		if err := check(p); err != nil {
+			return Item{}, err
+		}
 	}
 	if err := m.rollbackLocked(ctx, p, true); err != nil {
 		return Item{}, err

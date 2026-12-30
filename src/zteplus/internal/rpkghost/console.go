@@ -118,7 +118,26 @@ func (m *Manager) PreviousConsole(id string) (ConsolePage, string) {
 	if prevSHA == "" || prevSHA == curSHA {
 		return ConsolePage{}, "no_backup"
 	}
-	return m.ConfirmedConsole(id, prevSHA)
+	page, why := m.ConfirmedConsole(id, prevSHA)
+	if why == "" && !page.Previous() {
+		return ConsolePage{}, "no_backup"
+	}
+	if why != "" {
+		return ConsolePage{}, why
+	}
+	// A cached descriptor is insufficient for a destructive restore. Hash the
+	// entire previous slot outside the manager lock, including manifest.json.
+	root, err := page.open()
+	if err != nil {
+		return ConsolePage{}, "missing"
+	}
+	defer root.Close()
+	digests, err := computeDirDigestsInRoot(root, rpkg.DefaultMaxFiles, rpkg.MaxExpanded)
+	if err != nil || treeChecksum(digests) != page.tree {
+		return ConsolePage{}, "damaged"
+	}
+	_, why = page.Read("index.html")
+	return page, why
 }
 func (m *Manager) consoleVersion(id, sha string, confirmed bool) (ConsolePage, string) {
 	m.mu.Lock()

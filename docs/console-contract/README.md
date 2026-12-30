@@ -142,6 +142,7 @@
 能力键仍为 `ai_mcp`。读取 `GET /api/v1/ai` 时，`allow_update` 表示用户是否单独授权 AI 执行受控更新/试用相关工具（默认关闭）。`update_tools` 是需要这项授权的工具数，`tools[].update` 标记需要该授权的工具，省略表示否。只读的 `update_status` 与 `console_status` 不需要这项授权。
 
 - 受 `allow_update` 保护的工具包括基座更新工具（`update_check`、`update_apply`、`update_rollback`）以及界面包受控试用与回退工具（`console_trial_start`、`console_trial_confirm`、`console_rollback`）。写操作同时需要 `allow_write`，单项禁用仍然生效，且默认 `dry_run: true` 预览。
+- `console_rollback` 默认模式可取消正在进行的 MCP 试用。回退安装包必须显式指定 `mode="package_rollback"` 和 `dry_run=false`，避免重复取消时误回退。确认令牌仅在原 120 秒窗口内允许幂等重放。
 - 界面包 MCP 试用严格复用既有 120 秒试用窗、签名校验、兼容性与 `index.html` 元数据核验、变更前快照以及 `needs_password` 规则：仅允许已验证签名且与当前已确认界面同发布者的界面包由 MCP 启动试用；首次启用、更换发布者或未验证签名必须由用户在面板/救援页输入面板密码完成，MCP 绝不接收密码或外部下载地址。
 - 界面继续兼容 1.0。仅在能力可用、接口已开启、密钥已配置、授权状态明确且存在对应工具时展示更新开关。不要按版本号推测授权。
 - 缺少能力或不支持时隐藏入口。暂时读不到状态时显示提示并允许重试，不能用缓存确认授权。授权上下文变化时取消尚未提交的确认。

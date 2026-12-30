@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,7 +43,19 @@ func (tc *testClock) Advance(d time.Duration) {
 	tc.mu.Unlock()
 }
 
-func consoleMCPFixture(t *testing.T) (*consoleMock, *testClock, *client, *httptest.Server) {
+type mcpConsoleMock struct {
+	*consoleMock
+	failSelection atomic.Bool
+}
+
+func (b *mcpConsoleMock) SetConsoleSelection(id, sha string) error {
+	if b.failSelection.Load() {
+		return os.ErrPermission
+	}
+	return b.consoleMock.SetConsoleSelection(id, sha)
+}
+
+func consoleMCPFixture(t *testing.T) (*mcpConsoleMock, *testClock, *client, *httptest.Server) {
 	t.Helper()
 	t.Setenv("ZTEPLUS_WEB_DIR", "")
 	be, err := devmock.New()
@@ -63,7 +76,7 @@ func consoleMCPFixture(t *testing.T) (*consoleMock, *testClock, *client, *httpte
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { host.Close() })
-	b := &consoleMock{root: root, SignedRouter: &devmock.SignedRouter{Backend: be, Host: host}}
+	b := &mcpConsoleMock{consoleMock: &consoleMock{root: root, SignedRouter: &devmock.SignedRouter{Backend: be, Host: host}}}
 	clk := newTestClock()
 	ts := httptest.NewServer(server.New(b, server.Config{
 		MaxFailures:  3,
@@ -110,7 +123,7 @@ func installNonConsolePlugin(t *testing.T, m *rpkghost.Manager, priv ed25519.Pri
 	t.Helper()
 	dir := t.TempDir()
 	for file, data := range map[string]string{
-		"manifest.json": `{"format":1,"id":"plain-page","name":"Plain Page","version":"1.0.0","revision":1,"arch":"any","kind":"page","web_ui":{"static_dir":"site"}}`,
+		"manifest.json":   `{"format":1,"id":"plain-page","name":"Plain Page","version":"1.0.0","revision":1,"arch":"any","kind":"page","web_ui":{"static_dir":"site"}}`,
 		"site/index.html": `<h1>Plain</h1>`,
 	} {
 		p := filepath.Join(dir, file)
@@ -413,6 +426,10 @@ func TestConsoleMCPTrialLifecycleIdempotencyExpiryAndRollback(t *testing.T) {
 	if isErr || confDup["idempotent"] != true || confDup["already_confirmed"] != true {
 		t.Fatalf("duplicate confirm should be idempotent: %s", raw)
 	}
+	clk.Advance(120 * time.Second)
+	if _, _, failed, _ := mcpCallTool(t, ts, tok, "console_trial_confirm", map[string]any{"token": tok3, "dry_run": false}); !failed {
+		t.Fatal("expired confirm replay acknowledged")
+	}
 	// Starting trial for already-active rev2 returns already_active with no mutation.
 	_, alreadyAct, isErr, raw := mcpCallTool(t, ts, tok, "console_trial_start", map[string]any{"id": "tiny-ui", "dry_run": false})
 	if isErr || alreadyAct["already_active"] != true {
@@ -435,7 +452,46 @@ func TestConsoleMCPTrialLifecycleIdempotencyExpiryAndRollback(t *testing.T) {
 	if body := getRootBody(t, ts); !strings.Contains(body, "tiny-ui@1.0.0+2") {
 		t.Fatalf("package_rollback dry_run mutated active UI: %s", body)
 	}
-	_, rbDone, isErr, raw := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "dry_run": false})
+	if _, out, failed, _ := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "dry_run": false}); !failed || out["error"] != "explicit_mode_required" {
+		t.Fatal("ambiguous retry must not roll back package")
+	}
+	manifest := filepath.Join(b.root, "tiny-ui", "pkg.prev", "manifest.json")
+	original, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, append(original, ' '), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, failed, _ := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"mode": "package_rollback"}); !failed || out["error"] != "damaged" {
+		t.Fatal("cached previous package bypassed preflight integrity check")
+	}
+	if err := os.WriteFile(manifest, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	b.failSelection.Store(true)
+	if _, _, failed, _ := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "mode": "package_rollback", "dry_run": false}); !failed {
+		t.Fatal("accepted failed selection write")
+	}
+	b.failSelection.Store(false)
+	if _, why := b.Host.PreviousConsole("tiny-ui"); why != "" || !strings.Contains(getRootBody(t, ts), "tiny-ui@1.0.0+2") {
+		t.Fatal("selection failure consumed backup or changed active page")
+	}
+	// Force a package-stage failure after persisting the selection.
+	values := filepath.Join(b.root, "tiny-ui", "values.json.prev")
+	if err := os.Rename(values, values+".hold"); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, failed, _ := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "mode": "package_rollback", "dry_run": false}); !failed || out["error"] != "rollback_failed" {
+		t.Fatal("missing previous values not reported")
+	}
+	if !strings.Contains(getRootBody(t, ts), "tiny-ui@1.0.0+2") {
+		t.Fatal("failed rollback did not restore selection")
+	}
+	if err := os.Rename(values+".hold", values); err != nil {
+		t.Fatal(err)
+	}
+	_, rbDone, isErr, raw := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "mode": "package_rollback", "dry_run": false})
 	if isErr || rbDone["action"] != "package_rollback" {
 		t.Fatalf("package_rollback apply: %s", raw)
 	}
@@ -443,7 +499,7 @@ func TestConsoleMCPTrialLifecycleIdempotencyExpiryAndRollback(t *testing.T) {
 		t.Fatalf("global browser did not roll back to rev1: %s", body)
 	}
 	// Second package rollback must fail cleanly with no_rollback_available.
-	_, rbAgain, isErr, raw := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "dry_run": false})
+	_, rbAgain, isErr, raw := mcpCallTool(t, ts, tok, "console_rollback", map[string]any{"id": "tiny-ui", "mode": "package_rollback", "dry_run": false})
 	if !isErr || rbAgain["error"] != "no_rollback_available" {
 		t.Fatalf("second rollback should return no_rollback_available: %s", raw)
 	}
@@ -468,6 +524,19 @@ func TestConsoleMCPTamperedIndexRejectedOnConfirm(t *testing.T) {
 	}
 	trialTok := startOut["trial"].(map[string]any)["token"].(string)
 
+	resp, _, _ := c.do(http.MethodPost, "/api/v1/ai/token", nil, true)
+	if resp.StatusCode != 200 {
+		t.Fatal("rotate failed")
+	}
+	tok = enableConsoleUpdateMCP(t, c, true, true)
+	if _, _, failed, _ := mcpCallTool(t, ts, tok, "console_trial_confirm", map[string]any{"token": trialTok, "dry_run": false}); !failed {
+		t.Fatal("new credential inherited old trial")
+	}
+	_, startOut, isErr, raw = mcpCallTool(t, ts, tok, "console_trial_start", map[string]any{"id": "tiny-ui", "dry_run": false})
+	if isErr {
+		t.Fatalf("start after rotation: %s", raw)
+	}
+	trialTok = startOut["trial"].(map[string]any)["token"].(string)
 	// Tamper with installed rev2 index.html after trial started -> confirm must reject & revoke trial!
 	indexPath := filepath.Join(b.root, "tiny-ui", "pkg", "site", "index.html")
 	if err := os.WriteFile(indexPath, []byte(fmt.Sprintf(`<meta name="console-ui" content="tiny-ui@1.0.0+2"><!-- tampered -->`)), 0o600); err != nil {
