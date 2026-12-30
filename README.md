@@ -17,6 +17,11 @@
 </p>
 
 <p>
+  <strong><a href="https://knet-console-demo.kongjue.chatgpt.site">在线演示</a></strong><br>
+  全部数据均为模拟数据，不连接或修改任何真实设备。演示版本以站内显示为准。
+</p>
+
+<p>
   <strong>简体中文</strong> · <a href="README.en.md">English</a>
 </p>
 
