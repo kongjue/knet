@@ -116,7 +116,7 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
     { id: "general", label: tr("外观与语言"), words: tr("主题 深色 浅色 语言"), icon: IconSettings },
     { id: "login", label: tr("密码与登录"), words: tr("修改密码 退出登录"), icon: IconLock },
     { id: "notifications", label: tr("通知"), words: tr("推送 告警 渠道"), icon: IconBell },
-    { id: "update", label: tr("更新"), words: tr("版本 升级 基座 界面 代理 备份 退回"), icon: IconDownload },
+    { id: "update", label: tr("更新"), words: tr("版本 升级 渠道 测试版 基座 界面 备份 退回"), icon: IconDownload },
     { id: "about", label: tr("关于"), words: tr("版本 固件 内核 型号"), icon: IconServer },
   ].filter((s) => isTabSupported(caps, "settings", s.id));
   const activeSection = sections.some((s) => s.id === section) ? section : sections[0].id;

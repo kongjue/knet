@@ -69,18 +69,20 @@ interface DualChartBar {
   measured: boolean;
 }
 
-function buildDualChartBars(allDown: number[], allUp: number[], measuredW: number, stretch: boolean, live: boolean) {
+export function buildDualChartBars(allDown: number[], allUp: number[], measuredW: number, stretch: boolean, live: boolean, exact = false) {
   // Live: one fixed-width bar per sample, the newest at the right edge.
   const room = live ? Math.max(12, Math.floor((measuredW + 1) / 3)) : Infinity;
-  const cut = Math.max(0, Math.max(allDown.length, allUp.length) - room);
+  const cut = exact ? 0 : Math.max(0, Math.max(allDown.length, allUp.length) - room);
   const safeDown = allDown.slice(cut);
   const safeUp = allUp.slice(cut);
   const seriesLen = Math.max(safeDown.length, safeUp.length);
-  const fill = stretch && seriesLen > 0;
-  // Bars need 3 px each; a longer series shows the highest sample of each group.
-  const slotCount = fill ? Math.min(seriesLen, Math.max(12, Math.floor(measuredW / 3))) : Math.max(12, Math.floor((measuredW + 1) / 3));
+  const fill = (stretch || (exact && seriesLen >= room)) && seriesLen > 0;
+  // Bars need 3 px each; exact mode keeps 1:1 slots for fixed-window histories so holes stay aligned.
+  const slotCount = exact && fill ? seriesLen : fill ? Math.min(seriesLen, Math.max(12, Math.floor(measuredW / 3))) : Math.max(12, Math.floor((measuredW + 1) / 3));
   const pitch = fill ? measuredW / slotCount : 3;
-  const barW = fill ? Math.max(2, Math.min(10, Math.floor(pitch * 0.68))) : 2;
+  const barW = exact && fill && pitch < 3
+    ? (pitch < 1.8 ? Math.min(1, pitch) : Math.round(pitch * 0.65 * 10) / 10)
+    : fill ? Math.max(2, Math.min(10, Math.floor(pitch * 0.68))) : 2;
   const bars: DualChartBar[] = Array.from({ length: slotCount }, (_, i) => {
     const start = seriesLen < slotCount ? i - (slotCount - seriesLen) : Math.floor((i * seriesLen) / slotCount);
     const end = seriesLen < slotCount ? start + 1 : Math.floor(((i + 1) * seriesLen) / slotCount);
@@ -90,7 +92,7 @@ function buildDualChartBars(allDown: number[], allUp: number[], measuredW: numbe
       down = Math.max(down, safeDown[k] ?? -1);
       up = Math.max(up, safeUp[k] ?? -1);
     }
-    return { x: stretch ? Math.round((i + 0.5) * pitch * 10) / 10 : i * pitch + 1, down, up, measured: down >= 0 || up >= 0 };
+    return { x: fill ? Math.round((i + 0.5) * pitch * 10) / 10 : i * pitch + 1, down, up, measured: down >= 0 || up >= 0 };
   });
   return { pitch, barW, slotCount, bars };
 }
@@ -106,7 +108,9 @@ export function DualAreaChart({
   stretch = false,
   timeLabels,
   live,
+  sampleTimeline,
 }: {
+  sampleTimeline?: "live" | "history";
   downSeries: number[];
   upSeries?: number[];
   xLabels?: string[];
@@ -138,7 +142,7 @@ export function DualAreaChart({
 
   const svgH = Math.max(56, height - 20);
   const hasUp = upSeries !== undefined;
-  const isLive = live !== undefined;
+  const isLive = live !== undefined || sampleTimeline === "live";
 
   const { peakDown, peakUp, pitch, barW, slotCount, bars, midY, downPath, upPath } =
     useMemo(() => {
@@ -151,7 +155,7 @@ export function DualAreaChart({
       for (let i = 0; i < safeUp.length; i++) if (safeUp[i] > maxUp) maxUp = safeUp[i];
       const maxAll = Math.max(0.01, forcedYMax ?? Math.max(maxDown, maxUp));
 
-      const built = buildDualChartBars(safeDown, safeUp, measuredW, stretch, isLive);
+      const built = buildDualChartBars(safeDown, safeUp, measuredW, stretch, isLive, !!sampleTimeline);
       const center = Math.round(svgH / 2);
       const halfH = Math.max(8, center - 6);
       const fullH = Math.max(12, svgH - 8);
@@ -192,22 +196,30 @@ export function DualAreaChart({
         downPath: dPath,
         upPath: uPath,
       };
-    }, [downSeries, upSeries, measuredW, svgH, stretch, forcedYMax, isLive]);
+    }, [downSeries, upSeries, measuredW, svgH, stretch, forcedYMax, isLive, sampleTimeline]);
 
   const activeBar = hoverIdx !== null && bars[hoverIdx]?.measured ? bars[hoverIdx] : null;
   const liveTime = (slotsBack: number) => {
     const d = new Date(live!.endAt - slotsBack * live!.stepMs);
     return d.toTimeString().slice(0, 8);
   };
-  const labels = live
-    ? Array.from({ length: measuredW > 460 ? 5 : 3 }, (_, i, all = measuredW > 460 ? 4 : 2) =>
-        i === all ? tr("现在") : liveTime(Math.round((slotCount - 1) * (1 - i / all))).slice(0, 5))
-    : xLabels;
-  const activeTime = live
-    ? activeBar && hoverIdx !== null ? liveTime(slotCount - 1 - hoverIdx) : undefined
-    : activeBar && hoverIdx !== null && timeLabels?.length
-      ? timeLabels[Math.min(timeLabels.length - 1, Math.floor(((hoverIdx + 0.5) / slotCount) * timeLabels.length))]
-      : undefined;
+  const visible = sampleTimeline === "live" ? timeLabels?.slice(-slotCount) ?? [] : [];
+  const labels = visible.length
+    ? Array.from({ length: measuredW > 460 ? 5 : 3 }, (_, i) => {
+        const slot = Math.round((i * (slotCount - 1)) / (measuredW > 460 ? 4 : 2));
+        return visible[slot - slotCount + visible.length] ?? "";
+      })
+    : live
+      ? Array.from({ length: measuredW > 460 ? 5 : 3 }, (_, i, all = measuredW > 460 ? 4 : 2) =>
+          i === all ? tr("现在") : liveTime(Math.round((slotCount - 1) * (1 - i / all))).slice(0, 5))
+      : xLabels;
+  const activeTime = sampleTimeline === "live" && hoverIdx !== null
+    ? visible[hoverIdx - slotCount + visible.length]
+    : live
+      ? activeBar && hoverIdx !== null ? liveTime(slotCount - 1 - hoverIdx) : undefined
+      : activeBar && hoverIdx !== null && timeLabels?.length
+        ? timeLabels[Math.min(timeLabels.length - 1, Math.floor(((hoverIdx + 0.5) / slotCount) * timeLabels.length))]
+        : undefined;
 
   const handlePointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export interface PortSample { at: string; rx_bps: number; tx_bps: number }
 export interface PortMetrics {
@@ -39,31 +39,51 @@ export interface Metrics {
   lines: LineMetrics[];
 }
 
+export interface MetricsStoreState {
+  data: Metrics | null;
+  readAt: number;
+  failed: boolean;
+}
+
 /** One poller per kind, shared by every component on screen, idle while the tab is hidden. */
 function poller(path: string, every: number) {
-  let last: Metrics | null = null;
+  let state: MetricsStoreState = {
+    data: null,
+    readAt: 0,
+    failed: false,
+  };
   let timer = 0;
   let busy = false;
-  const listeners = new Set<(m: Metrics) => void>();
+  const listeners = new Set<() => void>();
   const tick = async () => {
     if (busy || document.hidden) return;
     busy = true;
     try {
       const res = await fetch(path);
-      if (res.ok) {
-        const m = (await res.json()) as Metrics;
-        last = { ...m, cores: m.cores ?? [], load: m.load ?? [], ports: m.ports ?? [], lines: m.lines ?? [] };
-        listeners.forEach((l) => l(last!));
-      }
+      if (!res.ok) throw new Error(String(res.status));
+      const m = (await res.json()) as Metrics | null;
+      if (!m || typeof m !== "object") throw new Error("invalid metrics payload");
+      state = {
+        data: {
+          ...m,
+          cores: Array.isArray(m.cores) ? m.cores : [],
+          load: Array.isArray(m.load) ? m.load : [],
+          ports: Array.isArray(m.ports) ? m.ports : [],
+          lines: Array.isArray(m.lines) ? m.lines : [],
+        },
+        readAt: Date.now(),
+        failed: false,
+      };
     } catch {
-      /* keeps the last sample; the next tick retries */
+      state = { ...state, failed: true, readAt: Date.now() };
     } finally {
       busy = false;
+      listeners.forEach((l) => l());
     }
   };
   return {
-    get: () => last,
-    subscribe(l: (m: Metrics) => void) {
+    get: () => state,
+    subscribe(l: () => void) {
       listeners.add(l);
       if (listeners.size === 1) {
         void tick();
@@ -85,7 +105,9 @@ const past = poller("/api/v1/metrics?history=1", 300_000);
 
 export function useMetrics(history = false): Metrics | null {
   const source = history ? past : live;
-  const [value, setValue] = useState(source.get);
-  useEffect(() => source.subscribe(setValue), [source]);
-  return value;
+  return useSyncExternalStore(source.subscribe, source.get, source.get).data;
+}
+
+export function useHistoryMetrics(): MetricsStoreState {
+  return useSyncExternalStore(past.subscribe, past.get, past.get);
 }

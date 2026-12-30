@@ -29,11 +29,15 @@ export function pluginSince(iso?: string): string {
 
 export interface PluginBrief extends Configurable {
   manifest: {
+    id?: string;
     name?: string;
     version?: string;
     description?: string;
     kind?: string;
+    arch?: string;
     author?: string;
+    console?: { contract_major: number; min_minor: number } | null;
+    provides?: Array<{ capability?: string; adapter?: string }>;
     requires_pkg?: { id?: string; min_version?: string; repo?: string; optional?: boolean };
   };
   state: string;
@@ -49,7 +53,14 @@ export interface PluginBrief extends Configurable {
   web_ui_path?: string;
   direct_ui_url?: string;
   icon_url?: string;
+  market_repo?: string;
+  update_status?: string;
   latest_version?: string;
+  update_channel?: string;
+  update_comparison?: number;
+  latest_is_prerelease?: boolean;
+  rollback_available?: boolean;
+  previous_version?: string;
   storage_location?: string;
   active_admin_port?: number;
   depended_by?: string[];

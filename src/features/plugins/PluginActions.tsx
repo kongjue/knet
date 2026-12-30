@@ -4,6 +4,7 @@ import { errText, fmtBytesShort, ZteError, zte } from "../../engine/zteApi";
 import { Button } from "../../components/ui/Primitives";
 import { CenteredModal, ModalHeader, ConsoleCheckbox } from "../../components/v5/ConsolePrimitives";
 import { isPackageName } from "./packageName";
+import { filterMarketRepos } from "./pluginFilter";
 import { Banner, useAction, useRouterData } from "../zte/ui";
 
 type Refresh = () => Promise<void>;
@@ -222,7 +223,7 @@ export function PluginMarket({ close, refresh }: { close: () => void; refresh: R
             setArmed(undefined);
             setDepInstall(null);
             setRepos(undefined);
-            setRepos(await zte<Repo[]>("rpkg/market", "POST", { query }) ?? []);
+            setRepos(filterMarketRepos(await zte<Repo[]>("rpkg/market", "POST", { query }) ?? []));
           }, tr("搜索完成"));
         }}>
           <input className="u5-input min-w-0 flex-1" type="search" name="query" placeholder={tr("搜索插件市场")} aria-label={tr("搜索插件市场")} />

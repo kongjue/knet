@@ -30,8 +30,9 @@ test("update and plugin UI reuse centralized packageName helper", () => {
   const updatePanel = fs.readFileSync(path.join(ROOT, "src/features/settings/update/UpdatePanel.tsx"), "utf8");
   const updateApi = fs.readFileSync(path.join(ROOT, "src/features/settings/update/api.ts"), "utf8");
   const pluginActions = fs.readFileSync(path.join(ROOT, "src/features/plugins/PluginActions.tsx"), "utf8");
-  assert.match(updatePanel, /accept=\{"\.xz," \+ PACKAGE_ACCEPT\}/);
+  const pluginsView = fs.readFileSync(path.join(ROOT, "src/features/plugins/PluginsView.tsx"), "utf8");
   assert.match(updatePanel, /accept=\{PACKAGE_ACCEPT \+ ",\.xz"\}/);
+  assert.match(pluginsView, /accept=\{PACKAGE_ACCEPT \+ ",\.xz"\}/);
   assert.match(updateApi, /isPackageName\(lower\)/);
   assert.match(pluginActions, /isPackageName\(a\.name\)/);
   assert.doesNotMatch(updateApi, /\.endsWith\(["']\.rpkg["']\)/);

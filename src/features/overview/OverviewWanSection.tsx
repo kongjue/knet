@@ -65,35 +65,35 @@ export function OverviewThroughputPanel({
   chartSeries: OverviewChartSeries;
   todayGb: number;
 }) {
-  let maxUp = -1;
-  for (const v of chartSeries.up) {
-    if (Number.isFinite(v) && v >= 0 && v > maxUp) maxUp = v;
-  }
-  let maxDown = -1;
-  for (const v of chartSeries.down) {
-    if (Number.isFinite(v) && v >= 0 && v > maxDown) maxDown = v;
-  }
-  const hasPeak = maxUp >= 0 || maxDown >= 0;
+  const hasPeak = chartSeries.peakUp >= 0 || chartSeries.peakDown >= 0;
 
   return (
     <section className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">{tr("互联网实时吞吐")}</span>
+          <span className="inline-flex items-baseline gap-2">
+            <span className="text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">{tr("网络活动")}</span>
+            <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("过去 24 小时")}</span>
+          </span>
           <FreshnessBadge freshness={snap.freshness} />
           <span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">
             {tr("今日总计")}{" "}<strong className="font-medium text-[var(--u5-ink)]">{fmtGb(todayGb)}</strong>
           </span>
           <span className="u5-mono inline-flex items-center gap-3 text-[length:var(--u5-fs-sm)] font-medium">
+            <span className="text-[var(--u5-ink-2)] font-normal">{tr("实时速率")}</span>
             <span className="text-[var(--rate-up)]">↑ {fmtMbps(snap.zte?.upMbps ?? snap.router.wan1UpMbps)}</span>
             <span className="text-[var(--rate-down)]">↓ {fmtMbps(snap.zte?.downMbps ?? snap.router.wan1DownMbps)}</span>
           </span>
         </div>
         <div className="u5-mono flex flex-wrap items-center gap-3 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-          {chartSeries.controls}
+          {(chartSeries.notice || chartSeries.coverage) && (
+            <span role="status" className="whitespace-nowrap">
+              {chartSeries.notice || chartSeries.coverage}
+            </span>
+          )}
           {hasPeak && (
             <span className="whitespace-nowrap">
-              {tr("峰值 ↑ {0} / ↓ {1}", formatPeakMbps(maxUp), formatPeakMbps(maxDown))}
+              {tr("峰值 ↑ {0} / ↓ {1}", formatPeakMbps(chartSeries.peakUp), formatPeakMbps(chartSeries.peakDown))}
             </span>
           )}
           {chartSeries.span && <span className="whitespace-nowrap">{chartSeries.span}</span>}
@@ -101,10 +101,12 @@ export function OverviewThroughputPanel({
       </div>
       <div className="[&_.u5-mono>span:last-child>span:not(:last-child)]:!hidden">
         <DualAreaChart
-          stretch={!chartSeries.live} live={chartSeries.live}
+          stretch
+          sampleTimeline="history"
           downSeries={chartSeries.down}
           upSeries={chartSeries.up}
-          timeLabels={chartSeries.times} xLabels={chartSeries.labels}
+          timeLabels={chartSeries.times}
+          xLabels={chartSeries.labels}
           height={244}
         />
       </div>

@@ -17,6 +17,11 @@
 </p>
 
 <p>
+  <strong><a href="https://knet-console-demo.kongjue.chatgpt.site">Live Demo</a></strong><br>
+  All data is simulated. The demo never connects to or modifies real devices. Check the demo site for the version it runs.
+</p>
+
+<p>
   <a href="README.md">简体中文</a> · <strong>English</strong>
 </p>
 

@@ -87,7 +87,10 @@ export interface UpdateBackupInfo {
   mod_time?: string;
 }
 
+export type ReleaseChannel = "stable" | "beta";
+
 export interface UpdateCheck {
+  no_release?: boolean;
   current_version: string;
   current_product_version?: string;
   current_build?: string;
@@ -105,6 +108,10 @@ export interface UpdateCheck {
   comparison: number;
   notify_only?: boolean;
   checked_at: string;
+  channel?: ReleaseChannel | string;
+  latest_is_prerelease?: boolean;
+  channel_fallback?: boolean;
+  channel_message?: string;
 }
 
 export interface CoreUpdateStatus {
@@ -112,6 +119,11 @@ export interface CoreUpdateStatus {
   build: string;
   product_version?: string;
   product_build?: string;
+  is_prerelease?: boolean;
+  channel?: ReleaseChannel | string;
+  available_channels?: string[];
+  channel_fallback?: boolean;
+  channel_message?: string;
   package_path: string;
   package_exists: boolean;
   package_sha256?: string;
@@ -217,6 +229,10 @@ export interface RpkgItem {
   auto_update?: boolean;
   update_status?: string;
   latest_version?: string;
+  update_channel?: string;
+  update_comparison?: number;
+  latest_is_prerelease?: boolean;
+  channel_fallback?: boolean;
   disk_bytes?: number;
   prev_bytes?: number;
   rollback_available?: boolean;
@@ -294,7 +310,116 @@ export interface MarketReleaseAsset {
 
 export interface MarketRelease {
   tag_name: string;
+  prerelease?: boolean;
+  channel?: string;
+  channel_fallback?: boolean;
   assets?: MarketReleaseAsset[];
+}
+
+export interface SystemPackageInspect {
+  kind: "base" | "console_ui" | "proxy_plugin" | "plugin";
+  detected_format: string;
+  display_name: string;
+  package_id?: string;
+  already_installed?: boolean;
+  current_version?: string;
+  target_version?: string;
+  storage_location?: string;
+  requires_restart: boolean;
+  restart_notice?: string;
+  compatible: boolean;
+  blocked: boolean;
+  checks?: PreflightCheck[];
+  core_preview?: CoreUpdatePreview;
+  rpkg_report?: RpkgInspectReport;
+}
+
+export interface SystemUpdateTx {
+  id?: string;
+  channel?: string;
+  plan?: Array<"base" | "console_ui">;
+  applied?: Array<"base" | "console_ui">;
+  phase:
+    | "idle"
+    | "base_pending"
+    | "base_done_ui_pending"
+    | "ui_pending"
+    | "ui_trial"
+    | "completed"
+    | "base_failed"
+    | "ui_failed"
+    | "rolled_back"
+    | string;
+  base_from?: string;
+  base_to?: string;
+  ui_from?: string;
+  ui_to?: string;
+  error?: string;
+  updated_at?: string;
+}
+
+export interface SystemComponentStatus {
+  installed: boolean;
+  id?: string;
+  current_version?: string;
+  current_build?: string;
+  is_prerelease?: boolean;
+  latest_version?: string;
+  latest_is_prerelease?: boolean;
+  has_update: boolean;
+  comparison?: number;
+  check_state?: string;
+  backup_available: boolean;
+  backup_version?: string;
+  pending?: boolean;
+  trial_active?: boolean;
+  trial_expires_at?: number;
+  unconfirmed_version?: string;
+  last_error?: string;
+  notes?: string;
+  channel_fallback?: boolean;
+}
+
+export interface SystemUpdateActionPlan {
+  has_update: boolean;
+  components?: Array<"base" | "console_ui">;
+  staged?: boolean;
+  requires_restart: boolean;
+  summary: string;
+  restart_notice?: string;
+  compatibility_warning?: string;
+}
+
+export interface SystemRollbackPlan {
+  available: boolean;
+  components?: Array<"base" | "console_ui">;
+  staged?: boolean;
+  requires_restart: boolean;
+  base_target_version?: string;
+  ui_target_version?: string;
+  reason?: string;
+  restart_notice?: string;
+}
+
+export interface SystemUpdatePlan {
+  channel: ReleaseChannel | string;
+  available_channels: string[];
+  channel_fallback?: boolean;
+  channel_message?: string;
+  base: SystemComponentStatus;
+  ui: SystemComponentStatus;
+  update_plan: SystemUpdateActionPlan;
+  rollback_plan: SystemRollbackPlan;
+  transaction: SystemUpdateTx;
+}
+
+export function normalizeChannel(raw?: string): ReleaseChannel {
+  return raw?.trim().toLowerCase() === "beta" ? "beta" : "stable";
+}
+
+export function isPrereleaseLabel(v?: string): boolean {
+  const s = (v ?? "").trim().replace(/^[vV]/, "").split("+")[0];
+  return /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/.test(s);
 }
 
 export type RpkgPackageKind = "ui" | "proxy" | "other";
@@ -456,6 +581,264 @@ export function checkCoreUpdate(signal?: AbortSignal): Promise<UpdateCheck> {
   return zte<UpdateCheck>("system/update/check", "POST", {}, signal ?? AbortSignal.timeout(30_000));
 }
 
+/** Switch release channel (stable | beta). Never triggers restart, downgrade, or auto-install. */
+export async function setUpdateChannel(channel: ReleaseChannel, signal?: AbortSignal): Promise<CoreUpdateStatus> {
+  const status = shownVersions(
+    await zte<CoreUpdateStatus>("system/update", "PATCH", { channel }, signal ?? AbortSignal.timeout(15_000)),
+    "version",
+  );
+  return {
+    ...status,
+    backup: shownVersions(status.backup, "version"),
+    state: shownVersions(status.state, "previous_version", "target_version"),
+  };
+}
+
+export async function getSystemUpdatePlan(signal?: AbortSignal): Promise<SystemUpdatePlan | null> {
+  try {
+    return await zte<SystemUpdatePlan>("system/update/plan", "GET", undefined, signal);
+  } catch (err) {
+    if (isNotFoundError(err)) return null;
+    throw err;
+  }
+}
+
+export async function updateSystemUpdateTx(
+  req: {
+    action: "start" | "advance" | "fail" | "clear" | "rolled_back";
+    id?: string;
+    channel?: string;
+    plan?: Array<"base" | "console_ui">;
+    applied?: Array<"base" | "console_ui">;
+    phase?: string;
+    base_from?: string;
+    base_to?: string;
+    ui_from?: string;
+    ui_to?: string;
+    error?: string;
+  },
+  signal?: AbortSignal,
+): Promise<SystemUpdateTx | null> {
+  try {
+    return await zte<SystemUpdateTx>("system/update/tx", "POST", req, signal ?? AbortSignal.timeout(15_000));
+  } catch (err) {
+    if (isNotFoundError(err)) return null;
+    throw err;
+  }
+}
+
+/**
+ * Server-side verified package inspection using magic bytes, archive/ELF headers,
+ * signature verification, and manifest metadata — never trusts filename extension.
+ * Falls back to legacy endpoints only when talking to pre-1.2 bases (HTTP 404).
+ */
+export async function inspectUploadedPackage(
+  file: File,
+  scope: "system" | "plugin",
+  storage?: string,
+  signal?: AbortSignal,
+): Promise<SystemPackageInspect> {
+  if (file.size <= 0) {
+    throw new Error(tr("所选文件是空的，请重新选择安装包。"));
+  }
+  const form = new FormData();
+  form.append("package", file, file.name);
+  const params = new URLSearchParams({ scope });
+  if (storage === "usb" || storage === "internal") params.set("storage", storage);
+  try {
+    const res = await zteUpload<SystemPackageInspect>(
+      `system/update/inspect-package?${params.toString()}`,
+      form,
+      120_000,
+      signal,
+    );
+    if (res.core_preview) {
+      res.core_preview = shownVersions(res.core_preview, "version");
+    }
+    return res;
+  } catch (err) {
+    if (!isNotFoundError(err)) throw err;
+    // Legacy pre-1.2 base fallback: inspect via existing endpoints.
+    if (scope === "plugin") {
+      const report = await inspectRpkgFile(file, storage, signal);
+      const blocked = Boolean(report.checks?.some((c) => c.status === "blocked"));
+      const kind = isUiManifest(report.manifest)
+        ? "console_ui"
+        : isProxyManifest(report.manifest, report.manifest.id)
+          ? "proxy_plugin"
+          : "plugin";
+      if (kind === "console_ui") {
+        throw new Error(tr("这是系统界面安装包，不能在插件页安装。请前往「设置 → 系统更新」页安装。"));
+      }
+      return {
+        kind,
+        detected_format: "kpkg",
+        display_name: report.manifest.name || report.manifest.id,
+        package_id: report.manifest.id,
+        target_version: report.manifest.version,
+        storage_location: storage,
+        requires_restart: false,
+        compatible: !blocked,
+        blocked,
+        checks: report.checks,
+        rpkg_report: report,
+      };
+    }
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".xz")) {
+      const preview = await previewCoreUpload(file, signal);
+      const blocked = Boolean(preview.checks?.some((c) => c.status === "blocked"));
+      return {
+        kind: "base",
+        detected_format: "xz_elf",
+        display_name: tr("系统基座"),
+        package_id: "knet-base",
+        already_installed: true,
+        target_version: preview.product_version || preview.version,
+        requires_restart: true,
+        restart_notice: tr("更新期间后台会重启，代理会停约 1 分钟，普通上网不断。"),
+        compatible: !blocked,
+        blocked,
+        checks: preview.checks,
+        core_preview: preview,
+      };
+    }
+    const report = await inspectRpkgFile(file, undefined, signal);
+    if (!isUiManifest(report.manifest)) {
+      throw new Error(
+        isProxyManifest(report.manifest, report.manifest.id)
+          ? tr("这是代理插件安装包（{0}），请前往「插件管理」页安装。", report.manifest.name || report.manifest.id)
+          : tr("这是普通插件安装包（{0}），不是系统基座或界面安装包。请前往「插件管理」页安装。", report.manifest.name || report.manifest.id),
+      );
+    }
+    const blocked = Boolean(report.checks?.some((c) => c.status === "blocked"));
+    return {
+      kind: "console_ui",
+      detected_format: "kpkg",
+      display_name: report.manifest.name || report.manifest.id,
+      package_id: report.manifest.id,
+      target_version: report.manifest.version,
+      requires_restart: false,
+      compatible: !blocked,
+      blocked,
+      checks: report.checks,
+      rpkg_report: report,
+    };
+  }
+}
+
+/** Synthesize a compatible local plan when talking to an older pre-1.2 base. */
+export function buildFallbackSystemPlan(
+  core: CoreUpdateStatus | null,
+  consoleUi: ConsoleUiState | null,
+  uiItem?: RpkgItem,
+): SystemUpdatePlan {
+  const channel = normalizeChannel(core?.channel);
+  const baseCur = core?.product_version || core?.version || "";
+  const baseLatest = latestCoreVersion(core?.last_check) || "";
+  const baseHasUpdate =
+    hasCoreUpdateSource(core) &&
+    core?.check_state === "update_available" &&
+    Boolean(core.last_check?.has_update) &&
+    !core.last_check?.notify_only;
+  const uiCur = consoleUi?.active?.version || uiItem?.manifest.version || "";
+  const uiHasUpdate =
+    hasPluginUpdateSource(uiItem) &&
+    (uiItem?.update_status === "available" || uiItem?.update_status === "manual");
+  const comps: Array<"base" | "console_ui"> = [];
+  if (baseHasUpdate) comps.push("base");
+  if (uiHasUpdate) comps.push("console_ui");
+  const rbComps: Array<"base" | "console_ui"> = [];
+  if (uiItem?.rollback_available) rbComps.push("console_ui");
+  else if (core?.backup?.exists) rbComps.push("base");
+  const aheadStable =
+    channel === "stable" &&
+    ((isPrereleaseLabel(baseCur) && (core?.last_check?.comparison ?? 0) < 0) ||
+      (isPrereleaseLabel(uiCur) && (uiItem?.update_comparison ?? 0) < 0));
+  return {
+    channel,
+    available_channels: core?.available_channels?.length ? core.available_channels : ["stable", "beta"],
+    channel_fallback: Boolean(core?.channel_fallback || uiItem?.channel_fallback),
+    channel_message:
+      core?.channel_message ||
+      (aheadStable ? tr("当前运行测试版（高于稳定版），切回稳定版不会自动降级，后续将在更高正式版发布后提示更新") : ""),
+    base: {
+      installed: Boolean(core),
+      id: "knet-base",
+      current_version: baseCur,
+      current_build: core?.product_build,
+      is_prerelease: core?.is_prerelease ?? isPrereleaseLabel(baseCur),
+      latest_version: baseLatest,
+      latest_is_prerelease: core?.last_check?.latest_is_prerelease ?? isPrereleaseLabel(baseLatest),
+      has_update: baseHasUpdate,
+      comparison: core?.last_check?.comparison ?? 0,
+      check_state: core?.check_state,
+      backup_available: Boolean(core?.backup?.exists),
+      backup_version: core?.backup?.product_version || core?.backup?.version || core?.state?.previous_version,
+      pending: Boolean(core?.pending),
+      last_error: core?.state?.last_rollback_reason,
+      notes: core?.last_check?.notes,
+      channel_fallback: core?.channel_fallback,
+    },
+    ui: {
+      installed: Boolean(uiItem || consoleUi?.active),
+      id: uiItem?.id || consoleUi?.active?.id || "knet-console",
+      current_version: uiCur,
+      is_prerelease: isPrereleaseLabel(uiCur),
+      latest_version: uiItem?.latest_version,
+      latest_is_prerelease: uiItem?.latest_is_prerelease ?? isPrereleaseLabel(uiItem?.latest_version),
+      has_update: uiHasUpdate,
+      comparison: uiItem?.update_comparison ?? 0,
+      check_state: uiItem?.update_status,
+      backup_available: Boolean(uiItem?.rollback_available),
+      backup_version: uiItem?.previous_version,
+      trial_active: Boolean(consoleUi?.trial),
+      trial_expires_at: consoleUi?.trial?.expires_at,
+      unconfirmed_version: consoleUi?.options?.find((o) => o.compatible && !o.confirmed)?.version,
+      last_error: consoleUi?.last_fallback?.message || consoleUi?.last_fallback?.reason,
+      channel_fallback: uiItem?.channel_fallback,
+    },
+    update_plan: {
+      has_update: comps.length > 0,
+      components: comps.slice(0, 1),
+      staged: false,
+      requires_restart: comps.includes("base"),
+      summary:
+        comps.length === 2
+          ? tr("基座和界面均有更新，本次仅更新基座")
+          : comps.length === 1
+            ? comps[0] === "base"
+              ? tr("有可用系统更新")
+              : tr("有可用系统更新（无需重启，更新后进入试用确认）")
+            : aheadStable
+              ? tr("当前运行测试版，高于当前稳定版（不会自动降级）")
+              : core?.check_state === "up_to_date" || uiItem?.update_status === "current"
+                ? tr("系统已是当前渠道最新版本")
+                : tr("尚未检查更新"),
+      restart_notice: comps.includes("base")
+        ? comps.length > 1
+          ? tr("基座重启确认后会回收旧包。请重新检查并单独更新界面，两者不能一起回退。")
+          : tr("更新期间后台会重启，代理会停约 1 分钟，普通上网不断。")
+        : undefined,
+    },
+    rollback_plan: {
+      available: rbComps.length > 0,
+      components: rbComps,
+      staged: rbComps.length > 1,
+      requires_restart: rbComps.includes("base"),
+      base_target_version: rbComps.includes("base")
+        ? core?.backup?.product_version || core?.backup?.version || core?.state?.previous_version
+        : undefined,
+      ui_target_version: rbComps.includes("console_ui") ? uiItem?.previous_version : undefined,
+      reason: rbComps.length > 0 ? tr("恢复最近可用的上一版备份") : undefined,
+      restart_notice: rbComps.includes("base")
+        ? tr("恢复期间后台会重启，代理会停约 1 分钟，普通上网不断。")
+        : undefined,
+    },
+    transaction: { phase: "idle" },
+  };
+}
+
 export async function previewCoreUpload(file: File, signal?: AbortSignal): Promise<CoreUpdatePreview> {
   const form = new FormData();
   form.append("package", file, file.name);
@@ -463,14 +846,15 @@ export async function previewCoreUpload(file: File, signal?: AbortSignal): Promi
 }
 
 export async function previewCoreFetch(check: UpdateCheck, opId: string, signal?: AbortSignal): Promise<CoreUpdatePreview> {
+  // Always fetch via signed manifest URL (never pass bare package url so own-build signature verification runs).
   return shownVersions(await zte<CoreUpdatePreview>(
     "system/update/preview",
     "POST",
     {
       action: "fetch",
       op_id: opId,
+      channel: check.channel || undefined,
       manifest_url: check.manifest_url || undefined,
-      url: check.url || undefined,
       sha256: check.sha256 || undefined,
       signature: check.signature || undefined,
       version: check.latest_version || undefined,
@@ -517,9 +901,19 @@ export function checkPluginUpdates(signal?: AbortSignal): Promise<{ checked: num
   return zte("rpkg/check-updates", "POST", {}, signal ?? AbortSignal.timeout(35_000));
 }
 
-/** Reserved online update flow for plugins linked to our own update repository. */
-export async function updatePluginFromMarket(repo: string, skipSnapshot = false, signal?: AbortSignal): Promise<void> {
-  const release = await zte<MarketRelease>("rpkg/market", "POST", { repo }, signal ?? AbortSignal.timeout(30_000));
+/** Online update flow for plugins linked to our own update repository. */
+export async function updatePluginFromMarket(
+  repo: string,
+  skipSnapshot = false,
+  signal?: AbortSignal,
+  channel?: ReleaseChannel,
+): Promise<void> {
+  const release = await zte<MarketRelease>(
+    "rpkg/market",
+    "POST",
+    { repo, ...(channel ? { channel } : {}) },
+    signal ?? AbortSignal.timeout(30_000),
+  );
   const pkg = (release.assets ?? []).find(
     (a) => isPackageName(a.name) && a.arch_match !== false && a.fits_storage !== false,
   );
@@ -530,7 +924,7 @@ export async function updatePluginFromMarket(repo: string, skipSnapshot = false,
   await zte(
     `rpkg/market${qs}`,
     "POST",
-    { repo, package: pkg.id, key: 0, install: true },
+    { repo, ...(channel ? { channel } : {}), package: pkg.id, key: 0, install: true },
     signal ?? AbortSignal.timeout(300_000),
   );
 }

@@ -178,23 +178,31 @@ export function OverviewMobile({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <span className="text-[length:var(--u5-fs-lg)] font-semibold text-[var(--u5-ink)]">{tr("网络活动")}</span>
-            <span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{chartSeries.span}</span>
+            <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("过去 24 小时")}</span>
           </div>
+          <span className="u5-mono text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink-2)]">{tr("今日总计")} {fmtGb(todayGb)}</span>
         </div>
 
-        <div className="u5-mono flex items-baseline justify-between gap-2">
-          <div className="flex items-baseline gap-3.5 text-[length:var(--u5-fs-md)] font-semibold">
-            <span className="text-[var(--rate-up)]">↑ {fmtMbps(snap.zte?.upMbps ?? snap.router.wan1UpMbps)}</span>
-            <span className="text-[var(--rate-down)]">↓ {fmtMbps(snap.zte?.downMbps ?? snap.router.wan1DownMbps)}</span>
-          </div>
-          <span className="text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink-2)]">{tr("今日 {0}", fmtGb(todayGb))}</span>
+        <div className="u5-mono flex flex-wrap items-baseline gap-3 text-[length:var(--u5-fs-md)] font-semibold">
+          <span className="text-[length:var(--u5-fs-sm)] font-normal text-[var(--u5-ink-2)]">{tr("实时速率")}</span>
+          <span className="text-[var(--rate-up)]">↑ {fmtMbps(snap.zte?.upMbps ?? snap.router.wan1UpMbps)}</span>
+          <span className="text-[var(--rate-down)]">↓ {fmtMbps(snap.zte?.downMbps ?? snap.router.wan1DownMbps)}</span>
+        </div>
+
+        <div className="u5-mono flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+          <span>{chartSeries.span}</span>
+          {(chartSeries.notice || chartSeries.coverage) && (
+            <span role="status">{chartSeries.notice || chartSeries.coverage}</span>
+          )}
         </div>
 
         <DualAreaChart
-          stretch={!chartSeries.live} live={chartSeries.live}
+          stretch
+          sampleTimeline="history"
           downSeries={chartSeries.down}
           upSeries={chartSeries.up}
-          timeLabels={chartSeries.times} xLabels={chartSeries.labels}
+          timeLabels={chartSeries.times}
+          xLabels={chartSeries.labels}
           height={146}
         />
       </section>

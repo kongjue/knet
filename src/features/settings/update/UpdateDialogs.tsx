@@ -12,6 +12,7 @@ import {
   type PreflightCheck,
   type RpkgInspectReport,
   type SnapshotPreviewResult,
+  type SystemRollbackPlan,
 } from "./api";
 
 export type CoreApplyPhase =
@@ -116,6 +117,7 @@ export function CorePreviewModal({
   preview,
   currentVersion,
   currentPackageSha,
+  stagedNotice,
   busy,
   onConfirm,
   onCancel,
@@ -124,6 +126,7 @@ export function CorePreviewModal({
   preview: CoreUpdatePreview | null;
   currentVersion: string;
   currentPackageSha?: string;
+  stagedNotice?: string;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -137,9 +140,10 @@ export function CorePreviewModal({
 
   return (
     <CenteredModal open={open} onClose={onCancel} maxWidth={480} dismissible={!busy}>
-      <ModalHeader title={tr("确认更新基座")} subtitle={versionDiff} onClose={onCancel} />
+      <ModalHeader title={tr("确认系统更新")} subtitle={versionDiff} onClose={onCancel} />
       <div className="flex flex-col gap-3.5 px-5 pb-5">
         {samePkg && <Banner tone="warn">{tr("这个安装包与当前正在运行的版本完全一致。")}</Banner>}
+        {stagedNotice && <Banner tone="ok">{stagedNotice}</Banner>}
 
         <div className="rounded-[var(--u5-r-sm)] border border-[var(--u5-hairline)] bg-[var(--u5-subtle)] px-3.5 py-1">
           <FactRow label={tr("版本变化")} value={<span className="u5-mono">{versionDiff}</span>} />
@@ -555,5 +559,188 @@ export function SnapshotRestoreDialog({
         </div>
       )}
     </ConfirmDialog>
+  );
+}
+
+/** Unified trusted rollback confirmation dialog computed from actual update transaction & backups. */
+export function SystemRollbackDialog({
+  open,
+  plan,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  plan: SystemRollbackPlan | null;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  if (!open || !plan?.available) return null;
+  const targets: string[] = [];
+  if (plan.components?.includes("console_ui")) {
+    targets.push(
+      plan.ui_target_version
+        ? tr("界面恢复至 {0}", formatVersion(plan.ui_target_version))
+        : tr("界面恢复至上一版"),
+    );
+  }
+  if (plan.components?.includes("base")) {
+    targets.push(
+      plan.base_target_version
+        ? tr("基座恢复至 {0}", formatVersion(plan.base_target_version))
+        : tr("基座恢复至上一版"),
+    );
+  }
+  const desc = plan.requires_restart
+    ? plan.restart_notice || tr("恢复期间后台会重启，代理会停约 1 分钟，普通上网不断。")
+    : tr("恢复后将进入上一版界面试用确认，无需重启后台，普通上网与代理不断。");
+
+  return (
+    <ConfirmDialog
+      open={open}
+      danger
+      maxWidth={460}
+      title={tr("恢复上一版系统？")}
+      description={desc}
+      confirmLabel={busy ? tr("正在恢复…") : tr("确认恢复上一版")}
+      busy={busy}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    >
+      <div className="rounded-[var(--u5-r-sm)] border border-[var(--u5-hairline)] bg-[var(--u5-subtle)] px-3.5 py-2 text-[length:var(--u5-fs-sm)]">
+        <FactRow label={tr("恢复范围")} value={targets.join(tr("，"))} />
+        {plan.reason && <FactRow label={tr("恢复依据")} value={sanitizeBaseText(plan.reason)} />}
+        <FactRow
+          label={tr("断连影响")}
+          value={plan.requires_restart ? tr("后台重启约 1 分钟（普通上网不断）") : tr("无需重启，不断连")}
+          tone={plan.requires_restart ? "warn" : "ok"}
+        />
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+/** Shared pre-check confirmation modal for installing or updating a local plugin package on the Plugins page. */
+export function PluginPackagePreviewModal({
+  open,
+  report,
+  kind,
+  currentVersion,
+  storage,
+  usbAvailable,
+  onChangeStorage,
+  busy,
+  rechecking,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  report: RpkgInspectReport | null;
+  kind: "proxy_plugin" | "plugin";
+  currentVersion?: string;
+  storage: "internal" | "usb";
+  usbAvailable: boolean;
+  onChangeStorage?: (next: "internal" | "usb") => void;
+  busy: boolean;
+  rechecking?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  if (!open || !report) return null;
+  const sig = signatureLabel(report.signature_status, report.signature_status === "verified");
+  const publisher = sanitizeBaseText(report.publisher || report.manifest.publisher || report.manifest.author || tr("未署名"));
+  const pkgTitle = sanitizeBaseText(report.manifest.name || report.manifest.id);
+  const diskBytes = report.estimated_disk_bytes || report.expanded_bytes;
+  const isUpdate = Boolean(currentVersion);
+  const fromLabel = currentVersion ? formatVersion(currentVersion) : tr("未安装");
+  const toLabel = formatVersion(report.manifest.version);
+  const kindLabel =
+    kind === "proxy_plugin"
+      ? tr("代理插件")
+      : report.manifest.kind === "page"
+        ? tr("页面插件")
+        : report.manifest.kind === "runtime"
+          ? tr("公共组件")
+          : tr("服务插件");
+  const title = isUpdate ? tr("确认更新插件") : tr("确认安装插件");
+  const blocked = Boolean(report.checks?.some((c) => c.status === "blocked"));
+
+  return (
+    <CenteredModal open={open} onClose={onCancel} maxWidth={490} dismissible={!busy && !rechecking}>
+      <ModalHeader title={title} subtitle={`${pkgTitle} · ${kindLabel}`} onClose={onCancel} />
+      <div className="flex flex-col gap-3.5 px-5 pb-5">
+        <div className="rounded-[var(--u5-r-sm)] border border-[var(--u5-hairline)] bg-[var(--u5-subtle)] px-3.5 py-1">
+          <FactRow label={tr("插件名称")} value={`${pkgTitle} (${report.manifest.id})`} />
+          <FactRow label={tr("插件类型")} value={kindLabel} />
+          <FactRow label={tr("版本变化")} value={<span className="u5-mono">{fromLabel} → {toLabel}</span>} />
+          <FactRow label={tr("发布者")} value={`${publisher} · ${sig.text}`} tone={sig.tone} />
+          <FactRow
+            label={tr("架构与体积")}
+            value={
+              <span className="u5-mono">
+                {`${report.manifest.arch || "any"} · ${tr("包 {0}，解压约 {1}", fmtBytesShort(report.package_bytes), fmtBytesShort(diskBytes))}`}
+              </span>
+            }
+          />
+          {usbAvailable && onChangeStorage && (
+            <FactRow
+              label={tr("安装位置")}
+              value={
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy || rechecking}
+                    onClick={() => onChangeStorage("internal")}
+                    className={`rounded px-2 py-0.5 text-[length:var(--u5-fs-xs)] font-medium ${
+                      storage === "internal"
+                        ? "bg-[var(--u5-blue-soft)] text-[var(--u5-blue)]"
+                        : "text-[var(--u5-ink-3)] hover:text-[var(--u5-ink)]"
+                    }`}
+                  >
+                    {tr("路由器闪存")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || rechecking}
+                    onClick={() => onChangeStorage("usb")}
+                    className={`rounded px-2 py-0.5 text-[length:var(--u5-fs-xs)] font-medium ${
+                      storage === "usb"
+                        ? "bg-[var(--u5-blue-soft)] text-[var(--u5-blue)]"
+                        : "text-[var(--u5-ink-3)] hover:text-[var(--u5-ink)]"
+                    }`}
+                  >
+                    {tr("外接 U 盘")}
+                  </button>
+                </div>
+              }
+            />
+          )}
+        </div>
+
+        <PreflightChecksView checks={report.checks} />
+
+        {!!report.warnings?.length && (
+          <Banner tone="warn">{report.warnings.map(sanitizeBaseText).join(tr("；"))}</Banner>
+        )}
+
+        {blocked ? (
+          <Banner tone="bad">{tr("预检未通过，已禁止继续安装。请先处理上面的阻止项。")}</Banner>
+        ) : (
+          <p className="text-[length:var(--u5-fs-sm)] leading-relaxed text-[var(--u5-ink-2)]">
+            {kind === "proxy_plugin"
+              ? tr("更新期间代理会短暂重启，普通上网不断，原有配置与订阅保留。更新前会自动备份当前设置。")
+              : tr("安装前会自动备份当前设置。请确认插件来源可信后再继续。")}
+          </p>
+        )}
+
+        <div className="mt-1 flex items-center justify-end gap-2">
+          <Button disabled={busy || rechecking} onClick={onCancel}>{tr("取消")}</Button>
+          <Button variant="primary" disabled={busy || rechecking || blocked} onClick={onConfirm}>
+            {busy ? (isUpdate ? tr("正在更新…") : tr("正在安装…")) : isUpdate ? tr("确认更新") : tr("确认安装")}
+          </Button>
+        </div>
+      </div>
+    </CenteredModal>
   );
 }

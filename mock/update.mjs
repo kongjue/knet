@@ -6,9 +6,10 @@
 //   - Test helper: POST /api/v1/update/mock-scene { scene }
 
 const OFFICIAL_MANIFEST_URL = "https://github.com/MiohalationM/zteplus/releases/latest/download/manifest.json";
-const HOMELAB_MANIFEST_URL = "https://updates.homelab.example/base/manifest.json";
-const HOMELAB_UI_REPO = "homelab-os/console-ui";
-const HOMELAB_PROXY_REPO = "homelab-os/zteclash";
+const HOMELAB_MANIFEST_URL = "https://github.com/kongjue/knet/releases/latest/download/manifest.json";
+const HOMELAB_BETA_MANIFEST_URL = "https://github.com/kongjue/knet/releases/download/v0.8.4-beta.1/manifest.json";
+const HOMELAB_UI_REPO = "kongjue/knet-console";
+const HOMELAB_PROXY_REPO = "kongjue/knet-proxy";
 
 const dayMs = 86_400_000;
 
@@ -76,7 +77,7 @@ function makeInitialSnapshots() {
   ];
 }
 
-function createSceneState(scene = "no_source") {
+function createSceneState(scene = "channel_demo") {
   const nowSec = Math.floor(Date.now() / 1000);
   const base = {
     scene,
@@ -88,11 +89,18 @@ function createSceneState(scene = "no_source") {
     restartPollFailures: 2,
     reconnectOutcome: "pending_confirm", // "pending_confirm" | "success" | "rolled_back"
     pendingCoreApply: null,
+    tx: { phase: "idle" },
+    betaFallback: false,
     core: {
       version: "2.3.7-homelab",
-      build: "20261229-homelab",
-      product_version: "0.8.0",
-      product_build: "20261229",
+      build: "20261230-homelab",
+      product_version: "0.8.3",
+      product_build: "202612300900",
+      is_prerelease: false,
+      channel: "stable",
+      available_channels: ["stable", "beta"],
+      channel_fallback: false,
+      channel_message: "",
       package_path: "/usr/local/zteplus/zteplus.xz",
       package_exists: true,
       package_sha256: "a".repeat(64),
@@ -102,18 +110,18 @@ function createSceneState(scene = "no_source") {
         exists: true,
         size: 3_580_000,
         sha256: "b".repeat(64),
-        version: "2.3.6-homelab",
-        product_version: "0.7.9",
+        version: "2.3.7-homelab",
+        product_version: "0.8.2",
         mod_time: new Date(Date.now() - 4 * dayMs).toISOString(),
       },
       state: {
         pending: false,
         previous_sha256: "b".repeat(64),
-        previous_version: "2.3.6-homelab",
-        previous_product_version: "0.7.9",
+        previous_version: "2.3.7-homelab",
+        previous_product_version: "0.8.2",
         target_sha256: "a".repeat(64),
         target_version: "2.3.7-homelab",
-        target_product_version: "0.8.0",
+        target_product_version: "0.8.3",
         boot_attempts: 0,
         last_rollback_reason: "",
       },
@@ -128,12 +136,12 @@ function createSceneState(scene = "no_source") {
       reclaimable_bytes: 3_580_000,
     },
     consoleUi: {
-      active: { id: "knet-console", version: "0.8.0", revision: 1 },
+      active: { id: "knet-console", version: "0.8.3", revision: 1 },
       options: [
         {
           id: "knet-console",
           name: "KNet Console",
-          version: "0.8.0",
+          version: "0.8.3",
           revision: 1,
           publisher: "KNet Console",
           signature: "verified",
@@ -151,7 +159,7 @@ function createSceneState(scene = "no_source") {
       manifest: {
         id: "knet-console",
         name: "KNet Console",
-        version: "0.8.0",
+        version: "0.8.3",
         revision: 1,
         kind: "page",
         arch: "any",
@@ -171,15 +179,19 @@ function createSceneState(scene = "no_source") {
       market_repo: "",
       update_status: "",
       latest_version: "",
+      update_channel: "stable",
+      update_comparison: 0,
+      latest_is_prerelease: false,
+      channel_fallback: false,
       rollback_available: true,
-      previous_version: "0.7.9",
+      previous_version: "0.8.2",
     },
     proxy: {
       installed: true,
       version: "1.0.5",
-      market_repo: "",
-      update_status: "",
-      latest_version: "",
+      market_repo: HOMELAB_PROXY_REPO,
+      update_status: "available",
+      latest_version: "1.0.6",
       rollback_available: true,
       previous_version: "1.0.4",
       last_error: "",
@@ -187,52 +199,148 @@ function createSceneState(scene = "no_source") {
     snapshots: makeInitialSnapshots(),
   };
 
-  switch (scene) {
-    case "all_latest":
-      base.core.manifest_url = HOMELAB_MANIFEST_URL;
-      base.core.check_state = "up_to_date";
-      base.core.last_check = {
-        current_version: "2.3.7-homelab",
-        current_product_version: "0.8.0",
+  function applyChannelState(s, ch) {
+    const channel = ch === "beta" ? "beta" : "stable";
+    s.core.channel = channel;
+    s.core.manifest_url = HOMELAB_MANIFEST_URL;
+    s.core.default_manifest_url = HOMELAB_MANIFEST_URL;
+    s.uiPkg.market_repo = HOMELAB_UI_REPO;
+    s.uiPkg.update_channel = channel;
+    if (channel === "beta" && s.betaFallback) {
+      s.core.channel_fallback = true;
+      s.core.channel_message = "测试渠道暂时不可用，当前仅检查正式版更新";
+      s.core.check_state = "up_to_date";
+      s.core.last_check = {
+        current_version: s.core.version,
+        current_product_version: s.core.product_version,
         manifest_url: HOMELAB_MANIFEST_URL,
         latest_version: "2.3.7-homelab",
-        latest_product_version: "0.8.0",
+        latest_product_version: "0.8.3",
         has_update: false,
         comparison: 0,
-        notify_only: false,
+        channel: "beta",
+        latest_is_prerelease: false,
+        channel_fallback: true,
+        channel_message: "测试渠道暂时不可用，当前仅检查正式版更新",
         checked_at: new Date().toISOString(),
       };
-      base.uiPkg.market_repo = HOMELAB_UI_REPO;
-      base.uiPkg.update_status = "current";
-      base.uiPkg.latest_version = "0.8.0";
-      base.proxy.market_repo = HOMELAB_PROXY_REPO;
+      s.uiPkg.update_status = "current";
+      s.uiPkg.latest_version = "0.8.3";
+      s.uiPkg.update_comparison = 0;
+      s.uiPkg.latest_is_prerelease = false;
+      s.uiPkg.channel_fallback = true;
+      return;
+    }
+    s.core.channel_fallback = false;
+    s.core.channel_message = "";
+    s.uiPkg.channel_fallback = false;
+    if (channel === "beta") {
+      s.core.check_state = "update_available";
+      s.core.last_check = {
+        current_version: s.core.version,
+        current_product_version: s.core.product_version,
+        manifest_url: HOMELAB_BETA_MANIFEST_URL,
+        latest_version: "2.3.7-homelab",
+        latest_product_version: "0.8.4-beta.1",
+        latest_build: "202612301200",
+        published_at: new Date().toISOString(),
+        notes: "新功能：\n- 支持在面板内切换稳定版与测试版更新渠道\n- 统一系统更新入口与服务端安装包校验\n\n问题修复：\n- 优化总览过去 24 小时固定窗口图表与端口状态",
+        url: "https://github.com/kongjue/knet/releases/download/v0.8.4-beta.1/zteplus.xz",
+        sha256: "d".repeat(64),
+        size: 3_680_000,
+        has_update: true,
+        comparison: 1,
+        channel: "beta",
+        latest_is_prerelease: true,
+        checked_at: new Date().toISOString(),
+      };
+      s.uiPkg.update_status = "available";
+      s.uiPkg.latest_version = "0.8.4-beta.2";
+      s.uiPkg.update_comparison = 1;
+      s.uiPkg.latest_is_prerelease = true;
+    } else {
+      const baseAhead = String(s.core.product_version || "").includes("-");
+      const uiAhead = String(s.uiPkg.manifest.version || "").includes("-");
+      s.core.check_state = "up_to_date";
+      s.core.channel_message = baseAhead || uiAhead ? "当前运行测试版（高于稳定版），切回稳定版不会自动降级" : "";
+      s.core.last_check = {
+        current_version: s.core.version,
+        current_product_version: s.core.product_version,
+        manifest_url: HOMELAB_MANIFEST_URL,
+        latest_version: "2.3.7-homelab",
+        latest_product_version: "0.8.3",
+        has_update: false,
+        comparison: baseAhead ? -1 : 0,
+        channel: "stable",
+        latest_is_prerelease: false,
+        channel_message: s.core.channel_message,
+        checked_at: new Date().toISOString(),
+      };
+      s.uiPkg.update_status = "current";
+      s.uiPkg.latest_version = "0.8.3";
+      s.uiPkg.update_comparison = uiAhead ? -1 : 0;
+      s.uiPkg.latest_is_prerelease = false;
+    }
+  }
+
+  switch (scene) {
+    case "channel_demo":
+      applyChannelState(base, "stable");
+      break;
+
+    case "beta_available":
+      applyChannelState(base, "beta");
+      break;
+
+    case "ahead_of_stable":
+      base.core.product_version = "0.8.4-beta.1";
+      base.core.is_prerelease = true;
+      base.consoleUi.active.version = "0.8.4-beta.2";
+      base.consoleUi.options[0].version = "0.8.4-beta.2";
+      base.uiPkg.manifest.version = "0.8.4-beta.2";
+      applyChannelState(base, "stable");
+      break;
+
+    case "beta_fallback":
+      base.betaFallback = true;
+      applyChannelState(base, "beta");
+      break;
+
+    case "tx_phase2":
+      base.core.product_version = "0.8.4-beta.1";
+      base.core.is_prerelease = true;
+      applyChannelState(base, "beta");
+      base.core.check_state = "up_to_date";
+      base.core.last_check.has_update = false;
+      base.core.last_check.comparison = 0;
+      base.tx = {
+        id: "tx-mock-1",
+        channel: "beta",
+        plan: ["base", "console_ui"],
+        applied: ["base"],
+        phase: "base_done_ui_pending",
+        base_from: "0.8.3",
+        base_to: "0.8.4-beta.1",
+        ui_from: "0.8.3",
+        ui_to: "0.8.4-beta.2",
+        updated_at: new Date().toISOString(),
+      };
+      break;
+
+    case "all_latest":
+      applyChannelState(base, "stable");
       base.proxy.update_status = "current";
       base.proxy.latest_version = "1.0.5";
       break;
 
     case "has_update":
-      base.core.manifest_url = HOMELAB_MANIFEST_URL;
-      base.core.check_state = "update_available";
-      base.core.last_check = {
-        current_version: "2.3.7-homelab",
-        current_product_version: "0.8.0",
-        manifest_url: HOMELAB_MANIFEST_URL,
-        latest_version: "2.3.8-homelab",
-        latest_product_version: "0.8.1",
-        latest_build: "20261230-homelab",
-        published_at: new Date().toISOString(),
-        notes: "优化内存占用，修复部分设备流量统计偶发延迟。",
-        url: "https://updates.homelab.example/base/base-2.3.8-homelab.xz",
-        sha256: "d".repeat(64),
-        size: 3_680_000,
-        has_update: true,
-        comparison: 1,
-        notify_only: false,
-        checked_at: new Date().toISOString(),
-      };
-      base.uiPkg.market_repo = HOMELAB_UI_REPO;
-      base.uiPkg.update_status = "available";
-      base.uiPkg.latest_version = "0.8.1";
+      applyChannelState(base, "beta");
+      base.core.channel = "stable";
+      base.core.last_check.channel = "stable";
+      base.core.last_check.latest_product_version = "0.8.4";
+      base.core.last_check.latest_is_prerelease = false;
+      base.uiPkg.latest_version = "0.8.4";
+      base.uiPkg.latest_is_prerelease = false;
       base.proxy.market_repo = HOMELAB_PROXY_REPO;
       base.proxy.update_status = "available";
       base.proxy.latest_version = "1.0.6";
@@ -314,7 +422,7 @@ function createSceneState(scene = "no_source") {
   return base;
 }
 
-let state = createSceneState("no_source");
+let state = createSceneState("channel_demo");
 
 /** Read raw request buffer and extract filename/size from multipart form-data. */
 async function parseMultipartMeta(req) {
@@ -562,6 +670,248 @@ export async function handleUpdateMock(path, req, res, input, send) {
   }
 
   // ---- Core update endpoints ----
+  if (method === "PATCH" && path === "system/update") {
+    const body = await input();
+    if (body.channel !== undefined) {
+      const ch = String(body.channel || "").trim().toLowerCase();
+      if (ch !== "" && ch !== "stable" && ch !== "beta") {
+        send(400, { error: "update_failed", message: "不支持的更新渠道，仅支持稳定版（stable）或测试版（beta）" });
+        return true;
+      }
+      const next = ch === "beta" ? "beta" : "stable";
+      const prevScene = state.scene;
+      const prevCoreVer = state.core.product_version;
+      const prevUiVer = state.uiPkg.manifest.version;
+      const prevBetaFb = state.betaFallback;
+      const nextState = createSceneState(next === "beta" ? (prevBetaFb ? "beta_fallback" : "beta_available") : "channel_demo");
+      state.core.channel = next;
+      state.core.channel_fallback = nextState.core.channel_fallback;
+      state.core.channel_message = nextState.core.channel_message;
+      state.core.check_state = nextState.core.check_state;
+      state.core.last_check = nextState.core.last_check;
+      state.core.product_version = prevCoreVer;
+      state.core.is_prerelease = String(prevCoreVer || "").includes("-");
+      state.uiPkg.manifest.version = prevUiVer;
+      state.uiPkg.update_channel = next;
+      state.uiPkg.update_status = nextState.uiPkg.update_status;
+      state.uiPkg.latest_version = nextState.uiPkg.latest_version;
+      state.uiPkg.update_comparison = nextState.uiPkg.update_comparison;
+      state.uiPkg.latest_is_prerelease = nextState.uiPkg.latest_is_prerelease;
+      state.uiPkg.channel_fallback = nextState.uiPkg.channel_fallback;
+      if (next === "stable" && (String(prevCoreVer || "").includes("-") || String(prevUiVer || "").includes("-"))) {
+        state.core.check_state = "up_to_date";
+        state.core.channel_message = "当前运行测试版（高于稳定版），切回稳定版不会自动降级";
+        if (state.core.last_check) {
+          state.core.last_check.has_update = false;
+          state.core.last_check.comparison = String(prevCoreVer || "").includes("-") ? -1 : 0;
+          state.core.last_check.channel_message = state.core.channel_message;
+        }
+        state.uiPkg.update_status = "current";
+        state.uiPkg.update_comparison = String(prevUiVer || "").includes("-") ? -1 : 0;
+      }
+      state.scene = prevScene;
+    }
+    send(200, serializeCoreStatus());
+    return true;
+  }
+
+  if (method === "GET" && path === "system/update/plan") {
+    const core = state.core;
+    const ui = state.uiPkg;
+    const baseHasUpdate = Boolean(core.check_state === "update_available" && core.last_check?.has_update);
+    const uiHasUpdate = Boolean(ui.market_repo && (ui.update_status === "available" || ui.update_status === "manual"));
+    const comps = [...(baseHasUpdate ? ["base"] : []), ...(uiHasUpdate ? ["console_ui"] : [])];
+    const applied = Array.isArray(state.tx?.applied) ? state.tx.applied : [];
+    const rbComps = [];
+    if (applied.includes("console_ui") && ui.rollback_available) rbComps.push("console_ui");
+    if (applied.includes("base") && core.backup?.exists) rbComps.push("base");
+    if (rbComps.length === 0) {
+      if (ui.rollback_available) rbComps.push("console_ui");
+      else if (core.backup?.exists) rbComps.push("base");
+    }
+    const aheadStable =
+      core.channel === "stable" &&
+      ((core.is_prerelease && (core.last_check?.comparison ?? 0) < 0) ||
+        (String(ui.manifest.version || "").includes("-") && (ui.update_comparison ?? 0) < 0));
+    send(200, {
+      channel: core.channel || "stable",
+      available_channels: ["stable", "beta"],
+      channel_fallback: Boolean(core.channel_fallback || ui.channel_fallback),
+      channel_message:
+        core.channel_message ||
+        (aheadStable ? "当前运行测试版（高于稳定版），切回稳定版不会自动降级，后续将在更高正式版发布后提示更新" : ""),
+      base: {
+        installed: true,
+        id: "knet-base",
+        current_version: core.product_version || core.version,
+        current_build: core.product_build,
+        is_prerelease: Boolean(core.is_prerelease),
+        latest_version: core.last_check?.latest_product_version || core.last_check?.latest_version || "",
+        latest_is_prerelease: Boolean(core.last_check?.latest_is_prerelease),
+        has_update: baseHasUpdate,
+        comparison: core.last_check?.comparison ?? 0,
+        check_state: core.check_state,
+        backup_available: Boolean(core.backup?.exists),
+        backup_version: core.backup?.product_version || core.backup?.version || "",
+        pending: Boolean(core.pending),
+        last_error: core.state?.last_rollback_reason || "",
+        notes: core.last_check?.notes || "",
+        channel_fallback: Boolean(core.channel_fallback),
+      },
+      ui: {
+        installed: true,
+        id: ui.id,
+        current_version: state.consoleUi.active?.version || ui.manifest.version,
+        is_prerelease: String(state.consoleUi.active?.version || ui.manifest.version).includes("-"),
+        latest_version: ui.latest_version || "",
+        latest_is_prerelease: Boolean(ui.latest_is_prerelease),
+        has_update: uiHasUpdate,
+        comparison: ui.update_comparison ?? 0,
+        check_state: ui.update_status || "",
+        backup_available: Boolean(ui.rollback_available),
+        backup_version: ui.previous_version || "",
+        trial_active: Boolean(state.consoleUi.trial),
+        trial_expires_at: state.consoleUi.trial?.expires_at || 0,
+        unconfirmed_version: state.consoleUi.options.find((o) => o.compatible && !o.confirmed)?.version || "",
+        last_error: state.consoleUi.last_fallback?.message || "",
+        channel_fallback: Boolean(ui.channel_fallback),
+      },
+      update_plan: {
+        has_update: comps.length > 0,
+        components: comps.slice(0, 1),
+        staged: false,
+        requires_restart: comps.includes("base"),
+        summary:
+          comps.length === 2
+            ? "基座和界面均有更新，本次仅更新基座"
+            : comps.length === 1
+              ? comps[0] === "base"
+                ? "有可用系统更新"
+                : "有可用系统更新（无需重启，更新后进入试用确认）"
+              : aheadStable
+                ? "当前运行测试版，高于当前稳定版（不会自动降级）"
+                : "系统已是当前渠道最新版本",
+        restart_notice: comps.includes("base")
+          ? comps.length > 1
+            ? "基座重启确认后会回收旧包。请重新检查并单独更新界面，两者不能一起回退。"
+            : "更新期间后台会重启，代理会停约 1 分钟，普通上网不断。"
+          : "",
+      },
+      rollback_plan: {
+        available: rbComps.length > 0,
+        components: rbComps,
+        staged: rbComps.length > 1,
+        requires_restart: rbComps.includes("base"),
+        base_target_version: rbComps.includes("base") ? core.backup?.product_version || core.backup?.version : "",
+        ui_target_version: rbComps.includes("console_ui") ? ui.previous_version : "",
+        reason: rbComps.length > 0 ? "按最近一次系统更新备份恢复" : "",
+        restart_notice: rbComps.includes("base") ? "恢复期间后台会重启，代理会停约 1 分钟，普通上网不断。" : "",
+      },
+      transaction: state.tx || { phase: "idle" },
+    });
+    return true;
+  }
+
+  if (method === "POST" && path === "system/update/tx") {
+    const body = await input();
+    if ((body.action === "start" && body.plan?.length !== 1) || (state.tx?.plan?.length > 1 && body.action !== "clear")) {
+      send(409, { error: "invalid_tx", message: "每次只能更新一个组件" });
+      return true;
+    }
+    if (body.action === "clear") {
+      state.tx = { phase: "idle", updated_at: new Date().toISOString() };
+    } else if (body.action === "rolled_back") {
+      state.tx = { phase: "rolled_back", updated_at: new Date().toISOString() };
+    } else {
+      state.tx = {
+        ...(state.tx || {}),
+        ...body,
+        updated_at: new Date().toISOString(),
+      };
+    }
+    send(200, state.tx);
+    return true;
+  }
+
+  if (method === "POST" && path === "system/update/inspect-package") {
+    const scope = reqUrl.searchParams.get("scope") || "system";
+    const { filename, size } = await parseMultipartMeta(req);
+    const lower = filename.toLowerCase();
+    if (lower.endsWith(".xz")) {
+      if (scope === "plugin") {
+        send(409, { error: "wrong_target", message: "这是系统基座安装包，不能在插件页安装。请前往「设置 → 系统更新」页安装。" });
+        return true;
+      }
+      send(200, {
+        kind: "base",
+        detected_format: "xz_elf",
+        display_name: "系统基座",
+        package_id: "knet-base",
+        already_installed: true,
+        current_version: state.core.product_version || state.core.version,
+        target_version: "0.8.4-beta.1",
+        requires_restart: true,
+        restart_notice: "更新期间后台会重启，代理会停约 1 分钟，普通上网不断。",
+        compatible: true,
+        blocked: false,
+        checks: makeChecks("core", "0.8.4-beta.1"),
+        core_preview: {
+          source: "upload",
+          confirm: "mock-core-confirm-token",
+          expires_at: new Date(Date.now() + 600_000).toISOString(),
+          version: "2.3.7-homelab",
+          product_version: "0.8.4-beta.1",
+          package_sha256: "d".repeat(64),
+          package_size: Math.max(size, 3_680_000),
+          binary_sha256: "e".repeat(64),
+          binary_size: 11_420_000,
+          signed: true,
+          signature_state: "verified",
+          plugin_free_bytes: 18_874_368,
+          plugin_free_after_bytes: 15_194_368,
+          plugin_floor_bytes: 2_621_440,
+          checks: makeChecks("core", "0.8.4-beta.1"),
+        },
+      });
+      return true;
+    }
+    if (/\.[kr]pkg$/i.test(lower)) {
+      const rep = makeRpkgReport(filename, size);
+      const isUi = rep.manifest.kind === "page" && Boolean(rep.manifest.console);
+      const isProxy = rep.manifest.id === "zteclash";
+      if (isUi && scope === "plugin") {
+        send(409, { error: "wrong_target", message: "这是系统界面安装包，不能在插件页安装。请前往「设置 → 系统更新」页安装。" });
+        return true;
+      }
+      if (!isUi && scope === "system") {
+        send(409, {
+          error: "wrong_target",
+          message: isProxy
+            ? "这是代理插件安装包（ZTEClash），请前往「插件管理」页安装。"
+            : `这是普通插件安装包（${rep.manifest.name}），不是系统基座或界面安装包。请前往「插件管理」页安装。`,
+        });
+        return true;
+      }
+      send(200, {
+        kind: isUi ? "console_ui" : isProxy ? "proxy_plugin" : "plugin",
+        detected_format: "kpkg",
+        display_name: rep.manifest.name,
+        package_id: rep.manifest.id,
+        already_installed: isUi || isProxy,
+        current_version: isUi ? state.uiPkg.manifest.version : isProxy ? state.proxy.version : "",
+        target_version: rep.manifest.version,
+        requires_restart: false,
+        compatible: true,
+        blocked: false,
+        checks: rep.checks,
+        rpkg_report: rep,
+      });
+      return true;
+    }
+    send(400, { error: "invalid_package", message: "无法识别该安装包格式：已校验文件头与包结构，不是有效的安装包。" });
+    return true;
+  }
+
   if (method === "GET" && path === "system/update") {
     if (state.failNextStatusPolls > 0) {
       state.failNextStatusPolls -= 1;
