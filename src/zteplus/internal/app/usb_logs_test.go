@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,6 +38,22 @@ func TestUSBArchiveIncrementalDedupAndNoFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.StopAll(ctx)
+	// The service has no listener. Start does not guarantee that the async
+	// log reader has received the complete fixture before the first flush.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		logs, err := m.Logs(it.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(logs, "hello") >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("fixture did not emit both log entries")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	dir := filepath.Join(drive, ".zteplus", "logs")
 	a.flushUSBLogs(m)
 	if _, err = os.Stat(dir); !os.IsNotExist(err) {

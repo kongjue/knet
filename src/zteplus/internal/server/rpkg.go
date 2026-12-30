@@ -494,6 +494,11 @@ func (s *Server) handleRPKGUpload(w http.ResponseWriter, r *http.Request, instal
 			}
 			_ = part.Close()
 			pkgSize = n
+			var magic [8]byte
+			if mn, _ := tmp.ReadAt(magic[:], 0); isXZMagic(magic[:mn]) {
+				writeError(w, http.StatusConflict, "wrong_target", "这是系统基座安装包，不能在插件页安装。请前往「设置 → 系统更新」页安装。")
+				return
+			}
 		case "public_key":
 			raw, readErr := io.ReadAll(io.LimitReader(part, maxRPKGPublicKeyBytes))
 			_ = part.Close()

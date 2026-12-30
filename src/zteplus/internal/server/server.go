@@ -67,6 +67,7 @@ type Server struct {
 	updateProg           UpdateProgress
 	updateProgSession    string
 	updateLastByteAt     time.Time
+	systemTxGate         sync.Mutex
 	backupGate           sync.Mutex
 	feedGate             sync.Mutex
 	rpkgGate             sync.Mutex
@@ -299,6 +300,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/system/update", s.authRead(s.handleUpdateStatus))
 	mux.HandleFunc("PATCH /api/v1/system/update", s.authMutate(s.handleUpdateSettings))
 	mux.HandleFunc("POST /api/v1/system/update/check", s.authMutate(s.handleUpdateCheck))
+	mux.HandleFunc("GET /api/v1/system/update/plan", s.authRead(s.handleSystemUpdatePlan))
+	mux.HandleFunc("POST /api/v1/system/update/tx", s.authMutate(s.handleSystemUpdateTx))
+	mux.HandleFunc("POST /api/v1/system/update/inspect-package", s.authMutate(s.handleSystemPackageInspect))
 	mux.HandleFunc("POST /api/v1/system/update/preview", s.authMutate(s.handleUpdatePreview))
 	mux.HandleFunc("GET /api/v1/system/update/progress", s.authRead(s.handleUpdateProgress))
 	mux.HandleFunc("POST /api/v1/system/update/cancel", s.authMutate(s.handleUpdateCancel))

@@ -36,6 +36,7 @@ type marketQuery struct {
 	Query       string `json:"query"`
 	Sort        string `json:"sort,omitempty"`
 	Repo        string `json:"repo"`
+	Channel     string `json:"channel,omitempty"`
 	Package     int64  `json:"package"`
 	Key         int64  `json:"key"`
 	Install     bool   `json:"install"`
@@ -85,6 +86,8 @@ type rawMarketAsset struct {
 type rawMarketRelease struct {
 	Tag         string           `json:"tag_name"`
 	Name        string           `json:"name,omitempty"`
+	Draft       bool             `json:"draft,omitempty"`
+	Prerelease  bool             `json:"prerelease,omitempty"`
 	PublishedAt string           `json:"published_at,omitempty"`
 	HTMLURL     string           `json:"html_url,omitempty"`
 	Body        string           `json:"body,omitempty"`
@@ -94,6 +97,9 @@ type rawMarketRelease struct {
 type marketRelease struct {
 	Tag                      string            `json:"tag_name"`
 	Name                     string            `json:"name,omitempty"`
+	Prerelease               bool              `json:"prerelease,omitempty"`
+	Channel                  string            `json:"channel,omitempty"`
+	ChannelFallback          bool              `json:"channel_fallback,omitempty"`
 	PublishedAt              string            `json:"published_at,omitempty"`
 	HTMLURL                  string            `json:"html_url,omitempty"`
 	Body                     string            `json:"body,omitempty"`
@@ -945,11 +951,23 @@ func (mc *marketCache) putSearch(key string, rows []marketRepo) {
 	}
 }
 
+func marketReleaseCacheKey(repo, channel string) string {
+	ch, ok := config.NormalizeUpdateChannel(channel)
+	if !ok {
+		ch = config.UpdateChannelStable
+	}
+	return strings.ToLower(repo) + "@" + ch
+}
+
 func (mc *marketCache) getRelease(repo string) (marketRelease, bool) {
+	return mc.getReleaseForChannel(repo, config.UpdateChannelStable)
+}
+
+func (mc *marketCache) getReleaseForChannel(repo, channel string) (marketRelease, bool) {
 	if marketCacheTTL <= 0 {
 		return marketRelease{}, false
 	}
-	key := strings.ToLower(repo)
+	key := marketReleaseCacheKey(repo, channel)
 	now := time.Now()
 	mc.mu.Lock()
 	defer mc.mu.Unlock()
@@ -974,11 +992,15 @@ func (mc *marketCache) putRelease(repo string, rel marketRelease) {
 }
 
 func (mc *marketCache) putReleaseIfNewer(repo string, rel marketRelease, seq uint64) {
+	mc.putReleaseForChannelIfNewer(repo, rel.Channel, rel, seq)
+}
+
+func (mc *marketCache) putReleaseForChannelIfNewer(repo, channel string, rel marketRelease, seq uint64) {
 	ttl := marketCacheTTL
 	if ttl <= 0 {
 		return
 	}
-	key := strings.ToLower(repo)
+	key := marketReleaseCacheKey(repo, channel)
 	now := time.Now()
 	mc.mu.Lock()
 	defer mc.mu.Unlock()
@@ -2924,13 +2946,14 @@ func (s *Server) handleMarket(w http.ResponseWriter, r *http.Request) {
 
 	// Read-only release metadata lookup (never blocks on rpkgGate, caches raw release, re-annotates live host storage).
 	if q.Package == 0 {
+		channel := effectiveMarketRepoChannel(q.Repo, q.Channel, s.systemUpdateChannel())
 		host := s.marketHostForRelease(q.Repo, rb)
 		var (
 			rawRel  marketRelease
 			haveRel bool
 		)
 		if !q.Refresh {
-			rawRel, haveRel = s.marketCache.getRelease(q.Repo)
+			rawRel, haveRel = s.marketCache.getReleaseForChannel(q.Repo, channel)
 		}
 		var (
 			repoMeta     marketRepoMeta
@@ -2954,7 +2977,7 @@ func (s *Server) handleMarket(w http.ResponseWriter, r *http.Request) {
 
 			if !haveRel {
 				obs := &marketObserver{phase: "metadata"}
-				fetched, err := fetchMarketRelease(ctx, c, q.Repo, obs)
+				fetched, err := fetchMarketReleaseForChannelWithBudget(ctx, c, q.Repo, channel, obs, marketMirrorHeaderTimeout)
 				if err != nil {
 					if r.Context().Err() != nil || slotCtx.Err() != nil {
 						writeError(w, statusClientClosedRequest, "request_canceled", "请求已取消")
@@ -2965,7 +2988,7 @@ func (s *Server) handleMarket(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				rawRel = fetched
-				s.marketCache.putRelease(q.Repo, rawRel)
+				s.marketCache.putReleaseForChannelIfNewer(q.Repo, channel, rawRel, 0)
 			}
 			if needRepoFetch {
 				if fetchedMeta, ok := fetchMarketRepoMeta(ctx, c, q.Repo); ok {
@@ -3092,9 +3115,11 @@ func (s *Server) handleMarket(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
+	channel := effectiveMarketRepoChannel(q.Repo, q.Channel, s.systemUpdateChannel())
+	q.Channel = channel
 	var cachedRel *marketRelease
 	if !q.Refresh {
-		if cached, ok := s.marketCache.getRelease(q.Repo); ok {
+		if cached, ok := s.marketCache.getReleaseForChannel(q.Repo, channel); ok {
 			if _, _, matched := matchMarketAssets(cached, q.Package, q.Key); matched {
 				cp := cached
 				cachedRel = &cp
@@ -3229,23 +3254,58 @@ func fetchMarketRepoMeta(ctx context.Context, c *http.Client, repo string) (mark
 	return meta, true
 }
 
-func fetchMarketRelease(ctx context.Context, c *http.Client, repo string, obs *marketObserver) (marketRelease, error) {
-	return fetchMarketReleaseWithBudget(ctx, c, repo, obs, marketMirrorHeaderTimeout)
+type updateChannelProvider interface {
+	UpdateChannel() string
 }
 
-func fetchMarketReleaseWithBudget(ctx context.Context, c *http.Client, repo string, obs *marketObserver, mirrorBudget time.Duration) (marketRelease, error) {
-	obs.setPhase("metadata")
-	base := "/repos/" + repo + "/releases/"
-	var raw rawMarketRelease
-	if err := marketJSONObservedWithBudget(ctx, c, base+"latest", &raw, obs, mirrorBudget); err != nil {
-		return marketRelease{}, err
+func (s *Server) systemUpdateChannel() string {
+	if s != nil && s.be != nil {
+		if p, ok := s.be.(updateChannelProvider); ok {
+			if ch, valid := config.NormalizeUpdateChannel(p.UpdateChannel()); valid {
+				return ch
+			}
+		}
 	}
+	return config.UpdateChannelStable
+}
+
+// effectiveMarketRepoChannel restricts beta channel selection to official KNet
+// repositories only. Console UI follows the system release channel when not
+// explicitly overridden; KNet Proxy defaults to stable unless explicitly asked,
+// and third-party repositories always stay on stable.
+func effectiveMarketRepoChannel(repo, asked, systemChannel string) string {
+	if !model.OwnBuild() {
+		return config.UpdateChannelStable
+	}
+	isConsole := strings.EqualFold(strings.TrimSpace(repo), rpkghost.KNetPluginRepo("knet-console"))
+	isProxy := strings.EqualFold(strings.TrimSpace(repo), rpkghost.KNetPluginRepo("zteclash"))
+	if !isConsole && !isProxy {
+		return config.UpdateChannelStable
+	}
+	if strings.TrimSpace(asked) != "" {
+		if ch, ok := config.NormalizeUpdateChannel(asked); ok {
+			return ch
+		}
+		return config.UpdateChannelStable
+	}
+	if isConsole {
+		if ch, ok := config.NormalizeUpdateChannel(systemChannel); ok {
+			return ch
+		}
+	}
+	return config.UpdateChannelStable
+}
+
+func buildMarketRelease(repo string, raw rawMarketRelease, channel string) (marketRelease, bool) {
 	if raw.Tag == "" || len(raw.Tag) > 128 {
-		return marketRelease{}, marketChanged
+		return marketRelease{}, false
 	}
+	isPre := raw.Prerelease || rpkghost.IsPrereleaseVersion(raw.Tag)
 	release := marketRelease{
 		Tag:         raw.Tag,
 		Name:        strings.TrimSpace(raw.Name),
+		Prerelease:  isPre,
+		Channel:     channel,
 		PublishedAt: raw.PublishedAt,
 		HTMLURL:     sanitizeGitHubURL(raw.HTMLURL),
 		Body:        sanitizeReleaseBody(raw.Body),
@@ -3283,6 +3343,102 @@ func fetchMarketReleaseWithBudget(ctx context.Context, c *http.Client, repo stri
 	}
 	release.Assets = assets
 	release.TotalDownloads = totalDownloads
+	return release, true
+}
+
+func marketReleaseHasHostPackage(rel marketRelease) bool {
+	hostArch := marketHostArch()
+	for _, a := range rel.Assets {
+		if a.State != "uploaded" || a.ID <= 0 || a.Size <= 0 || !rpkg.IsPackageName(strings.ToLower(a.Name)) {
+			continue
+		}
+		arch, _ := classifyMarketAsset(a.Name)
+		if arch == "" || arch == rpkg.ArchAny || arch == hostArch {
+			return true
+		}
+	}
+	return false
+}
+
+func fetchMarketRelease(ctx context.Context, c *http.Client, repo string, obs *marketObserver) (marketRelease, error) {
+	return fetchMarketReleaseForChannelWithBudget(ctx, c, repo, config.UpdateChannelStable, obs, marketMirrorHeaderTimeout)
+}
+
+func fetchMarketReleaseWithBudget(ctx context.Context, c *http.Client, repo string, obs *marketObserver, mirrorBudget time.Duration) (marketRelease, error) {
+	return fetchMarketReleaseForChannelWithBudget(ctx, c, repo, config.UpdateChannelStable, obs, mirrorBudget)
+}
+
+func fetchMarketReleaseForChannelWithBudget(ctx context.Context, c *http.Client, repo, channel string, obs *marketObserver, mirrorBudget time.Duration) (marketRelease, error) {
+	ch, ok := config.NormalizeUpdateChannel(channel)
+	if !ok {
+		ch = config.UpdateChannelStable
+	}
+	obs.setPhase("metadata")
+	base := "/repos/" + repo + "/releases"
+	if ch == config.UpdateChannelBeta {
+		var list []rawMarketRelease
+		err := marketJSONObservedWithBudget(ctx, c, base+"?per_page=20", &list, obs, mirrorBudget)
+		if err == nil {
+			var best marketRelease
+			haveBest := false
+			for _, item := range list {
+				if item.Draft {
+					continue
+				}
+				rel, valid := buildMarketRelease(repo, item, ch)
+				if !valid || !marketReleaseHasHostPackage(rel) {
+					continue
+				}
+				if _, comparable := rpkghost.ComparePluginVersions(rel.Tag, "0.0.0"); !comparable {
+					continue
+				}
+				if !haveBest {
+					best = rel
+					haveBest = true
+					continue
+				}
+				if ord, comp := rpkghost.ComparePluginVersions(rel.Tag, best.Tag); comp && ord > 0 {
+					best = rel
+				}
+			}
+			if !haveBest {
+				return marketRelease{}, errMarketNotFound
+			}
+			return best, nil
+		}
+		if errors.Is(err, errMarketNotFound) || ctx.Err() != nil {
+			return marketRelease{}, err
+		}
+		// Beta release list temporarily unavailable: safely fall back to latest stable release and mark fallback.
+		var stableRaw rawMarketRelease
+		if fbErr := marketJSONObservedWithBudget(ctx, c, base+"/latest", &stableRaw, obs, mirrorBudget); fbErr != nil {
+			return marketRelease{}, err
+		}
+		if stableRaw.Draft {
+			return marketRelease{}, errMarketNotFound
+		}
+		rel, valid := buildMarketRelease(repo, stableRaw, ch)
+		if !valid {
+			return marketRelease{}, marketChanged
+		}
+		rel.ChannelFallback = true
+		return rel, nil
+	}
+
+	var raw rawMarketRelease
+	if err := marketJSONObservedWithBudget(ctx, c, base+"/latest", &raw, obs, mirrorBudget); err != nil {
+		return marketRelease{}, err
+	}
+	if raw.Draft || raw.Prerelease {
+		return marketRelease{}, errMarketNotFound
+	}
+	if model.OwnBuild() && (strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-console")) || strings.EqualFold(repo, rpkghost.KNetPluginRepo("zteclash"))) && rpkghost.IsPrereleaseVersion(raw.Tag) {
+		return marketRelease{}, errMarketNotFound
+	}
+	release, valid := buildMarketRelease(repo, raw, config.UpdateChannelStable)
+	if !valid {
+		return marketRelease{}, marketChanged
+	}
 	return release, nil
 }
 
@@ -3448,15 +3604,16 @@ func serveMarketWithBackend(ctx context.Context, w http.ResponseWriter, c *http.
 	if cachedRel != nil {
 		release = *cachedRel
 	} else {
+		ch := effectiveMarketRepoChannel(q.Repo, q.Channel, "")
 		metaCtx, metaCancel := context.WithTimeout(ctx, marketMetaTimeout)
-		fetched, err := fetchMarketRelease(metaCtx, c, q.Repo, obs)
+		fetched, err := fetchMarketReleaseForChannelWithBudget(metaCtx, c, q.Repo, ch, obs, marketMirrorHeaderTimeout)
 		metaCancel()
 		if err != nil {
 			return err
 		}
 		release = fetched
 		if cache != nil {
-			cache.putRelease(q.Repo, release)
+			cache.putReleaseForChannelIfNewer(q.Repo, ch, release, 0)
 		}
 	}
 	if q.Package == 0 {

@@ -655,9 +655,19 @@ const DefaultUpdateManifestURL = "https://github.com/MiohalationM/zteplus/releas
 type UpdateConfig struct {
 	OnlineEnabled     *bool  `json:"online_enabled,omitempty"`
 	AutoCheck         *bool  `json:"auto_check,omitempty"`
+	Channel           string `json:"channel,omitempty"`
 	ManifestURL       string `json:"manifest_url,omitempty"`
 	PublicKeyPath     string `json:"public_key_path,omitempty"`
 	ReleasePubkeyPath string `json:"release_pubkey_path,omitempty"`
+}
+
+// EffectiveChannel returns the configured release channel, migrating empty or
+// unrecognized legacy values safely to "stable".
+func (u UpdateConfig) EffectiveChannel() string {
+	if ch, ok := NormalizeUpdateChannel(u.Channel); ok {
+		return ch
+	}
+	return UpdateChannelStable
 }
 
 // OnlineEnabledOrDefault reports whether online update checks/downloads are

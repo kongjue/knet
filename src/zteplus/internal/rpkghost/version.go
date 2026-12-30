@@ -58,3 +58,9 @@ func ComparePluginVersions(a, b string) (int, bool) {
 	}
 	return cmp.Compare(len(x), len(y)), true
 }
+
+// IsPrereleaseVersion reports whether s is a valid SemVer with a prerelease suffix.
+func IsPrereleaseVersion(s string) bool {
+	parts := pluginVersionParts(strings.TrimSpace(s))
+	return len(parts) > 3
+}

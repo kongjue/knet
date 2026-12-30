@@ -19,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -291,22 +290,6 @@ func interfaceIPv6(name string) netip.Addr {
 		}
 	}
 	return netip.Addr{}
-}
-
-// boundDialer sends every connection out of iface.
-func boundDialer(iface string, timeout time.Duration) *net.Dialer {
-	return &net.Dialer{
-		Timeout: timeout,
-		Control: func(_, _ string, c syscall.RawConn) error {
-			var bindErr error
-			if err := c.Control(func(fd uintptr) {
-				bindErr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, iface)
-			}); err != nil {
-				return err
-			}
-			return bindErr
-		},
-	}
 }
 
 // pingTime sends an ICMP echo out of the line, and a second one if the first is lost.

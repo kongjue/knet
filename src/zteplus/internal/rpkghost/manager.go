@@ -93,42 +93,46 @@ type pluginRecord struct {
 }
 
 type managedPlugin struct {
-	consoleCache    *ConsolePage
-	previousConsole *ConsolePage
-	rec             *pluginRecord
-	schema          *rpkg.UISchema
-	values          map[string]any
-	proc            *runningProc
-	ports           activePorts
-	depDir          string
-	depBin          string
-	entryXZDigest   string
-	startDone       chan bool
-	cancelStart     context.CancelFunc
-	stopping        bool
-	stopDone        chan struct{}
-	reloading       bool
-	gen             uint64
-	netUpRan        bool
-	logs            *logRing
-	state           string // stopped | starting | stopping | running | backoff | failed | waiting_usb | usb_detached
-	lastErr         string
-	usbStarting     bool
-	usbQuarantined  bool
-	crashes         []time.Time
-	retryAt         time.Time
-	lastRunAt       time.Time
-	lastRunOK       *bool
-	nextRunAt       time.Time
-	healthLastProbe time.Time
-	healthFails     int
-	healthState     string
-	healthProbing   bool
-	runtimeSummary  *RuntimeSummary
-	updateStatus    string
-	latestVersion   string
-	etag            string
-	notifyToken     string
+	consoleCache       *ConsolePage
+	previousConsole    *ConsolePage
+	rec                *pluginRecord
+	schema             *rpkg.UISchema
+	values             map[string]any
+	proc               *runningProc
+	ports              activePorts
+	depDir             string
+	depBin             string
+	entryXZDigest      string
+	startDone          chan bool
+	cancelStart        context.CancelFunc
+	stopping           bool
+	stopDone           chan struct{}
+	reloading          bool
+	gen                uint64
+	netUpRan           bool
+	logs               *logRing
+	state              string // stopped | starting | stopping | running | backoff | failed | waiting_usb | usb_detached
+	lastErr            string
+	usbStarting        bool
+	usbQuarantined     bool
+	crashes            []time.Time
+	retryAt            time.Time
+	lastRunAt          time.Time
+	lastRunOK          *bool
+	nextRunAt          time.Time
+	healthLastProbe    time.Time
+	healthFails        int
+	healthState        string
+	healthProbing      bool
+	runtimeSummary     *RuntimeSummary
+	updateStatus       string
+	latestVersion      string
+	updateChannel      string
+	updateComparison   int
+	latestIsPrerelease bool
+	channelFallback    bool
+	etag               string
+	notifyToken        string
 }
 
 // Manager supervises installed .rpkg plugins on disk and in memory.
@@ -1036,57 +1040,61 @@ func (m *Manager) itemLocked(p *managedPlugin) Item {
 	}
 	diskBytes, prevBytes, internalPrevBytes := m.storageBytesLocked(rec)
 	return Item{
-		ID:                rec.ID,
-		Manifest:          manifest,
-		Schema:            p.schema,
-		SignatureStatus:   rec.SignatureStatus,
-		Publisher:         rec.Publisher,
-		PackageSHA256:     rec.PackageSHA256,
-		StorageLocation:   normalizeStorageLocation(rec.StorageLocation),
-		USBVolumeID:       rec.USBVolumeID,
-		State:             p.state,
-		Running:           running,
-		Autostart:         rec.Autostart,
-		PID:               pid,
-		RSSBytes:          rss,
-		CgroupActive:      cg,
-		StartedAt:         startedAt,
-		LastError:         p.lastErr,
-		CrashCount:        len(p.crashes),
-		Config:            masked,
-		SecretSet:         secretSet,
-		ConfigFileNames:   names,
-		EditableScript:    editable,
-		CanAutoUpdate:     rec.trustedMarket(),
-		NetworkConfig:     rec.Network,
-		NetworkStatus:     netStatus,
-		ActiveAdminPort:   p.ports.adminPort,
-		ActiveDNSPort:     p.ports.dnsPort,
-		ActiveRedirectTCP: p.ports.redirectTCP,
-		ActiveRedirectUDP: p.ports.redirectUDP,
-		MissingDependency: missingDep,
-		DependedBy:        dependedBy,
-		LastRunAt:         lastRunAt,
-		LastRunOK:         lastRunOK,
-		NextRunAt:         nextRunAt,
-		HealthState:       p.healthState,
-		RuntimeSummary:    rtSummary,
-		WebUIPath:         webUIPath,
-		DirectUIURL:       directURL,
-		IconURL:           iconURL,
-		CustomIcon:        hasCustomIcon,
-		MCPEnabled:        rec.MCPEnabled,
-		MarketRepo:        m.updateRepo(rec),
-		AutoUpdate:        rec.AutoUpdate,
-		UpdateStatus:      p.updateStatus,
-		LatestVersion:     p.latestVersion,
-		DiskBytes:         diskBytes,
-		PrevBytes:         prevBytes,
-		InternalPrevBytes: internalPrevBytes,
-		RollbackAvailable: prevAvailable,
-		PreviousVersion:   rec.PreviousVersion,
-		InstalledAt:       rec.InstalledAt,
-		ETag:              p.etag,
+		ID:                 rec.ID,
+		Manifest:           manifest,
+		Schema:             p.schema,
+		SignatureStatus:    rec.SignatureStatus,
+		Publisher:          rec.Publisher,
+		PackageSHA256:      rec.PackageSHA256,
+		StorageLocation:    normalizeStorageLocation(rec.StorageLocation),
+		USBVolumeID:        rec.USBVolumeID,
+		State:              p.state,
+		Running:            running,
+		Autostart:          rec.Autostart,
+		PID:                pid,
+		RSSBytes:           rss,
+		CgroupActive:       cg,
+		StartedAt:          startedAt,
+		LastError:          p.lastErr,
+		CrashCount:         len(p.crashes),
+		Config:             masked,
+		SecretSet:          secretSet,
+		ConfigFileNames:    names,
+		EditableScript:     editable,
+		CanAutoUpdate:      rec.trustedMarket(),
+		NetworkConfig:      rec.Network,
+		NetworkStatus:      netStatus,
+		ActiveAdminPort:    p.ports.adminPort,
+		ActiveDNSPort:      p.ports.dnsPort,
+		ActiveRedirectTCP:  p.ports.redirectTCP,
+		ActiveRedirectUDP:  p.ports.redirectUDP,
+		MissingDependency:  missingDep,
+		DependedBy:         dependedBy,
+		LastRunAt:          lastRunAt,
+		LastRunOK:          lastRunOK,
+		NextRunAt:          nextRunAt,
+		HealthState:        p.healthState,
+		RuntimeSummary:     rtSummary,
+		WebUIPath:          webUIPath,
+		DirectUIURL:        directURL,
+		IconURL:            iconURL,
+		CustomIcon:         hasCustomIcon,
+		MCPEnabled:         rec.MCPEnabled,
+		MarketRepo:         m.updateRepo(rec),
+		AutoUpdate:         rec.AutoUpdate,
+		UpdateStatus:       p.updateStatus,
+		LatestVersion:      p.latestVersion,
+		UpdateChannel:      p.updateChannel,
+		UpdateComparison:   p.updateComparison,
+		LatestIsPrerelease: p.latestIsPrerelease,
+		ChannelFallback:    p.channelFallback,
+		DiskBytes:          diskBytes,
+		PrevBytes:          prevBytes,
+		InternalPrevBytes:  internalPrevBytes,
+		RollbackAvailable:  prevAvailable,
+		PreviousVersion:    rec.PreviousVersion,
+		InstalledAt:        rec.InstalledAt,
+		ETag:               p.etag,
 	}
 }
 
@@ -1417,7 +1425,7 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 		saveErr := m.saveLocked()
 		var startErr error
 		if wasRunning {
-			startErr = m.startLocked(rbCtx, existing)
+			startErr = m.startReplacementLocked(rbCtx, existing)
 		}
 		restoreErr := errors.Join(saveErr, startErr)
 		keepRAMBackup = restoreErr != nil
@@ -1448,7 +1456,7 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 			}
 			rbCtx, rbCancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer rbCancel()
-			if rbErr := m.startLocked(rbCtx, existing); rbErr != nil {
+			if rbErr := m.startReplacementLocked(rbCtx, existing); rbErr != nil {
 				m.publishLocked()
 				return m.itemLocked(existing), fmt.Errorf("%w（重启旧版 v%s 失败: %v）", cause, oldVer, rbErr)
 			}
@@ -1466,7 +1474,9 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 		abortBeforeDelete := func(cause error) (Item, error) {
 			if wasRunning {
 				rbCtx, rbCancel := context.WithTimeout(context.Background(), 10*time.Second)
-				_ = m.startLocked(rbCtx, existing)
+				if restartErr := m.startReplacementLocked(rbCtx, existing); restartErr != nil {
+					cause = errors.Join(cause, fmt.Errorf("重启旧版失败: %w", restartErr))
+				}
 				rbCancel()
 			}
 			m.publishLocked()
@@ -1811,12 +1821,12 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 	if err := m.switchVersionLocked(mp, heavyStage, stage, false, inPlace); err != nil {
 		return failInPlace(err)
 	}
-	m.emitEvent("plugin.install", "success")
 
 	// Auto-restart if previously running; rollback automatically on immediate failure.
 	if wasRunning {
-		if err := m.startLocked(ctx, mp); err != nil {
-			if err == context.Canceled {
+		if err := m.startReplacementLocked(ctx, mp); err != nil {
+			if err == context.Canceled && (mp.state != "failed" || mp.stopping || m.plugins[id] != mp) {
+				keepRAMBackup = ramBak != ""
 				return m.itemLocked(mp), err
 			}
 			rbCtx, rbCancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1842,7 +1852,7 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 			}
 			rbErr := m.rollbackLocked(rbCtx, mp, false)
 			if rbErr == nil {
-				rbErr = m.startLocked(rbCtx, mp)
+				rbErr = m.startReplacementLocked(rbCtx, mp)
 			}
 			m.publishLocked()
 			if rbErr != nil {
@@ -1891,6 +1901,7 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 		mp.latestVersion = ""
 	}
 	m.pruneExecCacheLocked()
+	m.emitEvent("plugin.install", "success")
 	m.publishLocked()
 	return m.itemLocked(mp), nil
 }
@@ -2122,26 +2133,29 @@ func (m *Manager) InstallScript(ctx context.Context, spec ScriptSpec) (Item, err
 	if err := m.switchVersionLocked(mp, stage, stage, false, false); err != nil {
 		if wasRunning && existing != nil {
 			rbCtx, rbCancel := context.WithTimeout(context.Background(), 10*time.Second)
-			_ = m.startLocked(rbCtx, existing)
+			if restartErr := m.startReplacementLocked(rbCtx, existing); restartErr != nil {
+				err = errors.Join(err, fmt.Errorf("重启旧脚本失败: %w", restartErr))
+			}
 			rbCancel()
 			m.publishLocked()
 		}
 		return Item{}, err
 	}
-	m.emitEvent("plugin.install", "success")
 
 	if wasRunning {
-		if err := m.startLocked(ctx, mp); err != nil {
-			if err == context.Canceled {
+		if err := m.startReplacementLocked(ctx, mp); err != nil {
+			if err == context.Canceled && (mp.state != "failed" || mp.stopping || m.plugins[id] != mp) {
 				return m.itemLocked(mp), err
 			}
-			rbErr := m.rollbackLocked(ctx, mp, false)
+			rbCtx, rbCancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer rbCancel()
+			rbErr := m.rollbackLocked(rbCtx, mp, false)
 			if rbErr == nil {
 				mp.rec.Autostart = prevAutostart
 				rbErr = m.saveLocked()
 			}
 			if rbErr == nil {
-				rbErr = m.startLocked(ctx, mp)
+				rbErr = m.startReplacementLocked(rbCtx, mp)
 			}
 			m.publishLocked()
 			if rbErr != nil {
@@ -2150,6 +2164,7 @@ func (m *Manager) InstallScript(ctx context.Context, spec ScriptSpec) (Item, err
 			return m.itemLocked(mp), fmt.Errorf("新脚本启动失败，已自动回退至旧版本: %w", err)
 		}
 	}
+	m.emitEvent("plugin.install", "success")
 	m.publishLocked()
 	return m.itemLocked(mp), nil
 }
@@ -2727,6 +2742,14 @@ func (m *Manager) Start(ctx context.Context, id string) (Item, error) {
 }
 
 func (m *Manager) startLocked(ctx context.Context, p *managedPlugin) error {
+	return m.startCheckedLocked(ctx, p, false)
+}
+
+func (m *Manager) startReplacementLocked(ctx context.Context, p *managedPlugin) error {
+	return m.startCheckedLocked(ctx, p, true)
+}
+
+func (m *Manager) startCheckedLocked(ctx context.Context, p *managedPlugin, replacing bool) error {
 	if p.rec.ID == BuiltinPlugin {
 		return ErrBuiltin
 	}
@@ -2882,7 +2905,14 @@ func (m *Manager) startLocked(ctx context.Context, p *managedPlugin) error {
 	p.startDone, p.cancelStart = done, cancel
 	logs := p.logs
 	m.mu.Unlock()
-	err = rp.waitReady(boot, manifest.Kind, targets)
+	err = rp.waitReady(boot, manifest.Kind, targets, replacing)
+	if err == nil && replacing && manifest.Healthcheck != nil {
+		lan := ""
+		if m.o.LANIP.IsValid() {
+			lan = m.o.LANIP.String()
+		}
+		err = probeHealthcheckTarget(boot, manifest.Healthcheck, ap, lan, rp.alive())
+	}
 	ran := false
 	var netUpDigest string
 	if ns := manifest.Network; err == nil && rp.alive() && manifest.Privileged && ns != nil && ns.NetUp != "" {
@@ -2946,6 +2976,9 @@ func (m *Manager) startLocked(ctx context.Context, p *managedPlugin) error {
 	}
 	if err == nil {
 		err = m.syncNetworkLocked(ctx, p)
+	}
+	if err == nil && replacing && manifest.Kind == rpkg.KindService && !rp.alive() {
+		err = errors.New("服务在启动检查完成前退出")
 	}
 	if err != nil {
 		if manifest.Kind == rpkg.KindTask {
@@ -4951,6 +4984,11 @@ func (p *managedPlugin) matchesUpdate(t UpdateTarget) bool {
 // SetUpdateResult records the latest in-RAM marketplace update check status
 // along with the remote release version when an update is available.
 func (m *Manager) SetUpdateResult(t UpdateTarget, status, latestVersion string) {
+	m.SetUpdateMeta(t, UpdateMeta{Status: status, LatestVersion: latestVersion})
+}
+
+// SetUpdateMeta records channel-aware marketplace check metadata in RAM.
+func (m *Manager) SetUpdateMeta(t UpdateTarget, meta UpdateMeta) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if p := m.plugins[t.ID]; p != nil && m.updateRepo(p.rec) == t.Repo {
@@ -4958,11 +4996,35 @@ func (m *Manager) SetUpdateResult(t UpdateTarget, status, latestVersion string) 
 		if !p.matchesUpdate(t) {
 			return
 		}
-		p.updateStatus = status
-		if status == "available" || status == "manual" {
-			p.latestVersion = strings.TrimSpace(latestVersion)
+		p.updateStatus = meta.Status
+		p.updateChannel = strings.TrimSpace(meta.Channel)
+		p.updateComparison = meta.Comparison
+		p.latestIsPrerelease = meta.LatestIsPrerelease
+		p.channelFallback = meta.ChannelFallback
+		if meta.Status == "available" || meta.Status == "manual" || meta.Status == "current" {
+			p.latestVersion = strings.TrimSpace(meta.LatestVersion)
 		} else {
 			p.latestVersion = ""
+		}
+	}
+}
+
+// ClearConsoleUpdateStatus clears cached in-RAM update status for KNet Console
+// UI packages when the system release channel changes. Proxy plugins stay untouched.
+func (m *Manager) ClearConsoleUpdateStatus() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.plugins {
+		if p == nil || p.rec == nil {
+			continue
+		}
+		if p.rec.Manifest.ID == "knet-console" || p.rec.Manifest.Console != nil {
+			p.updateStatus = ""
+			p.latestVersion = ""
+			p.updateChannel = ""
+			p.updateComparison = 0
+			p.latestIsPrerelease = false
+			p.channelFallback = false
 		}
 	}
 }

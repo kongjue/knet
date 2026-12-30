@@ -250,11 +250,15 @@ type Item struct {
 	IconURL           string            `json:"icon_url,omitempty"`
 	CustomIcon        bool              `json:"custom_icon,omitempty"`
 	MCPEnabled        bool              `json:"mcp_enabled"`
-	MarketRepo        string            `json:"market_repo,omitempty"`
-	AutoUpdate        bool              `json:"auto_update,omitempty"`
-	UpdateStatus      string            `json:"update_status,omitempty"`
-	LatestVersion     string            `json:"latest_version,omitempty"`
-	DiskBytes         int64             `json:"disk_bytes,omitempty"`
+	MarketRepo         string            `json:"market_repo,omitempty"`
+	AutoUpdate         bool              `json:"auto_update,omitempty"`
+	UpdateStatus       string            `json:"update_status,omitempty"`
+	LatestVersion      string            `json:"latest_version,omitempty"`
+	UpdateChannel      string            `json:"update_channel,omitempty"`
+	UpdateComparison   int               `json:"update_comparison,omitempty"`
+	LatestIsPrerelease bool              `json:"latest_is_prerelease,omitempty"`
+	ChannelFallback    bool              `json:"channel_fallback,omitempty"`
+	DiskBytes          int64             `json:"disk_bytes,omitempty"`
 	PrevBytes         int64             `json:"prev_bytes,omitempty"`
 	InternalPrevBytes int64             `json:"internal_prev_bytes,omitempty"`
 	RollbackAvailable bool              `json:"rollback_available"`
@@ -340,6 +344,16 @@ type UpdateTarget struct {
 	StorageLocation       string
 	RequiresSharedRuntime bool
 	IsRuntime             bool
+}
+
+// UpdateMeta records detailed channel-aware check output for a plugin.
+type UpdateMeta struct {
+	Status             string
+	LatestVersion      string
+	Channel            string
+	Comparison         int
+	LatestIsPrerelease bool
+	ChannelFallback    bool
 }
 
 // EventTarget identifies a running plugin for automation summaries.

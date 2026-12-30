@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -576,7 +577,14 @@ with socketserver.TCPServer(("127.0.0.1", int(os.environ["RPKG_ADMIN_PORT"])), H
     s.serve_forever()
 '
 `
-	staticPort := 19877
+	reservation, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staticPort := reservation.Addr().(*net.TCPAddr).Port
+	if err := reservation.Close(); err != nil {
+		t.Fatal(err)
+	}
 	for _, id := range []string{"static-one", "static-two"} {
 		pkg := packTestPlugin(t, rpkg.Manifest{
 			Format:  1,

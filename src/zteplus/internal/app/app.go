@@ -242,15 +242,18 @@ type App struct {
 
 	// Shared scratch peaks. Never block waiting for this lock: a slow
 	// upload can own it before entering the plugin lifecycle lock.
-	packageWork         sync.Mutex
-	updateOpMu          sync.Mutex
-	updateMu            sync.Mutex
-	updatePending       *updatePending
-	updatePendingFlag   atomic.Bool
-	updateLastCheck     *server.UpdateCheck
-	updateLastCheckErr  string
-	updateTmpfsGrowNote string
-	updateCheckGen      uint64
+	packageWork                 sync.Mutex
+	updateOpMu                  sync.Mutex
+	updateMu                    sync.Mutex
+	systemTxMu                  sync.Mutex
+	updatePending               *updatePending
+	updatePendingFlag           atomic.Bool
+	updateLastCheck             *server.UpdateCheck
+	updateLastCheckErr          string
+	updateLastCheckByChannel    map[string]*server.UpdateCheck
+	updateLastCheckErrByChannel map[string]string
+	updateTmpfsGrowNote         string
+	updateCheckGen              uint64
 	updateCheckCancel   context.CancelFunc
 	updateHealthCheck   func(context.Context) error
 	updateRestartHook   func()

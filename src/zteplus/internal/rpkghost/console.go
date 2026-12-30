@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"zteplus/internal/model"
 	"zteplus/internal/rpkg"
 )
 
@@ -156,7 +157,7 @@ func (m *Manager) consoleVersion(id, sha string, confirmed bool) (ConsolePage, s
 		m.mu.Unlock()
 		return page, ""
 	}
-	page := ConsolePage{slot: slot, ID: id, Name: v.Name, Version: v.Version, Revision: v.Revision, Publisher: r.Publisher, Signature: r.SignatureStatus, SHA256: r.PackageSHA256, root: m.o.Root, static: v.WebUI.StaticDir, tree: r.TreeSHA256, Compatible: v.Console.ContractMajor == 1 && v.Console.MinMinor == 0}
+	page := ConsolePage{slot: slot, ID: id, Name: v.Name, Version: v.Version, Revision: v.Revision, Publisher: r.Publisher, Signature: r.SignatureStatus, SHA256: r.PackageSHA256, root: m.o.Root, static: v.WebUI.StaticDir, tree: r.TreeSHA256, Compatible: v.Console.ContractMajor == model.ContractMajor && v.Console.MinMinor <= model.ContractMinor}
 	m.mu.Unlock()
 	if !page.Compatible {
 		page.Message = "界面需要更新的基座，请先升级基座"

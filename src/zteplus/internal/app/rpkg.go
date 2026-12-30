@@ -557,6 +557,18 @@ func (a *App) PluginUpdateResult(t rpkghost.UpdateTarget, status, latestVersion 
 	}
 }
 
+func (a *App) PluginUpdateMeta(t rpkghost.UpdateTarget, meta rpkghost.UpdateMeta) {
+	if m := a.pluginHost.signed.Load(); m != nil {
+		m.SetUpdateMeta(t, meta)
+	}
+}
+
+func (a *App) clearConsolePluginUpdateStatus() {
+	if m := a.pluginHost.signed.Load(); m != nil {
+		m.ClearConsoleUpdateStatus()
+	}
+}
+
 func (a *App) PluginAutoInstall(ctx context.Context, t rpkghost.UpdateTarget, asset int64, f io.ReaderAt, n int64) error {
 	h := &a.pluginHost
 	h.mu.Lock()

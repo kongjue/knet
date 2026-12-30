@@ -15,6 +15,7 @@ import (
 	"testing"
 	"zteplus/internal/auth"
 	"zteplus/internal/devmock"
+	"zteplus/internal/model"
 	"zteplus/internal/rpkg"
 	"zteplus/internal/rpkghost"
 	"zteplus/internal/server"
@@ -212,7 +213,7 @@ func TestConsoleUIFallback(t *testing.T) {
 			case "upgrade":
 				installConsole(t, b.Host, 2, 0)
 			case "incompatible":
-				installConsole(t, b.Host, 3, 1)
+				installConsole(t, b.Host, 3, model.ContractMinor+1)
 			case "remove":
 				if err := b.Host.Remove(t.Context(), item.ID); err != nil {
 					t.Fatal(err)

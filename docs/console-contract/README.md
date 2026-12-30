@@ -1,8 +1,8 @@
-# 基座与界面的约定 1.1
+# 基座与界面的约定 1.2
 
 基座（Go 后台 + 救援页）和控制台界面（`web-homelab`，装成 `kind:"page"` 插件包）只通过这里写的接口配合。改这个文件要先经主对话同意，两边不得各自扩展。
 
-版本是 `主.次`。加字段或加能力：次版本加 1。删字段或改含义：主版本加 1。界面忽略不认识的字段和能力。
+版本是 `主.次`。加字段或加能力：次版本加 1。删字段或改含义：主版本加 1。界面忽略不认识的字段和能力。1.2 在 1.0/1.1 基础上向后兼容地新增版本渠道字段与统一系统更新辅助接口（界面包仍可声明 `min_minor: 0` 以兼容旧基座并在 404 时平滑降级）。
 
 ## 1. `GET /api/v1/capabilities`
 
@@ -114,6 +114,28 @@
 ### 更新顺序
 
 先基座，后界面。界面需要的次版本高于基座时，基座报 `compatible:false` 和“界面需要更新的基座，请先升级基座”。
+
+### 版本渠道（1.2 新增）
+
+- 渠道值固定为 `stable`（稳定版，默认）与 `beta`（测试版）。旧配置为空或未知值时自动按 `stable` 处理。
+- 通过 `PATCH /api/v1/system/update` 传入 `{"channel":"stable"|"beta"}` 切换渠道；非法值返回 400。**切换渠道本身绝不触发重启、绝不自动降级、绝不自动安装**。
+- 响应新增向后兼容字段：
+  - `GET /api/v1/system/update`：`channel`、`available_channels`、`is_prerelease`、`channel_fallback`、`channel_message`。
+  - `POST /api/v1/system/update/check`：`channel`、`latest_is_prerelease`、`channel_fallback`、`channel_message`。
+  - `GET /api/v1/rpkg` 与 `POST /api/v1/rpkg/check-updates`：`update_channel`、`update_comparison`、`latest_is_prerelease`、`channel_fallback`；即使状态为 `current`，也会保留 `latest_version` 以便前端在运行测试版切回稳定版时（`comparison < 0`）展示真实版本提示而不降级。
+  - `POST /api/v1/rpkg/market`：请求可带 `channel`，响应可带 `channel`、`prerelease`、`channel_fallback`。仅官方固定仓库允许 `beta`，且系统渠道切换仅作用于基座（`kongjue/knet`）与系统界面（`kongjue/knet-console`）；代理插件（`kongjue/knet-proxy`）默认保持 `stable` 独立管理，第三方插件始终为 `stable`。测试版与预发布版本永不自动后台安装。
+- 缓存按渠道独立隔离（基座内存按 `channel` 分桶，市场按 `repo@channel` 分桶）。当 `beta` 渠道列表接口暂时不可用时，回退检查官方稳定版并上报 `channel_fallback: true` 与中文 `channel_message`。
+
+### 统一系统更新与服务端安装包识别（1.2 新增）
+
+- `POST /api/v1/system/update/inspect-package?scope=system|plugin&storage=internal|usb`：
+  - 需登录与 `X-CSRF-Token`。**严禁仅靠文件名扩展名判断类型**，服务端直接校验文件头魔数（XZ `\xfd7zXZ\x00`、Gzip `\x1f\x8b` / Tar `ustar`）、解压 ELF 架构与内嵌标记、RPKG 签名与 `manifest.json` 元数据。
+  - `scope=system`（默认）：仅接受系统基座（`kind: "base"`）与系统界面包（`kind: "console_ui"`，含合约兼容阻塞校验）；若上传代理插件或普通插件返回 409 `wrong_target` 并引导前往插件管理页；伪包、损坏包或格式不明返回 400 `invalid_package`。
+  - `scope=plugin`：接受代理插件（`kind: "proxy_plugin"`）与普通插件（`kind: "plugin"`，含普通第三方 `page` 插件）；若上传基座或系统界面包返回 409 `wrong_target` 并引导前往系统更新页。
+- `GET /api/v1/system/update/plan` & `POST /api/v1/system/update/tx`：
+  - 每次仅允许一个组件。两项均有更新时保留各自版本信息，更新计划只返回基座，`staged=false`。基座确认后会回收旧包，界面须重新检查并单独发起，不能承诺联合回退。
+  - `start` 拒绝多项或重复组件（409）。旧双组件记录保留原阶段及目标供核对，禁止继续、覆盖或组合恢复。确认没有待确认的基座或界面试用后，可用 `clear` 仅清除记录，再独立检查。记录损坏时禁止写入。高级选项和救援页保留独立恢复能力。
+
 
 ## 5. AI 工具权限（1.1 新增可选字段）
 

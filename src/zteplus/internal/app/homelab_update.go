@@ -101,14 +101,24 @@ func checkHomelabManifest(man server.UpdateManifest) error {
 // results an earlier build left behind.
 func homelabUpdateStatus(out *server.UpdateStatus, cfg config.UpdateConfig) {
 	out.DefaultManifestURL = homelabManifestURL
+	out.Channel = cfg.EffectiveChannel()
+	out.AvailableChannels = []string{config.UpdateChannelStable, config.UpdateChannelBeta}
+	out.IsPrerelease = isPrereleaseVersion(model.ProductVersion)
 	if strings.TrimSpace(out.ManifestURL) == "" || config.IsOfficialUpdateURL(out.ManifestURL) {
 		out.ManifestURL = homelabManifestURL
 	}
 	source, err := homelabUpdateSource(cfg, "")
-	if last := out.LastCheck; last != nil && (last.ManifestURL != source || !last.NoRelease && last.LatestProductVersion == "" && !model.IsHomelabBuild(last.LatestVersion)) {
-		out.LastCheck = nil
-		if out.CheckState == "update_available" || out.CheckState == "up_to_date" {
-			out.CheckState = "unchecked"
+	if last := out.LastCheck; last != nil {
+		validURL := last.ManifestURL == source || (source == homelabManifestURL && isKNetReleaseURL(last.ManifestURL))
+		validChannel := last.Channel == "" || last.Channel == out.Channel
+		if !validURL || !validChannel || (!last.NoRelease && last.LatestProductVersion == "" && !model.IsHomelabBuild(last.LatestVersion)) {
+			out.LastCheck = nil
+			if out.CheckState == "update_available" || out.CheckState == "up_to_date" {
+				out.CheckState = "unchecked"
+			}
+		} else {
+			out.ChannelFallback = last.ChannelFallback
+			out.ChannelMessage = last.ChannelMessage
 		}
 	}
 	if !out.OnlineEnabled {

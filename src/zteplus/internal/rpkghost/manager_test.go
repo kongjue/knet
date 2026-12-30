@@ -1337,6 +1337,14 @@ func TestTightFlashInPlaceUpgradeAndSpaceError(t *testing.T) {
 }
 
 func TestTightFlashInPlaceUpgradeRAMRollbackOnStartFailure(t *testing.T) {
+	testRAMRestore(t, false)
+}
+
+func TestRAMRestoreFailedRestartRetainsBackup(t *testing.T) {
+	testRAMRestore(t, true)
+}
+
+func testRAMRestore(t *testing.T, failRestore bool) {
 	const floor int64 = 2560 << 10 // 2.5 MiB
 	root := t.TempDir()
 	runDir := t.TempDir()
@@ -1366,7 +1374,11 @@ func TestTightFlashInPlaceUpgradeRAMRollbackOnStartFailure(t *testing.T) {
 	t.Cleanup(func() { m.StopAll(context.Background()) })
 
 	// Install working v1 with custom config, values, secret, and autostart, then start it.
-	pkgV1, _ := buildSizedCustomPluginPkg(t, "tight-ram-demo", "1.0.0", "#!/bin/sh\nsleep 30\n", 512<<10)
+	script := "#!/bin/sh\nsleep 30\n"
+	if failRestore {
+		script = "#!/bin/sh\nmkdir started-once || exit 2\nexec sleep 30\n"
+	}
+	pkgV1, _ := buildSizedCustomPluginPkg(t, "tight-ram-demo", "1.0.0", script, 512<<10)
 	if _, err := m.Install(t.Context(), bytes.NewReader(pkgV1), int64(len(pkgV1)), nil, "", 0); err != nil {
 		t.Fatalf("install v1: %v", err)
 	}
@@ -1401,6 +1413,13 @@ func TestTightFlashInPlaceUpgradeRAMRollbackOnStartFailure(t *testing.T) {
 		t.Fatalf("expected RAM rollback error mentioning 恢复旧版 v1.0.0, got: %v", err)
 	}
 
+	if failRestore {
+		copies, _ := filepath.Glob(filepath.Join(runDir, ".rpkg-upgrade-bak-*", "pkg", "data", "blob.bin"))
+		if !strings.Contains(err.Error(), "恢复旧版 v1.0.0 失败") || len(copies) != 1 || m.List().Items[0].Running {
+			t.Fatalf("expected explicit restart failure and retained backup: %v %v", err, copies)
+		}
+		return
+	}
 	assertV1Healthy := func(label string) {
 		t.Helper()
 		inv := m.List()
@@ -2567,5 +2586,26 @@ func TestPluginEnvInjectsValidCAFileOnly(t *testing.T) {
 				t.Fatalf("unexpected SSL_CERT_FILE=%q for %s CAFile", got, name)
 			}
 		})
+	}
+}
+
+// An inherited log descriptor must not keep the service leader "alive".
+func TestUpgradeExitWithInheritedLogs(t *testing.T) {
+	m, err := New(Options{Root: t.TempDir(), Runtime: t.TempDir(), DisableCgroup: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { m.StopAll(context.Background()) })
+	spec := ScriptSpec{ID: "exit-log", Name: "Log service", RunScript: "#!/bin/sh\nexec sleep 30\n"}
+	if _, err = m.InstallScript(t.Context(), spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = m.Start(t.Context(), spec.ID); err != nil {
+		t.Fatal(err)
+	}
+	spec.RunScript = "#!/bin/sh\nsleep 8 &\nexit 1\n"
+	item, err := m.InstallScript(t.Context(), spec)
+	if err == nil || !strings.Contains(err.Error(), "已自动回退") || !item.Running || item.Manifest.Revision != 1 {
+		t.Fatalf("failed to restore service: revision=%d running=%t err=%v", item.Manifest.Revision, item.Running, err)
 	}
 }

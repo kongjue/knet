@@ -29,12 +29,20 @@ type marketUpdateResultRecorder interface {
 	PluginUpdateResult(rpkghost.UpdateTarget, string, string)
 }
 
-func recordPluginUpdateResult(b marketUpdater, t rpkghost.UpdateTarget, status, latestVersion string) {
-	if rec, ok := b.(marketUpdateResultRecorder); ok {
-		rec.PluginUpdateResult(t, status, latestVersion)
+type marketUpdateMetaRecorder interface {
+	PluginUpdateMeta(rpkghost.UpdateTarget, rpkghost.UpdateMeta)
+}
+
+func recordPluginUpdateMeta(b marketUpdater, t rpkghost.UpdateTarget, meta rpkghost.UpdateMeta) {
+	if rec, ok := b.(marketUpdateMetaRecorder); ok {
+		rec.PluginUpdateMeta(t, meta)
 		return
 	}
-	b.PluginUpdateStatus(t, status)
+	if rec, ok := b.(marketUpdateResultRecorder); ok {
+		rec.PluginUpdateResult(t, meta.Status, meta.LatestVersion)
+		return
+	}
+	b.PluginUpdateStatus(t, meta.Status)
 }
 
 func sortUpdateTargets(targets []rpkghost.UpdateTarget) []rpkghost.UpdateTarget {
@@ -48,7 +56,7 @@ func sortUpdateTargets(targets []rpkghost.UpdateTarget) []rpkghost.UpdateTarget 
 	return out
 }
 
-func (s *Server) commitPluginUpdateResult(b marketUpdater, t rpkghost.UpdateTarget, status, latestVersion string, seq uint64) {
+func (s *Server) commitPluginUpdateMeta(b marketUpdater, t rpkghost.UpdateTarget, meta rpkghost.UpdateMeta, seq uint64) {
 	if s != nil && seq > 0 {
 		s.pluginUpdateSeqMu.Lock()
 		if s.pluginUpdateSeqMap == nil {
@@ -61,7 +69,11 @@ func (s *Server) commitPluginUpdateResult(b marketUpdater, t rpkghost.UpdateTarg
 		s.pluginUpdateSeqMap[t.ID] = seq
 		s.pluginUpdateSeqMu.Unlock()
 	}
-	recordPluginUpdateResult(b, t, status, latestVersion)
+	recordPluginUpdateMeta(b, t, meta)
+}
+
+func (s *Server) commitPluginUpdateResult(b marketUpdater, t rpkghost.UpdateTarget, status, latestVersion string, seq uint64) {
+	s.commitPluginUpdateMeta(b, t, rpkghost.UpdateMeta{Status: status, LatestVersion: latestVersion}, seq)
 }
 
 func (s *Server) checkUpdates(ctx context.Context) {
@@ -85,21 +97,25 @@ func (s *Server) checkUpdates(ctx context.Context) {
 			c := prepareMarketDownloadClient(b.MarketClient())
 			c.Jar = nil
 			check, done := context.WithTimeout(ctx, marketMetaTimeout+marketDownloadMaxTimeout+marketInstallTimeout)
-			status, latest := s.checkReleaseDetailedWithSeq(check, c, b, t, true, seq)
+			meta := s.checkReleaseMetaWithSeq(check, c, b, t, true, seq)
 			done()
-			s.commitPluginUpdateResult(b, t, status, latest, seq)
+			s.commitPluginUpdateMeta(b, t, meta, seq)
 		}
 		timer.Reset(24 * time.Hour)
 	}
 }
 
 type pluginUpdateCheckItem struct {
-	ID             string `json:"id"`
-	Repo           string `json:"repo"`
-	CurrentVersion string `json:"current_version,omitempty"`
-	LatestVersion  string `json:"latest_version,omitempty"`
-	Status         string `json:"status"`
-	TimedOut       bool   `json:"timed_out,omitempty"`
+	ID                 string `json:"id"`
+	Repo               string `json:"repo"`
+	CurrentVersion     string `json:"current_version,omitempty"`
+	LatestVersion      string `json:"latest_version,omitempty"`
+	Channel            string `json:"channel,omitempty"`
+	Comparison         int    `json:"comparison,omitempty"`
+	LatestIsPrerelease bool   `json:"latest_is_prerelease,omitempty"`
+	ChannelFallback    bool   `json:"channel_fallback,omitempty"`
+	Status             string `json:"status"`
+	TimedOut           bool   `json:"timed_out,omitempty"`
 }
 
 type pluginUpdateCheckResp struct {
@@ -164,21 +180,24 @@ func (s *Server) handleRPKGCheckUpdates(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			seq := s.pluginUpdateSeq.Add(1)
-			status, latest := s.checkReleaseDetailedWithSeq(ctx, client, b, target, false, seq)
+			meta := s.checkReleaseMetaWithSeq(ctx, client, b, target, false, seq)
 			checkErr := ctx.Err()
 			if checkErr != nil {
-				status = "failed"
-				latest = ""
+				meta = rpkghost.UpdateMeta{Status: "failed", Channel: meta.Channel}
 			} else {
-				s.commitPluginUpdateResult(b, target, status, latest, seq)
+				s.commitPluginUpdateMeta(b, target, meta, seq)
 			}
 			results[idx] = pluginUpdateCheckItem{
-				ID:             target.ID,
-				Repo:           target.Repo,
-				CurrentVersion: target.Version,
-				LatestVersion:  latest,
-				Status:         status,
-				TimedOut:       checkErr == context.DeadlineExceeded,
+				ID:                 target.ID,
+				Repo:               target.Repo,
+				CurrentVersion:     target.Version,
+				LatestVersion:      meta.LatestVersion,
+				Channel:            meta.Channel,
+				Comparison:         meta.Comparison,
+				LatestIsPrerelease: meta.LatestIsPrerelease,
+				ChannelFallback:    meta.ChannelFallback,
+				Status:             meta.Status,
+				TimedOut:           checkErr == context.DeadlineExceeded,
 			}
 		}(i, t)
 	}
@@ -213,16 +232,23 @@ func (s *Server) checkReleaseDetailed(ctx context.Context, c *http.Client, b mar
 }
 
 func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client, b marketUpdater, t rpkghost.UpdateTarget, allowAutoInstall bool, seq uint64) (string, string) {
+	meta := s.checkReleaseMetaWithSeq(ctx, c, b, t, allowAutoInstall, seq)
+	return meta.Status, meta.LatestVersion
+}
+
+func (s *Server) checkReleaseMetaWithSeq(ctx context.Context, c *http.Client, b marketUpdater, t rpkghost.UpdateTarget, allowAutoInstall bool, seq uint64) rpkghost.UpdateMeta {
 	if !validRepo(t.Repo) {
-		return "manual", ""
+		return rpkghost.UpdateMeta{Status: "manual"}
 	}
+	channel := effectiveMarketRepoChannel(t.Repo, "", s.systemUpdateChannel())
 	pinned := model.OwnBuild() && t.Repo == rpkghost.KNetPluginRepo(t.ID)
+	missingKey := t.ID + "@" + channel
 	if pinned {
 		s.marketCache.mu.Lock()
-		missing := time.Now().Before(s.marketCache.missingKNet[t.ID])
+		missing := time.Now().Before(s.marketCache.missingKNet[missingKey])
 		s.marketCache.mu.Unlock()
 		if missing {
-			return "no_release", ""
+			return rpkghost.UpdateMeta{Status: "no_release", Channel: channel}
 		}
 	}
 	metaCtx, metaCancel := context.WithTimeout(ctx, marketMetaTimeout)
@@ -232,25 +258,33 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 		// while giving domestic broadband enough headroom for cold-miss RTT.
 		mirrorBudget = min(mirrorBudget, 3*time.Second)
 	}
-	rel, metaErr := fetchMarketReleaseWithBudget(metaCtx, c, t.Repo, nil, mirrorBudget)
+	rel, metaErr := fetchMarketReleaseForChannelWithBudget(metaCtx, c, t.Repo, channel, nil, mirrorBudget)
 	metaCancel()
 	if pinned && errors.Is(metaErr, errMarketNotFound) {
 		s.marketCache.mu.Lock()
 		if s.marketCache.missingKNet == nil {
 			s.marketCache.missingKNet = make(map[string]time.Time)
 		}
-		s.marketCache.missingKNet[t.ID] = time.Now().Add(15 * time.Minute)
+		s.marketCache.missingKNet[missingKey] = time.Now().Add(15 * time.Minute)
 		s.marketCache.mu.Unlock()
-		return "no_release", ""
+		return rpkghost.UpdateMeta{Status: "no_release", Channel: channel}
 	}
 	if metaErr != nil || rel.Tag == "" {
-		return "failed", ""
+		return rpkghost.UpdateMeta{Status: "failed", Channel: channel}
 	}
-	s.marketCache.putReleaseIfNewer(t.Repo, rel, seq)
+	s.marketCache.putReleaseForChannelIfNewer(t.Repo, channel, rel, seq)
 	latest := strings.TrimSpace(rel.Tag)
 	order, comparable := rpkghost.ComparePluginVersions(rel.Tag, t.Version)
+	baseMeta := rpkghost.UpdateMeta{
+		LatestVersion:      latest,
+		Channel:            channel,
+		Comparison:         order,
+		LatestIsPrerelease: rel.Prerelease,
+		ChannelFallback:    rel.ChannelFallback,
+	}
 	if comparable && order <= 0 {
-		return "current", latest
+		baseMeta.Status = "current"
+		return baseMeta
 	}
 	isUSB := t.StorageLocation == rpkghost.StorageUSB
 	maxPkgCap := int64(rpkg.MaxPackage)
@@ -270,7 +304,8 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 		}
 		hasAnyRPKG = true
 		if a.ID == t.AssetID {
-			return "current", latest
+			baseMeta.Status = "current"
+			return baseMeta
 		}
 		if a.Size > maxPkgCap {
 			continue
@@ -278,16 +313,22 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 		rpkgs = append(rpkgs, a)
 	}
 	if !hasAnyRPKG {
-		return "current", ""
+		baseMeta.Status = "current"
+		baseMeta.LatestVersion = ""
+		return baseMeta
 	}
 	if !comparable {
-		return "available", latest
+		baseMeta.Status = "available"
+		return baseMeta
 	}
 	if len(rpkgs) == 0 {
-		return "manual", latest
+		baseMeta.Status = "manual"
+		return baseMeta
 	}
-	if !allowAutoInstall || !t.Auto || !t.Verified {
-		return "available", latest
+	// Never auto-install prerelease/beta versions.
+	if !allowAutoInstall || !t.Auto || !t.Verified || channel == config.UpdateChannelBeta || rel.Prerelease {
+		baseMeta.Status = "available"
+		return baseMeta
 	}
 	candidates := make([]marketAsset, 0, len(rpkgs))
 	for _, a := range rpkgs {
@@ -302,7 +343,8 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 		candidates = append(candidates, a)
 	}
 	if len(candidates) == 0 {
-		return "manual", latest
+		baseMeta.Status = "manual"
+		return baseMeta
 	}
 	internalReclaimable := t.DiskBytes
 	if isUSB {
@@ -311,7 +353,8 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 	host := marketHostInfoWithRepo(b, internalReclaimable, nil, false, t.Repo)
 	if isUSB {
 		if !host.USBBound || host.USBFreeBytes < 0 {
-			return "manual", latest
+			baseMeta.Status = "manual"
+			return baseMeta
 		}
 		// Dual-slot USB upgrades keep the live slot intact while staging the new slot,
 		// so do not credit live t.DiskBytes against available USB free space.
@@ -322,12 +365,14 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 		fits = rec.FitsUSB
 	}
 	if rec.ID <= 0 || !rec.ArchMatch || !fits || ambiguous {
-		return "manual", latest
+		baseMeta.Status = "manual"
+		return baseMeta
 	}
 	a := rec
 	release, ok := b.TryPackageWork()
 	if !ok {
-		return "available", latest
+		baseMeta.Status = "available"
+		return baseMeta
 	}
 	defer release()
 	var (
@@ -354,27 +399,31 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 	if isUSB {
 		root, dir, err := openUSBStageHandle(b)
 		if err != nil {
-			return "manual", latest
+			baseMeta.Status = "manual"
+			return baseMeta
 		}
 		stageRoot = root
 		freeCheckDir = dir
 		floor = rpkghost.USBFloorBytes
 	}
 	if free, e := tmpFreeSpace(freeCheckDir); e != nil || free < a.Size+floor {
-		return "manual", latest
+		baseMeta.Status = "manual"
+		return baseMeta
 	}
 	if stageRoot != nil {
 		var e error
 		f, tmpRelName, e = createTempInStageRoot(stageRoot, "zteplus-market-")
 		if e != nil {
-			return "failed", latest
+			baseMeta.Status = "failed"
+			return baseMeta
 		}
 		tmpPath = f.Name()
 	} else {
 		var e error
 		f, e = os.CreateTemp("", "zteplus-market-*.rpkg")
 		if e != nil {
-			return "failed", latest
+			baseMeta.Status = "failed"
+			return baseMeta
 		}
 		tmpPath = f.Name()
 	}
@@ -385,16 +434,20 @@ func (s *Server) checkReleaseDetailedWithSeq(ctx context.Context, c *http.Client
 	dlErr := dlCtx.Err()
 	dlCancel()
 	if e != nil || n != a.Size || dlErr != nil || ctx.Err() != nil {
-		return "failed", latest
+		baseMeta.Status = "failed"
+		return baseMeta
 	}
 	installCtx, installCancel := context.WithTimeout(ctx, marketInstallTimeout)
 	defer installCancel()
 	if err := takeSnapshot(installCtx, b, SnapshotBeforePlugin, t.ID+" 自动更新"); err != nil {
 		// Nobody is there to accept an update without a backup: leave it to the user.
-		return "manual", latest
+		baseMeta.Status = "manual"
+		return baseMeta
 	}
 	if b.PluginAutoInstall(installCtx, t, a.ID, f, n) != nil {
-		return "manual", latest
+		baseMeta.Status = "manual"
+		return baseMeta
 	}
-	return "updated", latest
+	baseMeta.Status = "updated"
+	return baseMeta
 }

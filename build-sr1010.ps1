@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 
 # The product version is written here and nowhere else.
-$ProductVersion = "0.8.3"
+$ProductVersion = "0.8.4-beta.2"
 # Compatibility version, follows upstream: plugins' min_host_version refers to it.
 $BaseVersion = "2.3.7"
 # Orders builds of one product version, so it must only ever grow.

@@ -24,10 +24,11 @@ type consoleTrial struct {
 	deadline time.Time
 }
 type consoleFallback struct {
-	ID      string `json:"id"`
-	Reason  string `json:"reason"`
-	Message string `json:"message"`
-	At      int64  `json:"at"`
+	awaitingTrial bool
+	ID            string `json:"id"`
+	Reason        string `json:"reason"`
+	Message       string `json:"message"`
+	At            int64  `json:"at"`
 }
 type consoleState struct {
 	sync.Mutex
@@ -102,7 +103,7 @@ var fallbackMessages = map[string]string{
 }
 
 func (c *consoleState) record(id, reason string) {
-	c.last = &consoleFallback{id, reason, fallbackMessages[reason], time.Now().Unix()}
+	c.last = &consoleFallback{ID: id, Reason: reason, Message: fallbackMessages[reason], At: time.Now().Unix()}
 }
 func consoleCheck(m *rpkghost.Manager, safe bool, id, sha string) (rpkghost.ConsolePage, string) {
 	if safe {
@@ -166,6 +167,7 @@ func (c *consoleState) resolve(b consoleBackend, r *http.Request) (rpkghost.Cons
 		if why != "" {
 			c.record(id, why)
 			if why == "not_confirmed" {
+				c.last.awaitingTrial = true
 				c.last.Message = "界面包已更新，请重新试用并确认"
 			}
 			// Safe mode and disabled plugins are temporary: the choice comes back.
@@ -367,6 +369,7 @@ func (s *Server) watchConsoleChanges() {
 		}
 		c.record(active, reason)
 		if reason == "not_confirmed" {
+			c.last.awaitingTrial = true
 			c.last.Message = "界面包已更新，请重新试用并确认"
 		}
 		if err := b.SetConsoleSelection("", ""); err != nil {

@@ -62,3 +62,16 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
 - 插件市场元数据直接请求 api.github.com，保留市场缓存。合法的 GitHub browser_download_url 与 SHA-256 digest 齐备时，可按 edgeone.gh-proxy.org、gh-proxy.org、gh-proxy.com 顺序尝试并验摘要，再回退 GitHub 资产 API。直接 API 仅二进制请求可重定向，最多三次，只允许上述两个 githubusercontent 下载域。镜像最多五次，还允许镜像自身和 github.com。均需 HTTPS。
 
 以上为源码行为和离线验证范围，未对真实 GitHub Release 或路由器做联网验收。
+
+## 版本渠道（稳定版 / 测试版）
+
+- **默认渠道**：所有新老设备默认使用 `stable`（稳定版），旧配置缺省或包含未知渠道值时自动迁移为 `stable`。
+- **渠道范围**：
+  - `stable`：基座读取 `https://github.com/kongjue/knet/releases/latest/download/manifest.json`（并拒绝 `product_version` 带预发布后缀的清单）；界面读取 `kongjue/knet-console` 的 `/releases/latest`（拒绝 draft 与 prerelease）。
+  - `beta`：基座通过官方 `https://api.github.com/repos/kongjue/knet/releases?per_page=20` 筛选非草稿、合法 SemVer 且包含已上传 `manifest.json` 资产的正式版与测试版，按 SemVer 2.0.0 选取最高版本后，从规范地址 `https://github.com/kongjue/knet/releases/download/<tag>/manifest.json` 下载并执行相同的 Ed25519 验签、哈希、架构与包内标记校验；界面对 `kongjue/knet-console` 同理拉取 `/releases?per_page=20` 筛选匹配本机架构的最高 SemVer（含正式版与 Beta）。
+  - **独立代理插件**：`kongjue/knet-proxy` 在插件管理页独立管理，默认保持 `stable` 渠道，不随系统更新渠道切换而自动升级。
+  - **安全约束**：切换渠道不触发重启、不自动降级、不自动安装；处于 `beta` 渠道或遇到预发布包时禁用后台自动安装；用户从测试版切回稳定版时若本地版本高于最新稳定版，只展示真实版本提示而不降级；测试渠道列表不可用时回退检查稳定版并展示明确提醒。
+- **Mac 开发与离线构建验证**（不读取私钥、不推送发布）：
+  - 基座检查与交叉编译：在 `src/zteplus` 执行 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go vet ./...`、`go test ./...`，以及 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath ...` + `xz -9e --check=crc32 -k`。
+  - 工具箱检查：在 `companion` 执行 `go vet ./... && go test ./... && node core/localui/testdata/knet_flow.js`。
+  - 签名与正式 Release 仅由负责人在验收候选后使用独立父目录的离线签名密钥完成。

@@ -106,6 +106,10 @@ type UpdateCheck struct {
 	CurrentProductBuild   string `json:"current_product_build,omitempty"`
 	LatestProductVersion  string `json:"latest_product_version,omitempty"`
 	LatestProductBuild    string `json:"latest_product_build,omitempty"`
+	Channel               string `json:"channel,omitempty"`
+	LatestIsPrerelease    bool   `json:"latest_is_prerelease,omitempty"`
+	ChannelFallback       bool   `json:"channel_fallback,omitempty"`
+	ChannelMessage        string `json:"channel_message,omitempty"`
 }
 
 // UpdateStatus is the GET /api/v1/system/update view.
@@ -114,6 +118,11 @@ type UpdateStatus struct {
 	Build              string            `json:"build"`
 	ProductVersion     string            `json:"product_version,omitempty"`
 	ProductBuild       string            `json:"product_build,omitempty"`
+	IsPrerelease       bool              `json:"is_prerelease,omitempty"`
+	Channel            string            `json:"channel,omitempty"`
+	AvailableChannels  []string          `json:"available_channels,omitempty"`
+	ChannelFallback    bool              `json:"channel_fallback,omitempty"`
+	ChannelMessage     string            `json:"channel_message,omitempty"`
 	PackagePath        string            `json:"package_path"`
 	PackageExists      bool              `json:"package_exists"`
 	PackageSHA256      string            `json:"package_sha256,omitempty"`
@@ -136,6 +145,7 @@ type UpdateStatus struct {
 type UpdateSettingsPatch struct {
 	OnlineEnabled *bool   `json:"online_enabled,omitempty"`
 	AutoCheck     *bool   `json:"auto_check,omitempty"`
+	Channel       *string `json:"channel,omitempty"`
 	ManifestURL   *string `json:"manifest_url,omitempty"`
 }
 
@@ -144,6 +154,7 @@ type UpdateSettingsPatch struct {
 type UpdatePreviewRequest struct {
 	Action      string `json:"action,omitempty"`
 	OpID        string `json:"op_id,omitempty"`
+	Channel     string `json:"channel,omitempty"`
 	ManifestURL string `json:"manifest_url,omitempty"`
 	URL         string `json:"url,omitempty"`
 	SHA256      string `json:"sha256,omitempty"`

@@ -10,13 +10,13 @@ import (
 // Version of docs/console-contract that this build serves.
 const (
 	ContractMajor = 1
-	ContractMinor = 1
+	ContractMinor = 2
 )
 
 // PackageMarker travels inside the executable, so an update can be checked
 // against this router without running it. Keep it in step with the contract
 // version above; a test compares the two.
-var PackageMarker = `HOMELAB-PACKAGE:{"contract_major":1,"contract_minor":1,"boards":["SR1010","SR1010_P"]}`
+var PackageMarker = `HOMELAB-PACKAGE:{"contract_major":1,"contract_minor":2,"boards":["SR1010","SR1010_P"]}`
 
 const (
 	markerPrefixLen = len("HOMELAB-PACKAGE:")

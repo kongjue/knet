@@ -1872,6 +1872,12 @@ func comparePrerelease(a, b string) int {
 			}
 			return 1
 		}
+		if aerr == nil && berr != nil {
+			return -1 // SemVer 2.0.0: numeric identifiers always have lower precedence than non-numeric
+		}
+		if aerr != nil && berr == nil {
+			return 1
+		}
 		return strings.Compare(ap[i], bp[i])
 	}
 	if len(ap) < len(bp) {
@@ -2435,7 +2441,9 @@ func (a *App) CheckUpdate(ctx context.Context, manifestURL string) (server.Updat
 	if !cfg.Update.OnlineEnabledOrDefault() {
 		return server.UpdateCheck{}, errors.New("已关闭在线更新，请先开启「启用在线更新」或使用本地离线升级包")
 	}
-	rawURL := strings.TrimSpace(manifestURL)
+	channel := cfg.Update.EffectiveChannel()
+	askedURL := strings.TrimSpace(manifestURL)
+	rawURL := askedURL
 	if homelabBuild() {
 		own, err := homelabUpdateSource(cfg.Update, rawURL)
 		if err != nil {
@@ -2449,9 +2457,15 @@ func (a *App) CheckUpdate(ctx context.Context, manifestURL string) (server.Updat
 
 	checkCtx, cancel := context.WithCancel(ctx)
 	a.updateMu.Lock()
-	if last := a.updateLastCheck; last != nil && last.NoRelease && last.ManifestURL == rawURL {
-		if at, e := time.Parse(time.RFC3339, last.CheckedAt); e == nil && time.Since(at) >= 0 && time.Since(at) < 15*time.Minute {
-			cached := *last
+	var cachedLast *server.UpdateCheck
+	if a.updateLastCheckByChannel != nil {
+		cachedLast = a.updateLastCheckByChannel[channel]
+	} else if a.updateLastCheck != nil && (a.updateLastCheck.Channel == "" || a.updateLastCheck.Channel == channel) {
+		cachedLast = a.updateLastCheck
+	}
+	if cachedLast != nil && cachedLast.NoRelease && cachedLast.ManifestURL == rawURL && (cachedLast.Channel == "" || cachedLast.Channel == channel) {
+		if at, e := time.Parse(time.RFC3339, cachedLast.CheckedAt); e == nil && time.Since(at) >= 0 && time.Since(at) < 15*time.Minute {
+			cached := *cachedLast
 			a.updateMu.Unlock()
 			cancel()
 			return cached, nil
@@ -2473,7 +2487,18 @@ func (a *App) CheckUpdate(ctx context.Context, manifestURL string) (server.Updat
 		a.updateMu.Unlock()
 	}()
 
-	man, _, err := a.fetchVerifiedUpdateManifest(checkCtx, rawURL, a.onlineUpdateKey(cfg))
+	var (
+		man             server.UpdateManifest
+		usedURL         = rawURL
+		channelFallback bool
+		channelMsg      string
+		err             error
+	)
+	if homelabBuild() {
+		man, usedURL, _, channelFallback, channelMsg, err = a.resolveAndFetchHomelabManifest(checkCtx, cfg, askedURL, channel)
+	} else {
+		man, _, err = a.fetchVerifiedUpdateManifest(checkCtx, rawURL, a.onlineUpdateKey(cfg))
+	}
 	noRelease := errors.Is(err, errNoRelease)
 	if noRelease {
 		err = nil
@@ -2484,7 +2509,13 @@ func (a *App) CheckUpdate(ctx context.Context, manifestURL string) (server.Updat
 		a.updateMu.Lock()
 		if !errors.Is(err, context.Canceled) && checkCtx.Err() != context.Canceled &&
 			a.updateCheckGen == gen && a.store.Get().Update.OnlineEnabledOrDefault() {
-			a.updateLastCheckErr = err.Error()
+			if a.updateLastCheckErrByChannel == nil {
+				a.updateLastCheckErrByChannel = make(map[string]string)
+			}
+			a.updateLastCheckErrByChannel[channel] = err.Error()
+			if a.store.Get().Update.EffectiveChannel() == channel {
+				a.updateLastCheckErr = err.Error()
+			}
 		}
 		a.updateMu.Unlock()
 		return server.UpdateCheck{}, err
@@ -2496,14 +2527,21 @@ func (a *App) CheckUpdate(ctx context.Context, manifestURL string) (server.Updat
 		cmp = 0
 		man.Notes = errNoRelease.Error()
 	}
+	if !noRelease && cmp < 0 && channel == config.UpdateChannelStable && isPrereleaseVersion(cur.product) && channelMsg == "" {
+		channelMsg = homelabAheadChannelMessage
+	}
 	check := server.UpdateCheck{NoRelease: noRelease,
 		CurrentVersion: curVer, CurrentBuild: buildStamp,
-		ManifestURL: rawURL, LatestVersion: man.Version, LatestBuild: man.Build,
+		ManifestURL: usedURL, LatestVersion: man.Version, LatestBuild: man.Build,
 		PublishedAt: man.PublishedAt, Notes: sanitizeUpdateNotes(man.Notes), URL: man.URL, SHA256: man.SHA256,
 		Size: man.Size, Signature: man.Signature, HasUpdate: cmp > 0, Comparison: cmp,
 		CheckedAt:             time.Now().UTC().Format(time.RFC3339),
 		CurrentProductVersion: cur.product, CurrentProductBuild: cur.build,
 		LatestProductVersion: next.product, LatestProductBuild: next.build,
+		Channel:            channel,
+		LatestIsPrerelease: isPrereleaseVersion(next.product),
+		ChannelFallback:    channelFallback,
+		ChannelMessage:     channelMsg,
 	}
 	a.updateMu.Lock()
 	if a.updateCheckGen != gen || !a.store.Get().Update.OnlineEnabledOrDefault() {
@@ -2511,8 +2549,18 @@ func (a *App) CheckUpdate(ctx context.Context, manifestURL string) (server.Updat
 		return server.UpdateCheck{}, errors.New("更新检查已取消或配置已变更")
 	}
 	cp := check
-	a.updateLastCheck = &cp
-	a.updateLastCheckErr = ""
+	if a.updateLastCheckByChannel == nil {
+		a.updateLastCheckByChannel = make(map[string]*server.UpdateCheck)
+	}
+	if a.updateLastCheckErrByChannel == nil {
+		a.updateLastCheckErrByChannel = make(map[string]string)
+	}
+	a.updateLastCheckByChannel[channel] = &cp
+	a.updateLastCheckErrByChannel[channel] = ""
+	if a.store.Get().Update.EffectiveChannel() == channel {
+		a.updateLastCheck = &cp
+		a.updateLastCheckErr = ""
+	}
 	a.updateMu.Unlock()
 	return check, nil
 }
@@ -2827,7 +2875,16 @@ func (a *App) PreviewUpdate(ctx context.Context, req server.UpdatePreviewRequest
 			return server.UpdatePreview{}, errors.New("已关闭在线更新，请先开启「启用在线更新」或使用本地离线升级包")
 		}
 		hooks := server.UpdateProgressFromContext(ctx)
-		rawManifest := strings.TrimSpace(req.ManifestURL)
+		askedManifest := strings.TrimSpace(req.ManifestURL)
+		channel := cfg.Update.EffectiveChannel()
+		if strings.TrimSpace(req.Channel) != "" {
+			ch, ok := config.NormalizeUpdateChannel(req.Channel)
+			if !ok {
+				return server.UpdatePreview{}, errInvalidChannel
+			}
+			channel = ch
+		}
+		rawManifest := askedManifest
 		if homelabBuild() {
 			own, err := homelabUpdateSource(cfg.Update, rawManifest)
 			if err != nil {
@@ -2855,7 +2912,17 @@ func (a *App) PreviewUpdate(ctx context.Context, req server.UpdatePreviewRequest
 					p.StalledSec = 0
 				})
 			}
-			man, usedMirror, err := a.fetchVerifiedUpdateManifest(ctx, rawManifest, a.onlineUpdateKey(cfg))
+			var (
+				man        server.UpdateManifest
+				usedMirror string
+				usedURL    = rawManifest
+				err        error
+			)
+			if homelabBuild() {
+				man, usedURL, usedMirror, _, _, err = a.resolveAndFetchHomelabManifest(ctx, cfg, askedManifest, channel)
+			} else {
+				man, usedMirror, err = a.fetchVerifiedUpdateManifest(ctx, rawManifest, a.onlineUpdateKey(cfg))
+			}
 			if err != nil {
 				if errors.Is(ctx.Err(), context.Canceled) {
 					return server.UpdatePreview{}, context.Canceled
@@ -2865,6 +2932,7 @@ func (a *App) PreviewUpdate(ctx context.Context, req server.UpdatePreviewRequest
 			if err := checkHomelabManifest(man); err != nil {
 				return server.UpdatePreview{}, err
 			}
+			rawManifest = usedURL
 			preferredMirror = usedMirror
 			manProduct = manifestRelease(man)
 			if err := checkOnlineVersion("fetch", manProduct.product, manProduct.build); err != nil {
@@ -4122,10 +4190,15 @@ func (a *App) UpdateStatus() server.UpdateStatus {
 	if directMode {
 		pkgPath, prevPath, prevSHAPath = a.directELFPath(), a.directELFBackupPath(), a.directELFBackupSHAFile()
 	}
+	channel := cfg.Update.EffectiveChannel()
 	out := server.UpdateStatus{
 		Version: currentReleaseVersion(), Build: buildStamp,
 		ProductVersion: model.ProductVersion, ProductBuild: model.ProductBuild,
-		PackagePath: pkgPath, ManifestURL: cfg.Update.ManifestURL,
+		IsPrerelease:       isPrereleaseVersion(model.ProductVersion),
+		Channel:            channel,
+		AvailableChannels:  []string{config.UpdateChannelStable, config.UpdateChannelBeta},
+		PackagePath:        pkgPath,
+		ManifestURL:        cfg.Update.ManifestURL,
 		DefaultManifestURL: config.DefaultUpdateManifestURL,
 		OnlineEnabled:      cfg.Update.OnlineEnabledOrDefault(),
 		AutoCheck:          cfg.Update.AutoCheckOrDefault(),
@@ -4169,19 +4242,36 @@ func (a *App) UpdateStatus() server.UpdateStatus {
 			out.ReclaimableBytes += st.Size()
 		}
 	}
-	if a.updateLastCheck != nil {
+	var activeCheck *server.UpdateCheck
+	var activeErr string
+	if a.updateLastCheckByChannel != nil {
+		if chCheck, ok := a.updateLastCheckByChannel[channel]; ok && chCheck != nil {
+			cp := *chCheck
+			activeCheck = &cp
+		}
+	} else if a.updateLastCheck != nil && (a.updateLastCheck.Channel == "" || a.updateLastCheck.Channel == channel) {
 		cp := *a.updateLastCheck
-		out.LastCheck = &cp
+		activeCheck = &cp
 	}
-	out.LastCheckError = a.updateLastCheckErr
+	if a.updateLastCheckErrByChannel != nil {
+		activeErr = a.updateLastCheckErrByChannel[channel]
+	} else if activeCheck == nil {
+		activeErr = a.updateLastCheckErr
+	}
+	if activeCheck != nil {
+		out.LastCheck = activeCheck
+		out.ChannelFallback = activeCheck.ChannelFallback
+		out.ChannelMessage = activeCheck.ChannelMessage
+	}
+	out.LastCheckError = activeErr
 	switch {
 	case !out.OnlineEnabled:
 		out.CheckState = "disabled"
-	case a.updateLastCheckErr != "":
+	case activeErr != "":
 		out.CheckState = "source_unreachable"
-	case a.updateLastCheck == nil:
+	case activeCheck == nil:
 		out.CheckState = "unchecked"
-	case a.updateLastCheck.HasUpdate:
+	case activeCheck.HasUpdate:
 		out.CheckState = "update_available"
 	default:
 		out.CheckState = "up_to_date"
@@ -4207,7 +4297,13 @@ func (a *App) UpdateSettings(_ context.Context, patch server.UpdateSettingsPatch
 			}
 		}
 	}
+	if patch.Channel != nil {
+		if _, ok := config.NormalizeUpdateChannel(*patch.Channel); !ok {
+			return server.UpdateStatus{}, errInvalidChannel
+		}
+	}
 	manifestChanged := false
+	channelChanged := false
 	if err := a.store.Update(func(c *config.Config) error {
 		if patch.OnlineEnabled != nil {
 			v := *patch.OnlineEnabled
@@ -4223,6 +4319,17 @@ func (a *App) UpdateSettings(_ context.Context, patch server.UpdateSettingsPatch
 			if v && !c.Update.OnlineEnabledOrDefault() {
 				t := true
 				c.Update.OnlineEnabled = &t
+			}
+		}
+		if patch.Channel != nil {
+			ch, _ := config.NormalizeUpdateChannel(*patch.Channel)
+			if c.Update.EffectiveChannel() != ch {
+				channelChanged = true
+			}
+			if ch == config.UpdateChannelStable {
+				c.Update.Channel = ""
+			} else {
+				c.Update.Channel = ch
 			}
 		}
 		if patch.ManifestURL != nil {
@@ -4248,7 +4355,29 @@ func (a *App) UpdateSettings(_ context.Context, patch server.UpdateSettingsPatch
 		}
 		a.updateLastCheck = nil
 		a.updateLastCheckErr = ""
+		a.updateLastCheckByChannel = nil
+		a.updateLastCheckErrByChannel = nil
 		a.updateMu.Unlock()
+	} else if channelChanged {
+		a.updateMu.Lock()
+		a.updateCheckGen++
+		if a.updateCheckCancel != nil {
+			a.updateCheckCancel()
+			a.updateCheckCancel = nil
+		}
+		activeChannel := a.store.Get().Update.EffectiveChannel()
+		if a.updateLastCheckByChannel != nil {
+			a.updateLastCheck = a.updateLastCheckByChannel[activeChannel]
+		} else {
+			a.updateLastCheck = nil
+		}
+		if a.updateLastCheckErrByChannel != nil {
+			a.updateLastCheckErr = a.updateLastCheckErrByChannel[activeChannel]
+		} else {
+			a.updateLastCheckErr = ""
+		}
+		a.updateMu.Unlock()
+		a.clearConsolePluginUpdateStatus()
 	}
 	return a.UpdateStatus(), nil
 }

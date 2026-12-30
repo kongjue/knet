@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -308,9 +309,14 @@ func startProcessEntry(m rpkg.Manifest, entryPath string, vars map[string]string
 	cmd := exec.Command(entryPath, args...)
 	cmd.Dir = vars["RPKG_DATA_DIR"]
 	cmd.Env = buildPluginEnv(m, vars)
-	cmd.Stdout = logs
-	cmd.Stderr = logs
-	cmd.WaitDelay = 3 * time.Second
+	// Keep log draining independent of Wait. Descendants can inherit stdout
+	// and hold it open long after the service leader has already failed.
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer writer.Close()
+	cmd.Stdout, cmd.Stderr = writer, writer
 	configureCmdSys(cmd)
 
 	targetCPU, pinCPU := resolveTargetCPU(m.CPUAffinity, core.OnlineCPUs())
@@ -321,8 +327,15 @@ func startProcessEntry(m rpkg.Manifest, entryPath string, vars map[string]string
 		startErr = cmd.Start()
 	}
 	if startErr != nil {
+		reader.Close()
 		return nil, fmt.Errorf("启动失败: %w", startErr)
 	}
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		defer reader.Close()
+		_, _ = io.Copy(logs, reader)
+	}()
 	pid := cmd.Process.Pid
 	if pinCPU {
 		_ = core.PinCPU(pid, targetCPU)
@@ -348,6 +361,12 @@ func startProcessEntry(m rpkg.Manifest, entryPath string, vars map[string]string
 		}
 		rp.done <- err
 		close(rp.done)
+		// Bound cleanup even if a detached descendant escaped the process group.
+		select {
+		case <-drained:
+		case <-time.After(3 * time.Second):
+			reader.Close()
+		}
 	}()
 	return rp, nil
 }
@@ -496,11 +515,17 @@ func (l pluginListener) checkAvailable() error {
 	return c.Close()
 }
 
-func (p *runningProc) waitReady(ctx context.Context, kind string, targets []pluginListener) error {
+func (p *runningProc) waitReady(ctx context.Context, kind string, targets []pluginListener, replacing bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	var last error
-	timer := time.NewTimer(600 * time.Millisecond)
+	grace := 600 * time.Millisecond
+	// Without a listener, a single early poll is weak evidence for deleting
+	// the last rollback copy. Observe both replacements and restores longer.
+	if replacing && kind == rpkg.KindService && len(targets) == 0 {
+		grace = 2 * time.Second
+	}
+	timer := time.NewTimer(grace)
 	defer timer.Stop()
 	for {
 		select {
