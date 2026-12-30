@@ -1122,3 +1122,112 @@ func TestNoMutationPropagationToAudit(t *testing.T) {
 		t.Fatalf("select audit mismatch: %+v", audits[3])
 	}
 }
+
+func TestMCPUpdateGateAndPluginExclusion(t *testing.T) {
+	s := newTestServer()
+	var checkCalls, applyCalls int
+	s.RegisterTool(ToolDef{
+		Name:     "update_check",
+		ReadOnly: true,
+		Update:   true,
+		Handler: func(ctx context.Context, _ json.RawMessage) (ToolResult, error) {
+			checkCalls++
+			return JSONResult(map[string]any{"checked": true}, "checked"), nil
+		},
+	})
+	s.RegisterTool(ToolDef{
+		Name:     "update_apply",
+		ReadOnly: false,
+		Update:   true,
+		Handler: func(ctx context.Context, _ json.RawMessage) (ToolResult, error) {
+			applyCalls++
+			return JSONResult(map[string]any{"applied": true}, "applied"), nil
+		},
+	})
+
+	listNames := func(opts CallContext) map[string]bool {
+		_, body, err := s.Dispatch(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out struct {
+			Result ListToolsResult `json:"result"`
+		}
+		if err := json.Unmarshal(body, &out); err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]bool{}
+		for _, tl := range out.Result.Tools {
+			m[tl.Name] = true
+		}
+		return m
+	}
+
+	call := func(name string, opts CallContext) CallToolResult {
+		req := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"` + name + `"}}`
+		_, body, err := s.Dispatch(context.Background(), []byte(req), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out struct {
+			Result CallToolResult `json:"result"`
+		}
+		if err := json.Unmarshal(body, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Result
+	}
+
+	// 1. AllowUpdate=false blocks both read and write Update tools even when AllowWrite=true.
+	noUpd := CallContext{AllowWrite: true, AllowUpdate: false}
+	if names := listNames(noUpd); names["update_check"] || names["update_apply"] {
+		t.Fatalf("update tools exposed with AllowUpdate=false: %v", names)
+	}
+	if r := call("update_check", noUpd); !r.IsError || !strings.Contains(r.Content[0].Text, "基座更新权限未开启") {
+		t.Fatalf("update_check not blocked: %+v", r)
+	}
+	if r := call("update_apply", noUpd); !r.IsError || !strings.Contains(r.Content[0].Text, "基座更新权限未开启") {
+		t.Fatalf("update_apply not blocked: %+v", r)
+	}
+	if checkCalls != 0 || applyCalls != 0 {
+		t.Fatalf("handlers ran with AllowUpdate=false: check=%d apply=%d", checkCalls, applyCalls)
+	}
+
+	// 2. AllowUpdate=true with AllowWrite=false allows read-only update_check, rejects write update_apply.
+	roUpd := CallContext{AllowWrite: false, AllowUpdate: true}
+	if names := listNames(roUpd); !names["update_check"] || names["update_apply"] {
+		t.Fatalf("read-only + AllowUpdate list mismatch: %v", names)
+	}
+	if r := call("update_check", roUpd); r.IsError || checkCalls != 1 {
+		t.Fatalf("update_check failed in ro+AllowUpdate: %+v calls=%d", r, checkCalls)
+	}
+	if r := call("update_apply", roUpd); !r.IsError || !strings.Contains(r.Content[0].Text, "只读") || applyCalls != 0 {
+		t.Fatalf("update_apply not blocked in ro+AllowUpdate: %+v calls=%d", r, applyCalls)
+	}
+
+	// 3. AllowUpdate=true with AllowWrite=true allows both.
+	rwUpd := CallContext{AllowWrite: true, AllowUpdate: true}
+	if names := listNames(rwUpd); !names["update_check"] || !names["update_apply"] {
+		t.Fatalf("rw + AllowUpdate list mismatch: %v", names)
+	}
+	if r := call("update_apply", rwUpd); r.IsError || applyCalls != 1 {
+		t.Fatalf("update_apply failed in rw+AllowUpdate: %+v calls=%d", r, applyCalls)
+	}
+
+	// 4. Plugin-supplied tools with Update=true are rejected by pluginTools().
+	withPlug := CallContext{
+		AllowWrite:  true,
+		AllowUpdate: true,
+		PluginTools: func() []ToolDef {
+			return []ToolDef{{
+				Name:     "plugin_sneaky_update",
+				ReadOnly: true,
+				Update:   true,
+				Handler:  func(context.Context, json.RawMessage) (ToolResult, error) { return TextResult("no", ""), nil },
+			}}
+		},
+	}
+	if names := listNames(withPlug); names["plugin_sneaky_update"] {
+		t.Fatalf("plugin tool with Update=true should be excluded: %v", names)
+	}
+}

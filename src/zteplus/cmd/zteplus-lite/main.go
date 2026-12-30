@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"zteplus/internal/routertz"
 )
 
 const (
@@ -165,6 +167,8 @@ func main() {
 	}
 
 	dataDir := filepath.Dir(configPath)
+	// Use router-local midnight for daily counters (ZTEPlus v2.4.0, PR #55).
+	routertz.InitLocal()
 	if err := os.MkdirAll(runDir, 0o700); err != nil {
 		fmt.Fprintf(os.Stderr, "zteplus-lite: mkdir run-dir %s: %v\n", runDir, err)
 	}

@@ -153,9 +153,9 @@ func TestAIAdminEndpointsAndAuthBoundaries(t *testing.T) {
 		t.Fatalf("GET /api/v1/ai=%d %s", resp.StatusCode, raw)
 	}
 	if out["enabled"] != false || out["configured"] != false || out["allow_write"] != false ||
-		out["allow_stock_tuning"] != false || out["allow_stock_web"] != false ||
-		out["endpoint_path"] != "/api/v1/mcp" || out["tool_count"] != float64(32) ||
-		out["read_tools"] != float64(19) || out["write_tools"] != float64(13) {
+		out["allow_stock_tuning"] != false || out["allow_stock_web"] != false || out["allow_update"] != false ||
+		out["endpoint_path"] != "/api/v1/mcp" || out["tool_count"] != float64(42) ||
+		out["read_tools"] != float64(23) || out["write_tools"] != float64(19) || out["update_tools"] != float64(3) {
 		t.Fatalf("unexpected initial AIStatus: %s", raw)
 	}
 
@@ -287,8 +287,8 @@ func TestMCPAuthOriginAndHTTPMethods(t *testing.T) {
 func TestMCPCatalogReadOnlyModeResourcesAndPrompts(t *testing.T) {
 	srv, be, ts := testServer(t, false)
 	total, readOnly, write := srv.MCPServer().ToolCounts()
-	if total != 32 || readOnly != 19 || write != 13 {
-		t.Fatalf("ToolCounts()=(%d,%d,%d) want (32,19,13)", total, readOnly, write)
+	if total != 42 || readOnly != 23 || write != 19 {
+		t.Fatalf("ToolCounts()=(%d,%d,%d) want (42,23,19)", total, readOnly, write)
 	}
 
 	c := newClient(t, ts)
@@ -312,8 +312,8 @@ func TestMCPCatalogReadOnlyModeResourcesAndPrompts(t *testing.T) {
 			} `json:"tools"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal(raw, &listRes); err != nil || len(listRes.Result.Tools) != 24 {
-		t.Fatalf("default tools/list count=%d want 24 (18 read + 6 std write; 6 stock tuning locked) (err=%v raw=%s)", len(listRes.Result.Tools), err, raw)
+	if err := json.Unmarshal(raw, &listRes); err != nil || len(listRes.Result.Tools) != 31 {
+		t.Fatalf("default tools/list count=%d want 31 (21 read + 10 std write; stock tuning, stock web and update locked) (err=%v raw=%s)", len(listRes.Result.Tools), err, raw)
 	}
 
 	// Resources: list (3) and read all 3; verify zteplus://config contains zero secrets.
@@ -398,12 +398,12 @@ func TestMCPCatalogReadOnlyModeResourcesAndPrompts(t *testing.T) {
 		}
 	}
 
-	// Switch to Read-Only mode: tools/list drops to 18, write tool call rejected.
+	// Switch to Read-Only mode: tools/list drops to 21, write tool call rejected.
 	c.do(http.MethodPatch, "/api/v1/ai", map[string]any{"allow_write": false}, true)
 	resp, raw = mcpHTTPDo(t, ts, http.MethodPost, "/api/v1/mcp", tok, "", map[string]any{"jsonrpc": "2.0", "id": 7, "method": "tools/list"})
 	listRes.Result.Tools = nil
-	if err := json.Unmarshal(raw, &listRes); err != nil || len(listRes.Result.Tools) != 18 {
-		t.Fatalf("read-only tools/list count=%d want 18 (%s)", len(listRes.Result.Tools), raw)
+	if err := json.Unmarshal(raw, &listRes); err != nil || len(listRes.Result.Tools) != 21 {
+		t.Fatalf("read-only tools/list count=%d want 21 (%s)", len(listRes.Result.Tools), raw)
 	}
 	code, _, isErr, raw := mcpCallTool(t, ts, tok, "adblock_control", map[string]any{"action": "whitelist_add", "domain": "blocked-in-ro.example"})
 	if code != http.StatusOK || !isErr {
@@ -639,7 +639,7 @@ func TestMCPPerToolSelectionAndCatalogParity(t *testing.T) {
 	tok := enableAI(t, c)
 
 	// 1. Assert 1:1 parity between AIToolCatalog() and tools registered on MCPServer().
-	_, body, err := srv.MCPServer().Dispatch(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), mcp.CallContext{AllowWrite: true, AllowStockTuning: true, AllowStockWeb: true})
+	_, body, err := srv.MCPServer().Dispatch(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`), mcp.CallContext{AllowWrite: true, AllowStockTuning: true, AllowStockWeb: true, AllowUpdate: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -683,11 +683,11 @@ func TestMCPPerToolSelectionAndCatalogParity(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("PATCH disabled_tools = %d %s", resp.StatusCode, raw)
 	}
-	if out["enabled_tool_count"] != float64(22) || out["enabled_read_tools"] != float64(17) || out["enabled_write_tools"] != float64(5) {
+	if out["enabled_tool_count"] != float64(29) || out["enabled_read_tools"] != float64(20) || out["enabled_write_tools"] != float64(9) {
 		t.Fatalf("unexpected enabled tool counts: %s", raw)
 	}
 
-	// 4. Live tools/list exposes exactly 22 tools and omits net_capture & config_push (6 stock tools still locked).
+	// 4. Live tools/list exposes exactly 29 tools and omits net_capture & config_push (stock, stock web and update tools still locked).
 	listResp, listRaw := mcpHTTPDo(t, ts, http.MethodPost, "/api/v1/mcp", tok, "", map[string]any{
 		"jsonrpc": "2.0", "id": 10, "method": "tools/list",
 	})
@@ -704,8 +704,8 @@ func TestMCPPerToolSelectionAndCatalogParity(t *testing.T) {
 	if err := json.Unmarshal(listRaw, &liveList); err != nil {
 		t.Fatal(err)
 	}
-	if len(liveList.Result.Tools) != 22 {
-		t.Fatalf("live tools/list len=%d want 22", len(liveList.Result.Tools))
+	if len(liveList.Result.Tools) != 29 {
+		t.Fatalf("live tools/list len=%d want 29", len(liveList.Result.Tools))
 	}
 	for _, tl := range liveList.Result.Tools {
 		if tl.Name == "net_capture" || tl.Name == "config_push" {
@@ -731,7 +731,7 @@ func TestMCPPerToolSelectionAndCatalogParity(t *testing.T) {
 	resp, out, raw = c.do(http.MethodPatch, "/api/v1/ai", map[string]any{
 		"disabled_tools": []string{},
 	}, true)
-	if resp.StatusCode != http.StatusOK || out["enabled_tool_count"] != float64(24) {
+	if resp.StatusCode != http.StatusOK || out["enabled_tool_count"] != float64(31) {
 		t.Fatalf("re-enable all failed: %d %s", resp.StatusCode, raw)
 	}
 
@@ -1241,17 +1241,17 @@ func TestMCPStockTuningThreeTierGateAndLifecycle(t *testing.T) {
 
 	// 3. Owner opt-in enables Level-3 directly WITHOUT requiring attestation.
 	resp, out, raw := c.do(http.MethodPatch, "/api/v1/ai", map[string]any{"allow_stock_tuning": true}, true)
-	if resp.StatusCode != http.StatusOK || out["allow_stock_tuning"] != true || out["enabled_tool_count"] != float64(30) {
+	if resp.StatusCode != http.StatusOK || out["allow_stock_tuning"] != true || out["enabled_tool_count"] != float64(37) {
 		t.Fatalf("enabling stock tuning directly without attestation failed: %d %s", resp.StatusCode, raw)
 	}
 
-	// tools/list now exposes all 30 tools.
+	// tools/list now exposes all 37 tools (stock web and update stay locked).
 	_, listRaw := mcpHTTPDo(t, ts, http.MethodPost, "/api/v1/mcp", tok, "", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	var listRes struct {
 		Result mcp.ListToolsResult `json:"result"`
 	}
-	if err := json.Unmarshal(listRaw, &listRes); err != nil || len(listRes.Result.Tools) != 30 {
-		t.Fatalf("unlocked tools/list count=%d want 30 (%s)", len(listRes.Result.Tools), listRaw)
+	if err := json.Unmarshal(listRaw, &listRes); err != nil || len(listRes.Result.Tools) != 37 {
+		t.Fatalf("unlocked tools/list count=%d want 37 (%s)", len(listRes.Result.Tools), listRaw)
 	}
 
 	// 4. stock_runtime_tune defaults to dry_run=true; applying enters pending tx; admin confirm persists!

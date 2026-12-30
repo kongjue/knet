@@ -84,6 +84,18 @@ func TestParseIP6Rules(t *testing.T) {
 	}
 }
 
+func TestReservedWANMarks(t *testing.T) {
+	for _, mark := range []string{"0x000000fe", "0X00FE", "0x00000000", "0x1fe", "0x100", "bad"} {
+		rules := "from all oif ppp0 lookup a\nfrom all fwmark " + mark + "/0xff lookup a\nfrom all oif nbif1 lookup b\nfrom all fwmark 0x3/0xff lookup b"
+		if w, err := parseIP6Rules(rules, ""); err == nil {
+			t.Errorf("accepted %s as %s", mark, w.WAN1Mark)
+		}
+		if w, err := parseIP6Rules(rules+"\nfrom all fwmark 0x0002/0xff lookup a", ""); err != nil || w.WAN1Mark != "0x2" {
+			t.Errorf("valid fallback after %s lost: %+v %v", mark, w, err)
+		}
+	}
+}
+
 func TestIsBareV6BugRule(t *testing.T) {
 	if !isBareV6BugRule("-A V6LanBindWan -j MARK --set-xmark 0x3/0xff", "0x3") {
 		t.Fatal("expected bare rule to match")

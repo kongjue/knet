@@ -24,23 +24,26 @@ const (
 	AIEndpointPath = "/api/v1/mcp"
 
 	// Tool catalog counts exposed in AIStatus.
-	AIToolCount         = 32
-	AIReadToolCount     = 19
-	AIWriteToolCount    = 13
+	AIToolCount         = 42
+	AIReadToolCount     = 23
+	AIWriteToolCount    = 19
 	AIStockToolCount    = 6
 	AIStockWebToolCount = 2
+	AIUpdateToolCount   = 3
 )
 
 // AIToolItem describes one selectable MCP tool in the admin UI and status API.
 type AIToolItem struct {
 	Name        string `json:"name"`
-	Category    string `json:"category"` // system | stock_diagnostics | network | dns_adblock | devices_config | stock_tuning | stock_web
+	Category    string `json:"category"` // system | stock_diagnostics | network | dns_adblock | devices_config | device_policy | self_update | console_ui | stock_tuning | stock_web
 	Label       string `json:"label"`
 	Description string `json:"description"`
 	Write       bool   `json:"write"`
 	StockTuning bool   `json:"stock_tuning,omitempty"`
 	StockWeb    bool   `json:"stock_web,omitempty"`
-	Enabled     bool   `json:"enabled"`
+	// Update marks a base self-update tool gated by allow_update.
+	Update  bool `json:"update,omitempty"`
+	Enabled bool `json:"enabled"`
 }
 
 var aiToolCatalog = []AIToolItem{
@@ -89,6 +92,22 @@ var aiToolCatalog = []AIToolItem{
 	// 7. Stock :80 web admin bridge (verified isolated 0600 credential, on-demand login/logout).
 	{Name: "stock_web_status", Category: "stock_web", Label: "原厂网页高级设置查询", Description: "按需登录原厂后台查询 NAT 类型、防火墙防攻击、定时重启、Mesh 漫游阈值、DMZ、按 MAC 限速与 Samba 开关（绝不读取密码）", Write: false, StockWeb: true},
 	{Name: "stock_web_manage", Category: "stock_web", Label: "原厂网页高级设置修改", Description: "修改 NAT 类型、防火墙、定时重启、Mesh 漫游阈值、DMZ、按 MAC 限速与 Samba 开关（默认 dry_run 预览，用完即退，绝不改密码/拨号）", Write: true, StockWeb: true},
+
+	// 8. Device policy (same backend as the panel's device control page).
+	{Name: "device_policy_status", Category: "device_policy", Label: "设备管控状态", Description: "查看设备的限速、定时断网、每日配额、当前状态与下次变化时间", Write: false},
+	{Name: "device_policy_set", Category: "device_policy", Label: "设置设备管控", Description: "设置限速（上/下行可单独不限）、定时断网和每日配额；限速另需原厂网页接口授权（默认 dry_run 预览）", Write: true},
+	{Name: "device_policy_clear", Category: "device_policy", Label: "清除设备管控", Description: "清除面板设置的定时断网、配额和面板创建的限速（默认 dry_run 预览）", Write: true},
+	{Name: "device_policy_override", Category: "device_policy", Label: "临时放行 30 分钟", Description: "暂停定时断网和配额 30 分钟，不解除手动暂停（默认 dry_run 预览）", Write: true},
+
+	// 9. Base self-update (own signed update source only; separate allow_update opt-in).
+	{Name: "update_status", Category: "self_update", Label: "基座更新状态", Description: "查看当前基座版本、更新源状态、上次检查结果、待确认更新与可退回的上一版", Write: false},
+	{Name: "update_check", Category: "self_update", Label: "检查基座更新", Description: "只从已配置的自有更新源检查新版本，不下载不安装（需开启基座更新权限）", Write: false, Update: true},
+	{Name: "update_apply", Category: "self_update", Label: "更新基座", Description: "从自有更新源下载并校验签名，预览后凭确认令牌安装，失败自动退回（需开启基座更新权限）", Write: true, Update: true},
+	{Name: "update_rollback", Category: "self_update", Label: "退回上一版基座", Description: "退回保留的上一版基座并重启（默认 dry_run 预览，需开启基座更新权限）", Write: true, Update: true},
+
+	// 10. Console UI package (status and fall back to the rescue page only).
+	{Name: "console_status", Category: "console_ui", Label: "界面包状态", Description: "查看正在使用的界面包、可选界面包、是否需要面板密码与上次退回原因", Write: false},
+	{Name: "console_reset", Category: "console_ui", Label: "切回救援页", Description: "不再使用界面包，所有浏览器回到内置救援页（默认 dry_run 预览）；启用界面包须由用户在面板操作", Write: true},
 }
 
 var aiToolIndex = func() map[string]AIToolItem {
@@ -99,7 +118,7 @@ var aiToolIndex = func() map[string]AIToolItem {
 	return m
 }()
 
-// AIToolCatalog returns a copy of the ordered 30-tool catalog.
+// AIToolCatalog returns a copy of the ordered 42-tool catalog.
 func AIToolCatalog() []AIToolItem {
 	return slices.Clone(aiToolCatalog)
 }
@@ -145,6 +164,11 @@ func BuildAIToolStates(allowWrite, allowStockTuning bool, disabled []string) (to
 
 // BuildAIToolStatesWithStockWeb computes per-tool enablement including stock :80 web tools.
 func BuildAIToolStatesWithStockWeb(allowWrite, allowStockTuning, allowStockWeb bool, disabled []string) (tools []AIToolItem, cleanDisabled []string, enabledRead, enabledWrite int) {
+	return BuildAIToolStatesFull(allowWrite, allowStockTuning, allowStockWeb, false, disabled)
+}
+
+// BuildAIToolStatesFull also accounts for the base self-update opt-in.
+func BuildAIToolStatesFull(allowWrite, allowStockTuning, allowStockWeb, allowUpdate bool, disabled []string) (tools []AIToolItem, cleanDisabled []string, enabledRead, enabledWrite int) {
 	disSet := make(map[string]bool, len(disabled))
 	for _, item := range disabled {
 		name := strings.TrimSpace(item)
@@ -163,6 +187,7 @@ func BuildAIToolStatesWithStockWeb(allowWrite, allowStockTuning, allowStockWeb b
 		item.Enabled = (!item.Write || allowWrite) &&
 			(!item.StockTuning || (allowWrite && allowStockTuning)) &&
 			(!item.StockWeb || allowStockWeb) &&
+			(!item.Update || allowUpdate) &&
 			!disSet[item.Name]
 		if item.Enabled {
 			if item.Write {
@@ -184,6 +209,7 @@ type AIAuthConfig struct {
 	StockTuningLockedReason string
 	AllowStockWeb           bool
 	StockWebLockedReason    string
+	AllowUpdate             bool
 	Token                   string
 	DisabledTools           []string
 }
@@ -207,6 +233,7 @@ type AIStatus struct {
 	AllowWrite        bool                `json:"allow_write"`
 	AllowStockTuning  bool                `json:"allow_stock_tuning"`
 	AllowStockWeb     bool                `json:"allow_stock_web"`
+	AllowUpdate       bool                `json:"allow_update"`
 	Configured        bool                `json:"configured"`
 	Token             string              `json:"token,omitempty"`
 	MaskedToken       string              `json:"masked_token,omitempty"`
@@ -216,6 +243,7 @@ type AIStatus struct {
 	WriteTools        int                 `json:"write_tools"`
 	StockTools        int                 `json:"stock_tools"`
 	StockWebTools     int                 `json:"stock_web_tools"`
+	UpdateTools       int                 `json:"update_tools"`
 	EnabledToolCount  int                 `json:"enabled_tool_count"`
 	EnabledReadTools  int                 `json:"enabled_read_tools"`
 	EnabledWriteTools int                 `json:"enabled_write_tools"`
@@ -232,11 +260,14 @@ type AIStatus struct {
 
 // AIPatch is the PATCH /api/v1/ai request payload.
 type AIPatch struct {
-	Enabled          *bool     `json:"enabled,omitempty"`
-	AllowWrite       *bool     `json:"allow_write,omitempty"`
-	AllowStockTuning *bool     `json:"allow_stock_tuning,omitempty"`
-	AllowStockWeb    *bool     `json:"allow_stock_web,omitempty"`
-	DisabledTools    *[]string `json:"disabled_tools,omitempty"`
+	Enabled          *bool `json:"enabled,omitempty"`
+	AllowWrite       *bool `json:"allow_write,omitempty"`
+	AllowStockTuning *bool `json:"allow_stock_tuning,omitempty"`
+	AllowStockWeb    *bool `json:"allow_stock_web,omitempty"`
+	// AllowUpdate is only accepted here, on the session + CSRF admin
+	// endpoint; no MCP tool can change it.
+	AllowUpdate   *bool     `json:"allow_update,omitempty"`
+	DisabledTools *[]string `json:"disabled_tools,omitempty"`
 }
 
 // ---- Admin AI endpoints (session + CSRF only; never AI Bearer auth) ----
@@ -261,8 +292,8 @@ func (s *Server) handleAIPatch(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &patch, 8192) {
 		return
 	}
-	if patch.Enabled == nil && patch.AllowWrite == nil && patch.AllowStockTuning == nil && patch.AllowStockWeb == nil && patch.DisabledTools == nil {
-		writeError(w, http.StatusBadRequest, "invalid_ai_patch", "请提供 enabled、allow_write、allow_stock_tuning、allow_stock_web 或 disabled_tools 字段")
+	if patch.Enabled == nil && patch.AllowWrite == nil && patch.AllowStockTuning == nil && patch.AllowStockWeb == nil && patch.AllowUpdate == nil && patch.DisabledTools == nil {
+		writeError(w, http.StatusBadRequest, "invalid_ai_patch", "请提供 enabled、allow_write、allow_stock_tuning、allow_stock_web、allow_update 或 disabled_tools 字段")
 		return
 	}
 	st, err := s.be.UpdateAI(patch)
@@ -463,6 +494,7 @@ func applyAIAuthToCallContext(base mcp.CallContext, cfg AIAuthConfig) mcp.CallCo
 	base.StockTuningLockedReason = cfg.StockTuningLockedReason
 	base.AllowStockWeb = cfg.AllowStockWeb
 	base.StockWebLockedReason = cfg.StockWebLockedReason
+	base.AllowUpdate = cfg.AllowUpdate
 	base.DisabledTools = disabledMap
 	return base
 }

@@ -1146,7 +1146,7 @@ func (a *App) refreshAllAdsLocked(ctx context.Context, kind string, f *feed) (se
 	if len(targets) == 0 {
 		return a.feedStatusView(kind, f), nil
 	}
-	nowStr := time.Now().UTC().Format(time.RFC3339)
+	nowStr := a.now().UTC().Format(time.RFC3339)
 	total := len(targets)
 	a.setAdProgress(fmt.Sprintf("正在并发更新规则 (0/%d)…", total))
 
@@ -1187,12 +1187,7 @@ func (a *App) refreshAllAdsLocked(ctx context.Context, kind string, f *feed) (se
 				if _, ok := err.(downloadError); ok {
 					stage = "download"
 				}
-				tgt.sf.statusMu.Lock()
-				tgt.sf.status.Error = err.Error()
-				tgt.sf.delay = taskRetry{}
-				tgt.sf.failureStage = stage
-				tgt.sf.next = time.Now().Add(15 * time.Minute)
-				tgt.sf.statusMu.Unlock()
+				a.recordFeedFailure(tgt.sf, stage, err)
 				resMu.Lock()
 				slotErrs[tgt.slot] = fmt.Errorf("%s: %w", tgt.kind, err)
 				resMu.Unlock()
@@ -1208,6 +1203,7 @@ func (a *App) refreshAllAdsLocked(ctx context.Context, kind string, f *feed) (se
 				size, serr := a.stageAdSnapshot(cand, tmpPath)
 				if serr != nil {
 					_ = os.Remove(tmpPath)
+					a.recordFeedFailure(tgt.sf, "apply", serr)
 					resMu.Lock()
 					slotErrs[tgt.slot] = fmt.Errorf("%s: %w", tgt.kind, serr)
 					resMu.Unlock()
@@ -1218,6 +1214,7 @@ func (a *App) refreshAllAdsLocked(ctx context.Context, kind string, f *feed) (se
 				cand.File = tgt.origFile
 				a.reclaimCompactMemory()
 			} else if perr := packAdWithLimit(cand, a.adblockMaxRules()); perr != nil {
+				a.recordFeedFailure(tgt.sf, "apply", perr)
 				resMu.Lock()
 				slotErrs[tgt.slot] = fmt.Errorf("%s: %w", tgt.kind, perr)
 				resMu.Unlock()
@@ -1245,9 +1242,13 @@ func (a *App) refreshAllAdsLocked(ctx context.Context, kind string, f *feed) (se
 		}
 		a.setAdProgress("正在去重合并规则…")
 		rules, err := a.mergeAdsMulti(refreshed)
+		if err == nil {
+			err = promoteAdRefresh(rtDir, stagedTmp)
+		}
 		if err != nil {
-			errs = append(errs, err)
-		} else if err := promoteAdRefresh(rtDir, stagedTmp); err != nil {
+			for slot := range refreshed {
+				a.recordFeedFailure(a.feedByKind(server.AdKinds[slot]), "apply", err)
+			}
 			errs = append(errs, err)
 		} else {
 			next := adStore{
@@ -1499,7 +1500,7 @@ func (a *App) updateAdblockRefreshLocked(kind string, f *feed, req server.FeedRe
 	}); err != nil {
 		return a.feedStatusView(kind, f), err
 	}
-	now := time.Now()
+	now := a.now()
 	a.ensureAdLists()
 	for i, k := range server.AdKinds {
 		sf := a.feedByKind(k)
@@ -1540,14 +1541,18 @@ func (a *App) refreshFeed(ctx context.Context, kind string, f *feed) (server.Fee
 		stage = "download"
 	}
 	if err != nil {
-		f.statusMu.Lock()
-		f.status.Error = err.Error()
-		f.delay = taskRetry{}
-		f.failureStage = stage
-		f.next = time.Now().Add(15 * time.Minute)
-		f.statusMu.Unlock()
+		a.recordFeedFailure(f, stage, err)
 	}
 	return a.feedStatusView(kind, f), err
+}
+
+func (a *App) recordFeedFailure(f *feed, stage string, err error) {
+	f.statusMu.Lock()
+	f.status.Error = err.Error()
+	f.delay = taskRetry{}
+	f.failureStage = stage
+	f.next = a.now().Add(15 * time.Minute)
+	f.statusMu.Unlock()
 }
 
 // Caller holds feedMu. Keep scheduling notes out of the committed feed
@@ -1579,10 +1584,7 @@ func (a *App) feedTick(ctx context.Context) bool {
 		}
 		cfg := a.store.Get()
 		manual := !cfg.Adblock.AutoRefreshEnabled()
-		now := time.Now()
-		if a.compactTier() {
-			now = a.now()
-		}
+		now := a.now()
 		if !manual && !f.status.Disabled && f.url != "" && f.pending == nil && !now.Before(f.next) && !a.UpdatePending() {
 			done, reason := a.beginHeavyTask(true)
 			if reason == "" {

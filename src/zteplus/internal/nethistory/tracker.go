@@ -192,6 +192,8 @@ func (t *Tracker) observeDevice(d Device, reporting map[string]bool, now time.Ti
 		return
 	}
 	if !st.online || !d.Online {
+		// A missing observation breaks continuity even before offline settles.
+		st.place, st.adr = waiting{}, waiting{}
 		return
 	}
 	// A device whose place is not known at the moment has not moved.

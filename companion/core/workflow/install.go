@@ -221,7 +221,7 @@ func stageInstallArtifacts(ctx context.Context, deps Deps, opts InstallOptions, 
 		err             error
 	)
 	if opts.ZteplusXZPath != "" {
-		out.daemon, err = readInstallPackage(opts, false)
+		out.daemon, out.manifestVersion, err = readFullInstallPackage(opts)
 		if err != nil {
 			return nil, fmt.Errorf("%w: 无法读取 %s: %v", ErrLocalPackageValidation, opts.ZteplusXZPath, err)
 		}
@@ -240,7 +240,7 @@ func stageInstallArtifacts(ctx context.Context, deps Deps, opts InstallOptions, 
 		}
 		entry.SHA256 = strings.ToLower(strings.TrimSpace(entry.SHA256))
 		daemonEntry = &entry
-		if v := strings.TrimSpace(m.Version); v != "" && !strings.ContainsAny(v, "\r\n") {
+		if v := m.installedVersion(); v != "" && !strings.ContainsAny(v, "\r\n") {
 			out.manifestVersion = v
 		}
 	} else {
@@ -435,7 +435,7 @@ func runInstallPreflight(
 		pf.manifestVersion = preStaged.manifestVersion
 	} else {
 		if opts.ZteplusXZPath != "" {
-			pf.daemon, err = readInstallPackage(*opts, false)
+			pf.daemon, pf.manifestVersion, err = readFullInstallPackage(*opts)
 			if err != nil {
 				return nil, fmt.Errorf("%w: 无法读取 %s: %v", ErrLocalPackageValidation, opts.ZteplusXZPath, err)
 			}
@@ -454,7 +454,7 @@ func runInstallPreflight(
 			}
 			entry.SHA256 = strings.ToLower(strings.TrimSpace(entry.SHA256))
 			daemonEntry = &entry
-			if v := strings.TrimSpace(m.Version); v != "" && !strings.ContainsAny(v, "\r\n") {
+			if v := m.installedVersion(); v != "" && !strings.ContainsAny(v, "\r\n") {
 				pf.manifestVersion = v
 			}
 		} else {
@@ -1732,6 +1732,15 @@ type releaseEntry struct {
 	URL     string `json:"url"`
 	SHA256  string `json:"sha256"`
 	Kind    string `json:"kind"`
+}
+
+// installedVersion is persisted by the full installer and read by Inspect.
+// KNet's version field alone is the upstream compatibility version.
+func (m releaseManifest) installedVersion() string {
+	if m.ProductVersion != "" {
+		return m.ProductVersion + "+" + m.ProductBuild
+	}
+	return strings.TrimSpace(m.Version)
 }
 
 func (m releaseManifest) pick(kind string) (releaseEntry, bool) {

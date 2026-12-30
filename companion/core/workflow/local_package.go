@@ -129,6 +129,19 @@ func PreviewLocalPackageForProduct(path, product string) (LocalPackageInfo, erro
 	return inspectPackageForProduct(path, product, data, nil), nil
 }
 
+// Use only a verified sidecar bound to the bytes actually staged.
+func readFullInstallPackage(opts InstallOptions) ([]byte, string, error) {
+	data, err := readInstallPackage(opts, false)
+	if err != nil {
+		return nil, "", err
+	}
+	info := inspectPackage(opts.ZteplusXZPath, false, data, nil)
+	if info.Official {
+		return data, info.Version, nil
+	}
+	return data, "", nil
+}
+
 func readInstallPackage(opts InstallOptions, lite bool) ([]byte, error) {
 	product := "zteplus"
 	if lite {

@@ -98,7 +98,7 @@ func pluginTools(opts CallContext) []registeredTool {
 	var out []registeredTool
 	seen := map[string]bool{}
 	for _, d := range opts.PluginTools() {
-		if !strings.HasPrefix(d.Name, "plugin_") || !d.ReadOnly || d.StockTuning || d.StockWeb || d.Handler == nil || seen[d.Name] {
+		if !strings.HasPrefix(d.Name, "plugin_") || !d.ReadOnly || d.StockTuning || d.StockWeb || d.Update || d.Handler == nil || seen[d.Name] {
 			continue
 		}
 		seen[d.Name] = true
@@ -494,6 +494,9 @@ func (s *Server) listTools(opts CallContext) ListToolsResult {
 		if entry.def.StockWeb && !opts.AllowStockWeb {
 			continue
 		}
+		if entry.def.Update && !opts.AllowUpdate {
+			continue
+		}
 		if opts.IsToolDisabled(entry.def.Name) {
 			continue
 		}
@@ -668,6 +671,27 @@ func (s *Server) callTool(ctx context.Context, id json.RawMessage, rawParams jso
 			OK:         false,
 			Summary:    "blocked (stock web locked)",
 			Error:      "stock web interface locked",
+			Duration:   dur,
+			DurationMS: dur.Milliseconds(),
+		})
+		resp := NewRPCResult(id, CallToolResult{
+			Content: []ContentItem{{Type: "text", Text: msg}},
+			IsError: true,
+		})
+		return &resp, nil
+	}
+
+	// Enforce the base self-update gate even if a client ignores tools/list filtering.
+	if tool.def.Update && !opts.AllowUpdate {
+		dur := time.Since(start)
+		msg := fmt.Sprintf("基座更新权限未开启，禁止调用「%s」。这个开关只能由已登录面板的用户在「AI 与 MCP」里打开，AI 无法自行开启。", tool.def.Name)
+		emitToolAudit(opts.OnToolCall, ToolAudit{
+			Tool:       tool.def.Name,
+			Write:      isWrite,
+			ClientIP:   opts.ClientIP,
+			OK:         false,
+			Summary:    "blocked (update locked)",
+			Error:      "self-update tools locked",
 			Duration:   dur,
 			DurationMS: dur.Milliseconds(),
 		})

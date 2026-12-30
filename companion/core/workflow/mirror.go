@@ -656,8 +656,18 @@ func CheckUpdates(ctx context.Context, deps Deps, opts UpdateCheckOptions) (*Upd
 	routerAvail := false
 	if hasRouterEntry && isValidSHA256Hex(routerEntry.SHA256) {
 		if _, ok := parseSemver(targetRouterVer); ok {
-			if _, ok := parseSemver(curRouter); ok && CompareSemver(curRouter, targetRouterVer) < 0 {
-				routerAvail = true
+			if _, ok := parseSemver(curRouter); ok {
+				order := CompareSemver(curRouter, targetRouterVer)
+				routerAvail = order < 0
+				// Only KNet defines numeric precedence for build metadata.
+				if order == 0 && routerProduct == "zteplus" && m.ProductVersion != "" {
+					_, build, _ := strings.Cut(curRouter, "+")
+					if knetBuild.MatchString(build) && knetBuild.MatchString(m.ProductBuild) {
+						old, _ := strconv.ParseUint(build, 10, 64)
+						next, _ := strconv.ParseUint(m.ProductBuild, 10, 64)
+						routerAvail = old < next
+					}
+				}
 			}
 		}
 	}

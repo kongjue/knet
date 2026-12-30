@@ -45,6 +45,7 @@ func (b *Backend) AIAuthConfig() server.AIAuthConfig {
 		AllowStockTuning:        allowStock,
 		StockTuningLockedReason: lockedReason,
 		AllowStockWeb:           allowStockWeb,
+		AllowUpdate:             b.cfg.AI.AllowUpdate,
 		StockWebLockedReason:    stockWebReason,
 		Token:                   b.cfg.AI.Token,
 		DisabledTools:           slices.Clone(b.cfg.AI.DisabledTools),
@@ -72,12 +73,13 @@ func (b *Backend) aiStatusLocked() server.AIStatus {
 	allowStock := allowWrite && b.cfg.AI.AllowStockTuning && b.stock != nil
 	swStatus := b.stockWebStatusLocked()
 	allowStockWeb := swStatus.Enabled
-	tools, cleanDisabled, enabledRead, enabledWrite := server.BuildAIToolStatesWithStockWeb(allowWrite, allowStock, allowStockWeb, b.cfg.AI.DisabledTools)
+	tools, cleanDisabled, enabledRead, enabledWrite := server.BuildAIToolStatesFull(allowWrite, allowStock, allowStockWeb, b.cfg.AI.AllowUpdate, b.cfg.AI.DisabledTools)
 	return server.AIStatus{
 		Enabled:           b.cfg.AI.Enabled,
 		AllowWrite:        allowWrite,
 		AllowStockTuning:  allowStock,
 		AllowStockWeb:     allowStockWeb,
+		AllowUpdate:       b.cfg.AI.AllowUpdate,
 		Configured:        b.cfg.AI.Token != "",
 		Token:             b.cfg.AI.Token,
 		MaskedToken:       server.MaskToken(b.cfg.AI.Token),
@@ -87,6 +89,7 @@ func (b *Backend) aiStatusLocked() server.AIStatus {
 		WriteTools:        server.AIWriteToolCount,
 		StockTools:        server.AIStockToolCount,
 		StockWebTools:     server.AIStockWebToolCount,
+		UpdateTools:       server.AIUpdateToolCount,
 		EnabledToolCount:  enabledRead + enabledWrite,
 		EnabledReadTools:  enabledRead,
 		EnabledWriteTools: enabledWrite,
@@ -147,6 +150,9 @@ func (b *Backend) UpdateAI(patch server.AIPatch) (server.AIStatus, error) {
 			next.AllowStockWeb = false
 		}
 	}
+	if patch.AllowUpdate != nil {
+		next.AllowUpdate = *patch.AllowUpdate
+	}
 	if patch.DisabledTools != nil {
 		next.DisabledTools = slices.Clone(normalizedDisabled)
 	}
@@ -184,6 +190,7 @@ func (b *Backend) DeleteAIToken() (server.AIStatus, error) {
 	b.cfg.AI.Enabled = false
 	b.cfg.AI.AllowStockTuning = false
 	b.cfg.AI.AllowStockWeb = false
+	b.cfg.AI.AllowUpdate = false
 	return b.aiStatusLocked(), nil
 }
 

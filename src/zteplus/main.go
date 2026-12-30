@@ -26,6 +26,7 @@ import (
 	"zteplus/internal/core"
 	"zteplus/internal/model"
 	"zteplus/internal/platform"
+	"zteplus/internal/routertz"
 	"zteplus/internal/server"
 	"zteplus/internal/util"
 )
@@ -105,6 +106,8 @@ func run() error {
 		return nil
 	}
 
+	// Use router-local midnight for daily counters (ZTEPlus v2.4.0, PR #55).
+	routertz.InitLocal()
 	// Escape stock pluginmgr's Cpus_allowed_list: 0 affinity trap before
 	// probing hardware or starting daemon goroutines. Online OTA updates replace
 	// zteplus.xz without updating /Plugin/apps/zteplus/init.sh, so doing this

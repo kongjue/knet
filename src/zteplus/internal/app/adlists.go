@@ -894,7 +894,7 @@ func (a *App) activateAdsSet(rules *dnsguard.Import, changed map[int]bool) {
 	hasUndo := a.ads.Undo != nil
 	a.adsMetaMu.Unlock()
 
-	now := time.Now()
+	now := a.now()
 	for i := 0; i < server.MaxAdLists; i++ {
 		s := a.ads.Lists[i]
 		f := a.feedByKind(server.AdKinds[i])
@@ -944,7 +944,7 @@ func (a *App) commitAd(i int, candidate *snapshot, save, undo bool) error {
 	s.Status.Merged = 0
 	isRemove := !adSnapshotHasContent(s)
 	if !undo && !isRemove && (s.rules != nil || s.Text != "" || candidate.Status.Preview != "") {
-		s.Status.Updated = time.Now().UTC().Format(time.RFC3339)
+		s.Status.Updated = a.now().UTC().Format(time.RFC3339)
 	}
 	if s.URL != "" {
 		s.Status.Online = true
@@ -1321,7 +1321,7 @@ func (a *App) commitAdBatch(staged map[int]*snapshot) error {
 	a.ensureAdLists()
 	cfg := a.store.Get()
 	refreshHours := cfg.Adblock.EffectiveRefreshHours()
-	nowStr := time.Now().UTC().Format(time.RFC3339)
+	nowStr := a.now().UTC().Format(time.RFC3339)
 
 	stageDir := a.adStageDir()
 	stagedFiles := make(map[int]string, len(staged))

@@ -44,6 +44,7 @@ type Config struct {
 // Server is the LAN console.
 type Server struct {
 	consoleUI            consoleState
+	aiUpdate             aiUpdateGrant
 	marketReadLimit      marketReadLimiter
 	marketSearchSlot     marketReadSlot
 	marketReleaseSlot    marketReadSlot

@@ -572,13 +572,15 @@ func parseIP6Rules(out, wantW2 string) (WANInfo, error) {
 				if cut, _, ok := strings.Cut(mk, "/"); ok {
 					mk = cut
 				}
-				lowMk := strings.ToLower(mk)
-				if lowMk == "0xfe" || lowMk == "254" || lowMk == "0" || lowMk == "0x0" {
+				// Our rules write only the low byte. Reject reserved values after
+				// parsing, including zero-padded forms, before claiming a table.
+				mark := normalizeHexMark(mk)
+				if mark == "" || mark == "0x0" || mark == "0xfe" {
 					continue
 				}
 				tbl := fields[i+3]
 				if _, exists := t2mk[tbl]; !exists {
-					t2mk[tbl] = normalizeHexMark(lowMk)
+					t2mk[tbl] = mark
 				}
 			}
 		}
@@ -631,7 +633,7 @@ func parseIP6Rules(out, wantW2 string) (WANInfo, error) {
 }
 
 func normalizeHexMark(raw string) string {
-	v, err := strconv.ParseUint(raw, 0, 32)
+	v, err := strconv.ParseUint(raw, 0, 8)
 	if err != nil {
 		return ""
 	}

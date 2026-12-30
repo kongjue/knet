@@ -637,6 +637,7 @@ type AIConfig struct {
 	AllowWrite       *bool    `json:"allow_write,omitempty"`        // nil => false (Read-Only Diagnostics by default); true => Full Debug & Tune
 	AllowStockTuning bool     `json:"allow_stock_tuning,omitempty"` // default false; Level-3 stock tuning opt-in
 	AllowStockWeb    bool     `json:"allow_stock_web,omitempty"`    // default false; requires verified 0600 stock-web.cred outside config.json
+	AllowUpdate      bool     `json:"allow_update,omitempty"`       // default false; base self-update tools, panel-only toggle
 	Token            string   `json:"token,omitempty"`              // 32-byte RawURLEncoding Bearer token; minted lazily on first enable or rotate
 	DisabledTools    []string `json:"disabled_tools,omitempty"`     // individual MCP tool names disabled by admin
 }

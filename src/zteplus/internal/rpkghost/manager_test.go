@@ -517,6 +517,9 @@ func TestVerifiedUpdatesAndRecursiveRollback(t *testing.T) {
 		t.Fatal("pre-rollback result accepted")
 	}
 	fresh := m.UpdateTargets()[0]
+	if fresh.Auto || item.AutoUpdate || !fresh.Verified {
+		t.Error("rollback must retain trust but suspend automatic reinstall")
+	}
 	for _, change := range []func(*UpdateTarget){
 		func(t *UpdateTarget) { t.AssetID++ }, func(t *UpdateTarget) { t.Version = "different" }, func(t *UpdateTarget) { t.Repo = "other/repo" }, func(t *UpdateTarget) { t.ETag = "previous-install" },
 	} {

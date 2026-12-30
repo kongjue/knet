@@ -362,7 +362,11 @@ type ToolDef struct {
 	StockTuning bool
 	// StockWeb marks a stock :80 web admin bridge tool that requires AllowStockWeb
 	// (verified 0600 credential). Write StockWeb tools also require AllowWrite.
-	StockWeb    bool
+	StockWeb bool
+	// Update marks a base self-update tool that requires AllowUpdate, a
+	// separate opt-in only a logged-in admin can turn on in the panel. Write
+	// Update tools also require AllowWrite.
+	Update      bool
 	Destructive bool
 	Idempotent  bool
 	Handler     ToolHandler
@@ -424,6 +428,9 @@ type CallContext struct {
 	// are exposed and executable (verified isolated credential + admin toggle).
 	AllowStockWeb        bool
 	StockWebLockedReason string
+	// AllowUpdate controls whether base self-update tools (Update == true) are
+	// exposed and executable.
+	AllowUpdate bool
 	// DisabledTools optionally lists individual tool names disabled by the admin.
 	// Disabled tools are hidden from tools/list and rejected by tools/call.
 	DisabledTools map[string]bool
@@ -503,6 +510,15 @@ func ClientIPFromContext(ctx context.Context) string {
 		return opts.ClientIP
 	}
 	return ""
+}
+
+// AllowStockWebFromContext reports CallContext.AllowStockWeb from a handler
+// context, for tools where only some arguments reach the stock admin pages.
+func AllowStockWebFromContext(ctx context.Context) bool {
+	if opts, ok := ctx.Value(callCtxKey{}).(CallContext); ok {
+		return opts.AllowStockWeb
+	}
+	return false
 }
 
 // AllowWriteFromContext reports CallContext.AllowWrite from a handler context.

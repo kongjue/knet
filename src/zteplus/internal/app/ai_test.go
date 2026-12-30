@@ -25,12 +25,12 @@ import (
 func TestAppAIConfigAndTokenLifecycle(t *testing.T) {
 	a := newTestApp(t)
 
-	// Default state: disabled, unconfigured, allow_write=false (P1·11 read-only default).
+	// Default state: disabled, unconfigured, allow_write=false (P1·11 read-only default), allow_update=false.
 	st := a.AIStatus()
-	if st.Enabled || st.Configured || st.Token != "" || st.AllowWrite {
+	if st.Enabled || st.Configured || st.Token != "" || st.AllowWrite || st.AllowUpdate {
 		t.Fatalf("initial AIStatus unexpected: %+v", st)
 	}
-	if st.EndpointPath != "/api/v1/mcp" || st.ToolCount != 32 || st.ReadTools != 19 || st.WriteTools != 13 || st.StockTools != 6 || st.StockWebTools != 2 {
+	if st.EndpointPath != "/api/v1/mcp" || st.ToolCount != 42 || st.ReadTools != 23 || st.WriteTools != 19 || st.StockTools != 6 || st.StockWebTools != 2 || st.UpdateTools != 3 {
 		t.Fatalf("unexpected AIStatus metadata: %+v", st)
 	}
 	if st.RecentCalls == nil || len(st.RecentCalls) != 0 {
@@ -90,12 +90,29 @@ func TestAppAIConfigAndTokenLifecycle(t *testing.T) {
 		t.Fatalf("rotate failed: %+v", st)
 	}
 
-	// Delete clears token AND disables AI.
+	// Enable allow_update while read-only: only read-only update_check is enabled, write update tools stay locked.
+	st, err = a.UpdateAI(server.AIPatch{AllowUpdate: &on})
+	if err != nil {
+		t.Fatalf("UpdateAI(allow_update=true): %v", err)
+	}
+	if !st.AllowUpdate || !a.AIAuthConfig().AllowUpdate {
+		t.Fatalf("after allow_update=true: st=%+v auth=%+v", st, a.AIAuthConfig())
+	}
+	toolEnabled := map[string]bool{}
+	for _, tl := range st.Tools {
+		toolEnabled[tl.Name] = tl.Enabled
+	}
+	if !toolEnabled["update_check"] || toolEnabled["update_apply"] || toolEnabled["update_rollback"] {
+		t.Fatalf("read-only + allow_update tool enablement wrong: check=%v apply=%v rollback=%v",
+			toolEnabled["update_check"], toolEnabled["update_apply"], toolEnabled["update_rollback"])
+	}
+
+	// Delete clears token, disables AI, and resets AllowUpdate.
 	st, err = a.DeleteAIToken()
 	if err != nil {
 		t.Fatalf("DeleteAIToken: %v", err)
 	}
-	if st.Enabled || st.Configured || st.Token != "" || st.MaskedToken != "" {
+	if st.Enabled || st.Configured || st.Token != "" || st.MaskedToken != "" || st.AllowUpdate {
 		t.Fatalf("delete failed: %+v", st)
 	}
 }

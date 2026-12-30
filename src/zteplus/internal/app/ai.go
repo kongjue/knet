@@ -46,6 +46,7 @@ func (a *App) AIAuthConfig() server.AIAuthConfig {
 		StockTuningLockedReason: lockedReason,
 		AllowStockWeb:           allowStockWeb,
 		StockWebLockedReason:    stockWebLockedReason,
+		AllowUpdate:             ai.AllowUpdate,
 		Token:                   ai.Token,
 		DisabledTools:           slices.Clone(ai.DisabledTools),
 	}
@@ -73,12 +74,13 @@ func (a *App) AIStatus() server.AIStatus {
 	allowStock := allowWrite && ai.AllowStockTuning && a.StockTuningSupported()
 	swStatus := a.StockWebStatus()
 	allowStockWeb := swStatus.Enabled
-	tools, cleanDisabled, enabledRead, enabledWrite := server.BuildAIToolStatesWithStockWeb(allowWrite, allowStock, allowStockWeb, ai.DisabledTools)
+	tools, cleanDisabled, enabledRead, enabledWrite := server.BuildAIToolStatesFull(allowWrite, allowStock, allowStockWeb, ai.AllowUpdate, ai.DisabledTools)
 	return server.AIStatus{
 		Enabled:           ai.Enabled,
 		AllowWrite:        allowWrite,
 		AllowStockTuning:  allowStock,
 		AllowStockWeb:     allowStockWeb,
+		AllowUpdate:       ai.AllowUpdate,
 		Configured:        ai.Token != "",
 		Token:             ai.Token,
 		MaskedToken:       server.MaskToken(ai.Token),
@@ -88,6 +90,7 @@ func (a *App) AIStatus() server.AIStatus {
 		WriteTools:        server.AIWriteToolCount,
 		StockTools:        server.AIStockToolCount,
 		StockWebTools:     server.AIStockWebToolCount,
+		UpdateTools:       server.AIUpdateToolCount,
 		EnabledToolCount:  enabledRead + enabledWrite,
 		EnabledReadTools:  enabledRead,
 		EnabledWriteTools: enabledWrite,
@@ -156,6 +159,10 @@ func (a *App) UpdateAI(patch server.AIPatch) (server.AIStatus, error) {
 				c.AI.AllowStockWeb = false
 			}
 		}
+		if patch.AllowUpdate != nil {
+			// Reached only through the session + CSRF admin endpoint.
+			c.AI.AllowUpdate = *patch.AllowUpdate
+		}
 		if patch.DisabledTools != nil {
 			c.AI.DisabledTools = slices.Clone(normalizedDisabled)
 		}
@@ -202,6 +209,7 @@ func (a *App) DeleteAIToken() (server.AIStatus, error) {
 		c.AI.Enabled = false
 		c.AI.AllowStockTuning = false
 		c.AI.AllowStockWeb = false
+		c.AI.AllowUpdate = false
 		return nil
 	}); err != nil {
 		return server.AIStatus{}, err

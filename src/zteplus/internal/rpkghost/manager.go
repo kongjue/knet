@@ -3495,6 +3495,9 @@ func (m *Manager) rollbackLocked(ctx context.Context, p *managedPlugin, clearAut
 	}
 	rec := *p.rec
 	rec.Manifest, rec.PackageSHA256, rec.packageSource = prevManifest, rec.PreviousSHA, rec.PreviousSource
+	// Keep the verified source for manual updates, but do not automatically
+	// reinstall the version just rolled back on the next scheduled check.
+	rec.AutoUpdate = false
 	rec.EntrySHA256 = rec.PrevEntrySHA256
 	if isUSBRecord(&rec) {
 		rec.TrustedManifest = cloneManifest(&prevManifest)

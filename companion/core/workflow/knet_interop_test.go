@@ -51,12 +51,31 @@ func TestKNetPublisherInterop(t *testing.T) {
 	if err != nil || !check.RouterUpdateAvailable || check.LatestRouterVersion != "0.8.2" || check.ToolUpdateAvailable {
 		t.Fatalf("update check: %+v %v", check, err)
 	}
+	for cur, want := range map[string]bool{"0.8.2+202612291399": true, "0.8.2+202612291400": false, "0.8.2+202612291401": false, "0.8.2": false, "0.8.3+1": false} {
+		got, e := CheckUpdates(context.Background(), Deps{DownloadArtifact: func(context.Context, string, string) ([]byte, error) { return raw, nil }}, UpdateCheckOptions{CurrentRouterVersion: cur})
+		if e != nil || got.RouterUpdateAvailable != want {
+			t.Errorf("current=%s expected update=%v got=%+v err=%v", cur, want, got, e)
+		}
+	}
+	staged, e := stageInstallArtifacts(context.Background(), Deps{DownloadArtifact: func(_ context.Context, url, _ string) ([]byte, error) {
+		if url == DefaultManifestURL {
+			return raw, nil
+		}
+		return data, nil
+	}}, InstallOptions{ManifestURL: DefaultManifestURL}, nil)
+	if e != nil || staged.manifestVersion != "0.8.2+202612291400" {
+		t.Errorf("online staging: %+v err=%v", staged, e)
+	}
 	withoutReleaseSource(t)
 	info, err := PreviewLocalPackage(pkg, false)
 	if err != nil || !info.Official || info.Version != "0.8.2+202612291400" {
 		t.Fatalf("preview: %+v %v", info, err)
 	}
 	opts := InstallOptions{ZteplusXZPath: pkg, RequireLocalReview: true, ReviewedSHA256: info.SHA256}
+	local, e := stageInstallArtifacts(context.Background(), Deps{}, opts, nil)
+	if e != nil || local.manifestVersion != info.Version {
+		t.Errorf("local staging: %+v err=%v", local, e)
+	}
 	if _, err := readInstallPackage(opts, false); err != nil {
 		t.Fatal(err)
 	}

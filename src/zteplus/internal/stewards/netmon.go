@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math/bits"
 	"net/netip"
 	"os"
 	"sort"
@@ -218,12 +219,6 @@ func (m *Monitor) Tick() model.TrafficSample {
 		// The old port is no longer measurable. Preserve its last estimate.
 		m.addBytesLocked(m.cache.pending.Rx, m.cache.pending.Tx, nil, m.lastAt)
 	}
-	if multi {
-		m.rollDayLocked(now)
-	}
-	if multi && m.dailyWANBytes == nil {
-		m.dailyWANBytes = map[string]model.WANBucketBytes{}
-	}
 	dt := 0.0
 	if m.haveLast && m.lastHardware == hardware && (multi || m.wanIface == slots[0].Iface) {
 		dt = max(0, now.Sub(m.lastAt).Seconds())
@@ -278,10 +273,6 @@ func (m *Monitor) Tick() model.TrafficSample {
 			primary, foundUp = sl.Iface, true
 		}
 		deltas[sl.ID] = model.WANBucketBytes{RxBytes: rxD, TxBytes: txD}
-		daily := m.dailyWANBytes[sl.ID]
-		daily.RxBytes += rxD
-		daily.TxBytes += txD
-		m.dailyWANBytes[sl.ID] = daily
 		sample.WANs = append(sample.WANs, model.WANLinkSample{
 			ID: sl.ID, Iface: sl.Iface, Up: sl.Up, State: sl.State.State, RxBps: rxB, TxBps: txB,
 		})
@@ -290,7 +281,6 @@ func (m *Monitor) Tick() model.TrafficSample {
 			Role: sl.Role, Up: sl.Up, State: sl.State.State, StateReason: sl.State.Reason, Families: sl.State.Families,
 			RxBps: rxB, TxBps: txB,
 			RxBytesTotal: nc.Rx, TxBytesTotal: nc.Tx,
-			DailyRxBytes: daily.RxBytes, DailyTxBytes: daily.TxBytes,
 		})
 	}
 	if samePort && m.cache.live.epoch != 0 && !util.MinuteFloor(now).Equal(m.curMinute) {
@@ -300,8 +290,42 @@ func (m *Monitor) Tick() model.TrafficSample {
 		m.curSeconds += dt
 		delta, dt = netCounters{}, 0
 	}
-	if !multi {
-		m.rollDayLocked(now)
+	// Estimate the share on each side of midnight from elapsed time.
+	// Preserve the measured live rate and carry rounding into the old day.
+	if start := util.DayFloor(now); dt > 0 && m.lastAt.Before(start) && !hardware {
+		elapsed := now.Sub(m.lastAt)
+		since := min(now.Sub(start), elapsed)
+		after := since.Seconds()
+		share := func(n uint64) uint64 { return midnightShare(n, since, elapsed) }
+		old := delta
+		var prev map[string]model.WANBucketBytes
+		if multi {
+			prev = make(map[string]model.WANBucketBytes, len(deltas))
+			delta = netCounters{}
+			for id, b := range deltas {
+				rx, tx := share(b.RxBytes), share(b.TxBytes)
+				prev[id] = model.WANBucketBytes{RxBytes: b.RxBytes - rx, TxBytes: b.TxBytes - tx}
+				deltas[id] = model.WANBucketBytes{RxBytes: rx, TxBytes: tx}
+				delta.Rx += rx
+				delta.Tx += tx
+			}
+		} else {
+			delta = netCounters{Rx: share(old.Rx), Tx: share(old.Tx)}
+		}
+		m.addBytesLocked(old.Rx-delta.Rx, old.Tx-delta.Tx, prev, m.lastAt)
+		m.curSeconds += dt - after
+		dt = after
+	}
+	m.rollDayLocked(now)
+	if multi && m.dailyWANBytes == nil {
+		m.dailyWANBytes = map[string]model.WANBucketBytes{}
+	}
+	for i, link := range links {
+		daily := m.dailyWANBytes[link.ID]
+		daily.RxBytes += deltas[link.ID].RxBytes
+		daily.TxBytes += deltas[link.ID].TxBytes
+		m.dailyWANBytes[link.ID] = daily
+		links[i].DailyRxBytes, links[i].DailyTxBytes = daily.RxBytes, daily.TxBytes
 	}
 	m.cache = cache
 	total.Rx += cache.pending.Rx
@@ -1173,4 +1197,18 @@ func scanConntrackStatsWithScratch(r io.Reader, seen4 map[ctTuple4Key]bool, seen
 		wanPerIP[ip] = *counter
 	}
 	return conntrackStats{total: count, perIP: perIP, wanPerIP: wanPerIP}, seen6
+}
+
+// Split by elapsed time. Wall time since midnight may exceed the entire
+// monotonic sample interval after an NTP step; never invent bytes or time.
+func midnightShare(n uint64, after, elapsed time.Duration) uint64 {
+	if after <= 0 || elapsed <= 0 {
+		return 0
+	}
+	if after >= elapsed {
+		return n
+	}
+	hi, lo := bits.Mul64(n, uint64(after))
+	q, _ := bits.Div64(hi, lo, uint64(elapsed))
+	return q
 }
