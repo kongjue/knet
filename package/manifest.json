@@ -2,7 +2,7 @@
   "format": 1,
   "id": "knet-console",
   "name": "KNet Console",
-  "version": "0.8.3-beta.1",
+  "version": "0.8.3",
   "revision": 1,
   "min_host_version": "2.3.7",
   "description": "KNet Console 路由器控制台界面包（源自源码可见项目 HomeLab OS）。",

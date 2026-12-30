@@ -20,7 +20,7 @@ test("package/manifest.json conforms to console-contract 1.0 page plugin spec", 
   assert.equal(manifest.format, 1);
   assert.equal(manifest.id, "knet-console");
   assert.equal(manifest.name, "KNet Console");
-  assert.equal(manifest.version, "0.8.3-beta.1");
+  assert.equal(manifest.version, "0.8.3");
   assert.equal(manifest.revision, 1);
   assert.equal(manifest.kind, "page");
   assert.equal(manifest.arch, "any");
