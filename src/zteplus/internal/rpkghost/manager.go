@@ -234,7 +234,7 @@ func New(o Options) (*Manager, error) {
 		}
 		m.notify = nb
 	}
-	if err := m.load(); err != nil {
+	if err := m.load(true); err != nil {
 		_ = m.Close()
 		return nil, err
 	}
@@ -622,7 +622,7 @@ func (m *Manager) hostPluginsLocked() []HostPluginSummary {
 	return out
 }
 
-func (m *Manager) load() error {
+func (m *Manager) load(recoverSlots bool) error {
 	raw, err := os.ReadFile(m.registryPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -652,6 +652,14 @@ func (m *Manager) load() error {
 		var schema *rpkg.UISchema
 		state := "stopped"
 		lastErr := ""
+		if recoverSlots && !isUSBRecord(rec) && rec.Manifest.Console != nil {
+			if err := m.recoverConsole(rec); err != nil {
+				// Preserve the record and all ambiguous files for rescue. A broken
+				// console must not prevent unrelated services from starting.
+				rec.ConsoleDisabled = true
+				state, lastErr = "failed", "界面包回退恢复失败："+err.Error()
+			}
+		}
 		usbQuarantined := false
 		if isUSBRecord(rec) {
 			if rec.TrustedManifest != nil {
@@ -876,7 +884,7 @@ func PeekInventory(root string, reason string) Inventory {
 		o:       Options{Root: root},
 		plugins: map[string]*managedPlugin{},
 	}
-	if err := m.load(); err != nil {
+	if err := m.load(false); err != nil {
 		return inv
 	}
 	inv.Quarantined = m.quarantined
@@ -5353,6 +5361,13 @@ func (m *Manager) switchVersionLocked(next *managedPlugin, heavyStage, internalS
 			}
 		}
 	}
+	consoleRollback := rollback && !isUSB && old != nil && old.rec.Manifest.Console != nil && next.rec.Manifest.Console != nil && isHexSHA256(next.rec.PackageSHA256)
+	displaced := func(live string) string {
+		if consoleRollback {
+			return consoleOld(live, next.rec.PackageSHA256)
+		}
+		return live + ".old"
+	}
 	type moveRec struct {
 		root *os.Root // nil for internal OS path renames
 		from string
@@ -5423,7 +5438,7 @@ func (m *Manager) switchVersionLocked(next *managedPlugin, heavyStage, internalS
 		live := filepath.Join(internalRoot, "pkg")
 		from, to := filepath.Join(heavyStage, "pkg"), live+".prev"
 		if rollback {
-			from, to = to, live+".old"
+			from, to = to, displaced(live)
 		}
 		if old != nil {
 			if rollback {
@@ -5455,7 +5470,7 @@ func (m *Manager) switchVersionLocked(next *managedPlugin, heavyStage, internalS
 		live := filepath.Join(internalRoot, name)
 		from, to := filepath.Join(internalStage, name), live+".prev"
 		if rollback {
-			from, to = to, live+".old"
+			from, to = to, displaced(live)
 		}
 		if old != nil {
 			if rollback {
@@ -5479,6 +5494,11 @@ func (m *Manager) switchVersionLocked(next *managedPlugin, heavyStage, internalS
 			}
 		}
 		if err = moveOS(from, live); err != nil {
+			return err
+		}
+	}
+	if consoleRollback {
+		if err = syncConsoleDir(internalRoot); err != nil {
 			return err
 		}
 	}
