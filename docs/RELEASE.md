@@ -1,6 +1,6 @@
 # KNet 在线发布与回退
 
-三个仓库各发一个正式 Release。先保证路由器能匿名读取所需资源。当前私有仓库没有 Release，现有客户端没有 GitHub 私有仓库鉴权。可另设公开的发行仓库，或给基座使用自有公网 HTTPS 分发站。插件市场还依赖 GitHub API，单独给它一个静态下载地址无效。不要把令牌放进清单或镜像 URL。
+基座、面板和代理插件独立发布，未变更的组件无需重发。下文设为 Latest 的操作只适用于正式版。测试版须标为 prerelease 并保持原稳定版 Latest，先执行 [MCP 面板候选发布门槛与恢复演练](console-contract/MCP-TRIAL-ACCEPTANCE.md#发布者最小演练)。公开发行资源须允许客户端匿名读取。插件市场还依赖 GitHub API，单独给它一个静态下载地址无效。不要把令牌放进清单或镜像 URL。
 
 ## 基座 · kongjue/knet
 

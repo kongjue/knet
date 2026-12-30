@@ -44,3 +44,62 @@ go test -race -count=1 ./internal/server ./internal/rpkghost ./internal/app -run
 - [ ] 桌面和手机验证 24 小时 288 个时段及缺测显示、统一系统更新入口、两个版本、稳定与测试渠道切换、本地包识别和错包拒绝。插件页应隐藏面板，代理更新和上传入口独立。
 - [ ] 在支持新工具的获准测试环境先验证只读和默认预览，核实单项禁用、试用到期、取消、同发布者确认、重新登录后全局生效及回退入口。不得仅为验收在现网安装故障包。
 - [ ] 如另行授权实际变更，逐组件核实快照、管理可达性、LAN、DNS、双 WAN 和代理。真实断电、闪存缓存丢失和介质错误未验证。进程退出模拟不能证明硬件断电原子性。
+
+## 发布者最小演练
+
+### 先确定集成边界
+
+2026-12-31 07:31（北京时间）匿名核对 GitHub Releases、latest 和远端 Git 引用。基座和面板的 Latest 都是 v0.8.3，最新预发布均为 v0.8.4-beta.2。代理为 v1.0.5，无需联发。以下清单是当时的快照，发版前须重新查询。
+
+| 仓库 | 远端 main | Beta.2 标签提交 | 集成内容 |
+| --- | --- | --- | --- |
+| kongjue/knet | 69a57fb | 37d477c314b4c33c6ed0a7e4d31c57db36c3b689 | 按顺序保留 b8ed9c4、6121e0a、0810519、99d323a 及本次发布文档 |
+| kongjue/knet-console | 181c688 | a6c5808c2532bf18746d102fca5d12ccc14a0b3c | 已发布包兼容。无需合入其他面板工作树的改动 |
+
+在当时的引用上，两仓 main 到对应候选均可快进，无文本冲突。基座 main 到 Beta.2 另有 bc8ae50、0544e86、37d477c，面板 main 到 Beta.2 另有 ec9eed4、8e71647、a6c5808。不要向已含这些提交的分支重复挑取，也不要省略基座 Beta.2 依赖直接将 MCP 补丁放到旧 main。
+
+在基座候选根目录执行以下只读检查。若远端 main 已变化，使用最新目标提交重新核对祖先关系和合并结果。示例 Beta.3 未占用只是查询当时的结果，没有预留版本。
+
+```sh
+git merge-base --is-ancestor 37d477c314b4c33c6ed0a7e4d31c57db36c3b689 HEAD
+git log --reverse --oneline v0.8.4-beta.2..HEAD
+git diff --check v0.8.4-beta.2..HEAD
+for repo in knet knet-console; do
+  git ls-remote "https://github.com/kongjue/$repo.git" refs/heads/main 'refs/tags/v0.8.4*'
+  curl -fsSL "https://api.github.com/repos/kongjue/$repo/releases/latest" | python3 -c 'import json,sys;print(json.load(sys.stdin)["tag_name"])'
+done
+```
+
+### 签名和资产门槛
+
+本地模拟使用临时 Ed25519 密钥，测试版本 0.8.4-beta.3、构建号 202612302332。未创建标签。两端验证均在临时导出的源码中完成。
+
+1. 用候选的 `cmd/rpkg keygen` 生成一次性测试身份。面板使用 rpkg 文本公钥，基座使用同一公钥原始 32 字节的标准 Base64。不得将测试密钥、测试包或测试清单用于真实设备。
+2. 模拟构建 Linux ARM64 基座，XZ 使用 CRC32，实测 4,332,760 字节。按 [发布流程](../RELEASE.md) 运行 `cmd/knet-release`。逐一核对 ELF 内产品版本、构建号、兼容版本 2.3.7、公钥、清单下载 URL、压缩包长度和 SHA-256。签名工具本身不会检查 ELF 版本戳。
+3. 面板在 Beta.2 导出副本中仅同步修改 package.json 和 package/manifest.json 版本，执行 TypeScript 检查、Vite 构建和 `scripts/pack.mjs`，显式传入临时测试密钥与公钥。生成 any 架构包 671,170 字节，签名 verified，最低主机 2.3.7，接口要求 1.0。此次模拟改版仅用于验证流程。
+4. Beta.2 和候选基座的实际清单解析、验签及面板发布者识别代码均接受上述测试产物，修改清单 size 后均拒绝。测试只证明格式和处理流程兼容。正式签名身份、实际发行资产及下载链接仍须在独立授权的发布阶段复核。
+5. 发布前重新选择唯一版本和构建号，不能原样发布仍标记 Beta.2 的候选源码。沿用 Beta.2 的四个基座资产 `manifest.json`、`zteplus.xz`、`zteplus.xz.sig`、`SHA256SUMS`。清单签名不替代包的独立签名。本次未生成正式资产。若面板没有独立更新，保留已发布面板，不为匹配基座版本重发。发布后匿名回下载、验摘要和两种签名，再核对 prerelease 标志与稳定 Latest。
+
+### 正常登录后的最小验收（待实机执行）
+
+1. 测试机由用户正常登录管理面板。记录基座版本、已确认面板、有效恢复入口、冷备校验结果、空间与网络基线。仅在保留旧版且满足空间底线时升级基座，等健康确认后重新登录，再核对代理、双 WAN、DNS 和管理可达性。任何一步失败即停止后续安装，优先使用已验证的恢复路径。
+2. 有另一份已验签、同发布者、兼容且版本不同的面板包时，单独安装并保留已确认面板。不具备第二个版本时记录“缺少试用目标”。已是当前版本的幂等返回不能算作试用成功。浏览器不要同时发起另一轮试用。
+3. 在面板授权的 MCP 客户端调用 `tools/list`、`console_status`，检查已确认版本、目标、签名、旧版和密码要求。未授权写入时确认请求被拒。仅在用户同意后开启写入和更新两项权限。通过 `tools/call` 依次使用下表，令牌仅留在当前受信客户端内存，不写入报告。
+
+| 工具 | arguments | 预期与停点 |
+| --- | --- | --- |
+| console_trial_start | `{"id":"knet-console","dry_run":true}` | 目标正确、无需密码、全局选择未变 |
+| console_trial_start | `{"id":"knet-console","dry_run":false}` | 快照成功，返回 120 秒试用窗口。另一个浏览器仍使用原界面 |
+| console_status | `{}` | 有试用状态，响应不含试用令牌。无健康证据、目标变化或用户未确认时取消 |
+| console_rollback | `{"mode":"trial_cancel","dry_run":false}` | 取消分支。先预览，执行后原界面不变。也可等待超时，确认旧令牌失效 |
+| console_trial_confirm | `{"token":"<本次令牌>","dry_run":true}` | 确认分支。若已取消须重新开始。核对目标并获准后在有效期内将 dry_run 改为 false |
+| console_rollback | `{"id":"knet-console","mode":"package_rollback","dry_run":true}` | 仅预览旧包。实际回退需另有授权及可信备份，执行后重新登录并核对全局版本 |
+
+4. MCP 试用不会把普通浏览器切换到试用包。确认后从独立登录会话刷新首页，核实真实版本、资源加载、24 小时图、更新渠道和插件分离。按原状态收回临时授权。若网页异常，使用已验证的救援页和旧包，不反复确认或覆盖备份。
+5. 进程退出测试不能证明硬件断电安全。只有另行获准的备用机或可丢弃镜像才安排中断验证。优先检查注册表提交前后、恢复中再次中断和两次冷启动。检查选择摘要、当前与上版文件、配置及剩余空间，状态矛盾时保存现场并停止。现场未验证前不得宣称断电原子性。
+
+### Android 安装工具交付边界
+
+仓库已有 `companion/android`、`companion/core/mobile` 和 `companion/scripts/build-android.sh`。本轮只读核查，脚本语法通过。项目目录中未找到 AAR、APK，当前公开 Beta.2 和稳定版基座资产均无 APK。未发现当前 Mac 默认 SDK、Gradle 或 gomobile/gobind 工具链，未验证其他构建机。源码存在不能视为已完成安装包交付。
+
+后续独立交付应先核实项目应用 ID、历史签名身份和已发最高 versionCode。脚本忽略预发布后缀，0.8.4-beta.2 和 beta.3 默认均为 804，须显式分配递增的 ANDROID_VERSION_CODE。准备 SDK 35、NDK、Gradle 8.11.1 与脚本固定的 gomobile 工具链，在隔离目录重建 arm64-v8a AAR 和调试 APK，核对 SHA-256。按 Android 离线导出检查与测试机安装、升级取消、备份回读、恢复入口逐项验收。正式 APK 签名和发布另行授权，不阻塞本次基座源码集成。
