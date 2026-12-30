@@ -8,10 +8,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { safeLocalGet, safeLocalSet, safeSessionGet, safeSessionSet } from "../lib/storage";
 import type { V5Module } from "../components/v5/ConsoleShell";
 
+export type ClientView = "overview" | "domains" | "events" | "live";
+
 export interface AppRoute {
   module: V5Module;
   tab: string;
   clientId: string | null;
+  clientView?: ClientView;
   /** The device a timeline page is about. */
   policyMac: string;
   /** The built-in feature open on the plugins page. */
@@ -67,6 +70,10 @@ export function normalizeTab(mod: V5Module, rawTab?: string | null): string {
   return DEFAULT_TABS[mod];
 }
 
+function normalizeClientView(view: string | null | undefined): ClientView | undefined {
+  return view === "domains" || view === "events" || view === "live" ? view : undefined;
+}
+
 export function parseRouteFromUrl(pathname: string, search: string, hash: string): AppRoute | null {
   const params = new URLSearchParams(search);
   const clientId = params.get("client") || null;
@@ -74,7 +81,8 @@ export function parseRouteFromUrl(pathname: string, search: string, hash: string
   const rawTab = params.get("tab");
 
   if (clientId) {
-    return { module: "clients", tab: "list", clientId, policyMac: "" };
+    const clientView = normalizeClientView(params.get("view"));
+    return { module: "clients", tab: "list", clientId, policyMac: "", ...(clientView && { clientView }) };
   }
 
   // Primary clean pathname: /overview, /clients, /hardware, /proxy, etc.
@@ -115,6 +123,8 @@ export function buildRouteUrl(route: AppRoute): string {
   }
   if (route.module === "clients" && route.clientId) {
     params.set("client", route.clientId);
+    const clientView = normalizeClientView(route.clientView);
+    if (clientView) params.set("view", clientView);
   }
   if ((route.module === "timeline" || route.module === "diagnose" || route.module === "policy") && route.policyMac) {
     params.set("mac", route.policyMac);
@@ -170,6 +180,7 @@ export function routesEqual(a: AppRoute, b: AppRoute): boolean {
     a.module === b.module &&
     a.tab === b.tab &&
     a.clientId === b.clientId &&
+    normalizeClientView(a.clientView) === normalizeClientView(b.clientView) &&
     a.policyMac === b.policyMac &&
     (a.builtin ?? "") === (b.builtin ?? "")
   );
@@ -193,20 +204,25 @@ export function useRouter() {
     }
 
     const onPop = (e: PopStateEvent) => {
+      const urlRoute = parseRouteFromUrl(window.location.pathname, window.location.search, window.location.hash);
       const stateRoute =
         e.state && typeof e.state === "object" && (e.state as { hlRoute?: AppRoute }).hlRoute
           ? (e.state as { hlRoute: AppRoute }).hlRoute
-          : parseRouteFromUrl(window.location.pathname, window.location.search, window.location.hash) ?? {
+          : urlRoute ?? {
               module: "overview" as V5Module,
               tab: DEFAULT_TABS.overview,
               clientId: null,
               policyMac: "",
             };
       if (VALID_MODULES.includes(stateRoute.module)) {
+        const clientView = stateRoute.module === "clients" && stateRoute.clientId
+          ? normalizeClientView(urlRoute?.clientId === stateRoute.clientId ? urlRoute.clientView : stateRoute.clientView)
+          : undefined;
         const normalized: AppRoute = {
           module: stateRoute.module,
           tab: normalizeTab(stateRoute.module, stateRoute.tab),
           clientId: stateRoute.clientId || null,
+          ...(clientView && { clientView }),
           policyMac: stateRoute.policyMac || "",
           ...(stateRoute.module === "plugins" && stateRoute.builtin ? { builtin: stateRoute.builtin } : {}),
         };
@@ -260,10 +276,17 @@ export function useRouter() {
           : mod === prev.module
             ? prev.tab
             : DEFAULT_TABS[mod];
+      const clientId = next.clientId !== undefined
+        ? next.clientId
+        : mod === "clients" && next.module === undefined ? prev.clientId : null;
+      const clientView = mod === "clients" && clientId
+        ? normalizeClientView(next.clientView ?? (next.clientId === undefined ? prev.clientView : undefined))
+        : undefined;
       const target: AppRoute = {
         module: mod,
         tab,
-        clientId: next.clientId !== undefined ? next.clientId : mod === "clients" && next.module === undefined ? prev.clientId : null,
+        clientId,
+        ...(clientView && { clientView }),
         policyMac: next.policyMac !== undefined ? next.policyMac.toUpperCase() : "",
         ...(mod === "plugins" && next.builtin ? { builtin: next.builtin } : {}),
       };
@@ -277,7 +300,10 @@ export function useRouter() {
         try {
           const href = buildRouteUrl(target);
           if (opts.replace) {
-            window.history.replaceState({ hlRoute: target }, "", href);
+            const state = next.clientView === undefined
+              ? { hlRoute: target }
+              : stateAfterReload(window.history.state, target);
+            window.history.replaceState(state, "", href);
           } else {
             depthRef.current += 1;
             window.history.pushState({ hlRoute: target, hlFrom: `${prev.module}:${prev.tab}` }, "", href);
@@ -311,6 +337,13 @@ export function useRouter() {
     [navigate],
   );
 
+  const selectClientView = useCallback(
+    (clientView: ClientView) => {
+      navigate({ clientView }, { replace: true });
+    },
+    [navigate],
+  );
+
   const closeClient = useCallback(() => {
     if (depthRef.current > 0 && typeof window !== "undefined") {
       depthRef.current -= 1;
@@ -334,6 +367,7 @@ export function useRouter() {
     selectModule,
     selectTab,
     openClient,
+    selectClientView,
     closeClient,
     openTimeline,
   };

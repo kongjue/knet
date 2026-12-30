@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { tr } from "../../../i18n/index.ts";
+import { capOf, defaultReasonMessage, refreshCapabilities, useCapabilities } from "../../../engine/capabilities";
 import { zte } from "../../../engine/zteApi.ts";
 import { ConfirmDialog, ConsoleCheckbox } from "../../../components/v5/ConsolePrimitives";
 import { ToggleSwitch } from "../../../components/ui/Primitives";
@@ -9,18 +10,39 @@ import { valueOf, type AIStatus, type AITool } from "./api";
 import { copyText, Note, SubTitle, when } from "./parts";
 import type { Builtins } from "./useBuiltins";
 
-type Grant = "allow_write" | "allow_stock_tuning" | "allow_stock_web";
+type Grant = "allow_write" | "allow_stock_tuning" | "allow_stock_web" | "allow_update";
 const GRANT_TEXT: Record<Grant, [string, string]> = {
+  allow_update: [tr("允许 AI 检查基座更新"), tr("AI 可以检查新版本。如果同时允许修改设置，AI 还能安装签名更新或退回上一版，操作时基座会重启。")],
   allow_write: [tr("允许 AI 修改设置"), tr("AI 将能修改 DNS、去广告、设备策略和配置快照，而不只是查看。")],
   allow_stock_tuning: [tr("允许调整原厂底层参数"), tr("AI 将能改原厂内核、Wi-Fi 射频、DHCP 绑定和端口转发等底层设置。每次修改都要再次确认，可一键回滚。")],
   allow_stock_web: [tr("允许修改原厂网页高级设置"), tr("AI 将能用保存的原厂管理密码修改原厂网页里的高级设置，例如 NAT、防火墙等级和 DMZ。")],
 };
 const CATEGORY: Record<string, string> = {
+  device_policy: tr("设备管控"), self_update: tr("基座更新"), console_ui: tr("界面包"),
   system: tr("系统与日志"), network: tr("网络诊断"), dns_adblock: tr("DNS 与去广告"), devices_config: tr("设备与配置"),
   stock_diagnostics: tr("原厂只读检查"), stock_tuning: tr("原厂底层调优"), stock_web: tr("原厂网页高级设置"),
 };
 
 export function AIPanel({ b }: { b: Builtins }) {
+  const caps = useCapabilities();
+  const cap = capOf(caps, "ai_mcp");
+  const a = valueOf(b.ai.data);
+  const error = b.ai.error || caps.error || (cap.state === "disabled" && cap.reason !== "not_enabled" ? defaultReasonMessage(cap) : "");
+  if (error || caps.status === "error") return (
+    <Banner tone="bad">
+      {tr("读取失败：{0}", error || tr("正在准备"))}
+      <button type="button" className="u5-btn u5-btn-secondary ml-2" onClick={() => void Promise.all([refreshCapabilities(), b.ai.refresh()])}>{tr("重试")}</button>
+    </Banner>
+  );
+  if (!a || cap.state === "unsupported") return null;
+  const canUpdate = caps.status === "ready" && cap.state === "available" &&
+    a.enabled === true && a.configured === true && typeof a.allow_update === "boolean" &&
+    (a.update_tools ?? 0) > 0 && a.tools?.some(t => t.update === true);
+  // Drop pending confirmations and revealed keys when the authorization context changes.
+  return <AIControls key={[a.masked_token, a.enabled, a.configured, a.allow_write, a.allow_update, canUpdate].join(":")} b={b} canUpdate={canUpdate} />;
+}
+
+function AIControls({ b, canUpdate }: { b: Builtins; canUpdate: boolean }) {
   const a = valueOf(b.ai.data);
   const { busy, run, notice } = useAction();
   /** The plain key after "show" or "copy"; only in memory while this dialog is open. */
@@ -71,6 +93,7 @@ export function AIPanel({ b }: { b: Builtins }) {
   };
   const endpoint = `${window.location.origin}${a.endpoint_path || "/api/v1/mcp"}`;
   const locked = (t: AITool) =>
+    t.update && !a.allow_update ? tr("需先允许 AI 检查基座更新") :
     t.write && !a.allow_write ? tr("需先允许修改设置") : t.stock_tuning && !a.allow_stock_tuning ? tr("需先允许调整原厂底层参数") : t.stock_web && !a.allow_stock_web ? tr("需先允许修改原厂网页设置") : "";
   const groups: [string, AITool[]][] = [];
   for (const t of a.tools ?? []) {
@@ -135,6 +158,11 @@ export function AIPanel({ b }: { b: Builtins }) {
         <summary className="cursor-pointer select-none py-1 text-[length:var(--u5-fs-base)] font-medium text-[var(--u5-ink)]">{tr("高级设置")}</summary>
         <div className="flex flex-col gap-4 pt-2">
           <div>
+            {canUpdate && typeof a.allow_update === "boolean" && (
+              <SettingRow label={GRANT_TEXT.allow_update[0]} note={a.allow_write ? tr("开启后还可安装更新或退回上一版") : tr("只检查版本，安装和回退还需要修改设置权限")}>
+                <ToggleSwitch checked={a.allow_update} disabled={!!busy} ariaLabel={GRANT_TEXT.allow_update[0]} onChange={() => grant("allow_update", !a.allow_update)} />
+              </SettingRow>
+            )}
             <SettingRow label={GRANT_TEXT.allow_stock_tuning[0]} note={!a.allow_write ? tr("需先允许 AI 修改设置") : tr("改原厂内核和 Wi-Fi 等底层参数")}>
               <ToggleSwitch checked={a.allow_stock_tuning} disabled={!!busy || (!a.allow_write && !a.allow_stock_tuning)} ariaLabel={GRANT_TEXT.allow_stock_tuning[0]} onChange={() => grant("allow_stock_tuning", !a.allow_stock_tuning)} />
             </SettingRow>

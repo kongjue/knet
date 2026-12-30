@@ -286,7 +286,16 @@ export function PluginsView({ builtin, onSelectBuiltin, onSelectModule }: {
                       <div className="flex min-w-0 items-center gap-3">
                         <PluginLogo plugin={p} size={30} />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate font-medium text-[var(--u5-ink)]">{nameOf(p)}</div>
+                          <button
+                            type="button"
+                            className="block max-w-full truncate rounded-sm text-left font-medium text-[var(--u5-ink)] hover:text-[var(--u5-blue)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--u5-blue)]"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelected(p.id);
+                            }}
+                          >
+                            {nameOf(p)}
+                          </button>
                           <div className="truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]" title={p.manifest.description}>{fixed || p.manifest.description || p.id}</div>
                         </div>
                       </div>
@@ -346,7 +355,7 @@ export function PluginsView({ builtin, onSelectBuiltin, onSelectModule }: {
           />
         )}
       </CenteredModal>
-      <CenteredModal open={Boolean(active)} onClose={() => setSelected(null)} maxWidth={720}>
+      <CenteredModal open={Boolean(active)} onClose={() => setSelected(null)} maxWidth={720} ariaLabel={active ? nameOf(active) : undefined}>
         {active && <PluginDetail key={active.id} plugin={active} refresh={refresh} busy={!!busy} armed={armed} notice={notice} onAction={act} onClose={() => setSelected(null)} />}
       </CenteredModal>
     </div>

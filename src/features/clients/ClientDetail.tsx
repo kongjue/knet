@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { ApRadioNode } from "../../types/network";
 import { HardwareGlyph } from "../../components/HardwareGlyph";
 import { CopyValue, resolveApLabel } from "../../components/clients/ClientUi";
@@ -22,6 +22,7 @@ import { shallowEqual, telemetryStore, useTelemetrySlice, type TelemetryState } 
 import { icons, traffic, type EnrichedClient } from "./deviceInfo";
 import { useMetrics } from "../../hooks/useMetrics";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
+import type { ClientView } from "../../hooks/useRouter";
 import { Domains, Throughput, type Window } from "./ClientActivity";
 import { PolicyEditor } from "../policy/PolicyEditor";
 import { sameMac, stateLabel, stateTone, toneClass, usePolicy } from "../policy/api";
@@ -42,36 +43,14 @@ async function wake(mac: string, name: string) {
 
 const pickClients = (s: TelemetryState) => ({ clients: s.snap.clients });
 
-type Tab = "overview" | "domains" | "events" | "live";
-const TABS: readonly Tab[] = ["overview", "domains", "events", "live"];
-
-// The router rewrites the address before this page is loaded, so the tab asked for comes from the address the browser opened.
-const opened = typeof performance === "undefined" ? undefined : (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.name;
-const loaded = opened ? new URL(opened).searchParams : undefined;
-let pending = loaded?.get("client") ? { client: loaded.get("client")!, view: loaded.get("view") } : undefined;
-
-/** The tab named by ?view= of the address, so a reload stays on it. */
-function viewFromUrl(id: string): Tab {
-  let v = new URLSearchParams(window.location.search).get("view");
-  if (!v && pending?.client === id) v = pending.view;
-  return TABS.find(t => t === v) ?? "overview";
-}
-
-function keepViewInUrl(tab: Tab) {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has("client")) return;
-  if (tab === "overview") url.searchParams.delete("view");
-  else url.searchParams.set("view", tab);
-  const href = url.pathname + url.search + url.hash;
-  if (href !== window.location.pathname + window.location.search + window.location.hash) window.history.replaceState(window.history.state, "", href);
-}
-
 const OVERVIEW_WINDOWS: Window[] = ["1h", "6h", "24h"];
 const DOMAIN_WINDOWS: DomainWindow[] = ["1h", "6h", "24h", "7d"];
 const EVENT_WINDOWS: EventWindow[] = ["24h", "7d", "30d", "90d"];
 
-export function ClientDetail({ client: c, apNodes, dw, onBack, onUpdateAlias, updateIcon }: {
+export function ClientDetail({ client: c, tab: requestedTab, onSelectTab, apNodes, dw, onBack, onUpdateAlias, updateIcon }: {
   client: EnrichedClient;
+  tab: ClientView;
+  onSelectTab: (view: ClientView) => void;
   apNodes: ApRadioNode[];
   dw: DualWan;
   onBack: () => void;
@@ -80,15 +59,9 @@ export function ClientDetail({ client: c, apNodes, dw, onBack, onUpdateAlias, up
 }) {
   const [editing, setEditing] = useState(false);
   const [rules, setRules] = useState(false);
-  const [tab, setTab] = useState<Tab>(() => viewFromUrl(c.id));
   const [overviewWin, setOverviewWin] = useState<Window>("1h");
   const [domainWin, setDomainWin] = useState<DomainWindow>("1h");
   const [eventWin, setEventWin] = useState<EventWindow>("7d");
-  // The router writes the address once after the first render; ours goes in after it.
-  useEffect(() => {
-    const t = setTimeout(() => keepViewInUrl(tab), 0);
-    return () => clearTimeout(t);
-  }, [tab]);
   const action = useAction();
   const compact = useCompactLayout();
   const caps = useCapabilities();
@@ -102,6 +75,9 @@ export function ClientDetail({ client: c, apNodes, dw, onBack, onUpdateAlias, up
   const diagnoseSupported = isSupported(caps, "diagnose");
   const historySupported = isSupported(caps, "history");
   const dnsSupported = isAnySupported(caps, ["dns_filter", "dns_optimizer"]);
+  const tab = (requestedTab === "events" && !historySupported) ||
+    ((requestedTab === "domains" || requestedTab === "live") && !dnsSupported)
+    ? "overview" : requestedTab;
   const metrics = useMetrics();
   const policy = usePolicy();
   const { clients } = useTelemetrySlice(pickClients, shallowEqual);
@@ -199,11 +175,11 @@ export function ClientDetail({ client: c, apNodes, dw, onBack, onUpdateAlias, up
       <div role="tablist" aria-label={tr("设备详情与日志切换")} className="grid auto-cols-fr grid-flow-col border-b border-[var(--u5-hairline)] md:flex md:items-center md:gap-2 md:border-b-0">
         {([
           ["overview", tr("概览与管控")],
-          ...(dnsSupported ? [["domains", tr("访问与域名")] as [Tab, string]] : []),
-          ...(historySupported ? [["events", tr("上下线与漫游")] as [Tab, string]] : []),
-          ...(dnsSupported ? [["live", tr("实时 DNS")] as [Tab, string]] : []),
-        ] as Array<[Tab, string]>).map(([id, label]) =>
-          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { pending = undefined; setTab(id); }}
+          ...(dnsSupported ? [["domains", tr("访问与域名")] as [ClientView, string]] : []),
+          ...(historySupported ? [["events", tr("上下线与漫游")] as [ClientView, string]] : []),
+          ...(dnsSupported ? [["live", tr("实时 DNS")] as [ClientView, string]] : []),
+        ] as Array<[ClientView, string]>).map(([id, label]) =>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onSelectTab(id)}
             className={`relative min-h-11 min-w-0 text-center text-[length:var(--u5-fs-sm)] font-medium transition md:whitespace-nowrap md:px-4 md:py-3 md:text-[length:var(--u5-fs-base)] ${tab === id ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink-3)] hover:text-[var(--u5-ink)]"}`}>
             {label}
             {tab === id && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 mx-auto h-[2px] w-8 rounded-full bg-[var(--u5-blue)] md:inset-x-2 md:w-auto" />}

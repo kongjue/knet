@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { errText, zte } from "../../../engine/zteApi.ts";
 import { isBuiltinSupported, useCapabilities } from "../../../engine/capabilities";
 import { useRouterData } from "../../zte/ui";
-import { isUnsupported, load, type AIStatus, type DoctorReport, type HAToken, type IPv6Rule, type Loaded, type Security, type SideStore, type Vendors, type WolDevice } from "./api";
+import { UNSUPPORTED, isUnsupported, load, type AIStatus, type DoctorReport, type HAToken, type IPv6Rule, type Loaded, type Security, type SideStore, type Vendors, type WolDevice } from "./api";
 
 /** Polled at most this often, and only while the page is visible. */
 const EVERY = 30_000;
@@ -70,7 +70,7 @@ export interface AdblockBrief {
 export function useBuiltins() {
   const caps = useCapabilities();
   const opt = <T,>(id: string, fn: () => Promise<Loaded<T>>) =>
-    isBuiltinSupported(caps, id) ? fn : () => Promise.resolve({ unsupported: true } as Loaded<T>);
+    isBuiltinSupported(caps, id) ? fn : () => Promise.resolve<Loaded<T>>(UNSUPPORTED);
   return {
     sidestore: useRouterData(() => load<SideStore>("sidestore"), EVERY),
     wol: useRouterData(opt("wol", () => load<{ devices: WolDevice[] | null }>("wol")), EVERY),

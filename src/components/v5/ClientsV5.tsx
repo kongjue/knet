@@ -3,6 +3,7 @@ import type { ClientDevice, NetworkSnapshot } from "../../types/network";
 import { createLiveBaseSnapshot } from "../../engine/liveAdapter";
 import { isSupported, useCapabilities } from "../../engine/capabilities";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
+import type { ClientView } from "../../hooks/useRouter";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { useControlStatus } from "../control/controlHooks";
 import { icons, useDeviceInfo } from "../../features/clients/deviceInfo";
@@ -17,6 +18,8 @@ import { useDualWan } from "../../features/dualwan/useDualWan";
 
 interface ClientsV5Props {
   selectedClientId: string | null;
+  clientView: ClientView;
+  onSelectClientView: (view: ClientView) => void;
   onSelectClient: (id: string) => void;
   onCloseClient: () => void;
   onUpdateAlias: (id: string, alias: string) => Promise<boolean>;
@@ -26,7 +29,7 @@ interface ClientsV5Props {
 const BASE_SNAP = createLiveBaseSnapshot();
 const selectClientsSlice = (s: TelemetryState) => ({ clients: s.snap.clients, apNodes: s.snap.apNodes, router: s.snap.router });
 
-export function ClientsV5({ selectedClientId, onSelectClient, onCloseClient, onUpdateAlias, onOpenTimeline }: ClientsV5Props) {
+export function ClientsV5({ selectedClientId, clientView, onSelectClientView, onSelectClient, onCloseClient, onUpdateAlias, onOpenTimeline }: ClientsV5Props) {
   const slice = useTelemetrySlice(selectClientsSlice, shallowEqual);
   const compact = useCompactLayout();
   const caps = useCapabilities();
@@ -72,7 +75,7 @@ export function ClientsV5({ selectedClientId, onSelectClient, onCloseClient, onU
   }, [active, onCloseClient]);
 
   if (active) {
-    return <ClientDetail key={active.id} client={active} updateIcon={updateIcon} apNodes={snap.apNodes} dw={dw} onBack={onCloseClient} onUpdateAlias={onUpdateAlias} />;
+    return <ClientDetail key={active.id} client={active} tab={clientView} onSelectTab={onSelectClientView} updateIcon={updateIcon} apNodes={snap.apNodes} dw={dw} onBack={onCloseClient} onUpdateAlias={onUpdateAlias} />;
   }
   return (
     <>

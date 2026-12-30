@@ -159,6 +159,7 @@ function stateOf(id: BuiltinId, b: Builtins, plugins: PluginBrief[] | undefined,
       return { status: text, tone, summary: bad || tr("{0} 项都正常", d.report.checks.length) };
     }
     case "ai": {
+      if (b.ai.error) return { status: tr("读取失败"), tone: "bad", summary: b.ai.error };
       const a = valueOf(b.ai.data);
       if (!a) return pending(b.ai)!;
       const toggle = { checked: a.enabled, label: tr("AI 助手接口"), path: "ai", body: (enabled: boolean) => ({ enabled }) };

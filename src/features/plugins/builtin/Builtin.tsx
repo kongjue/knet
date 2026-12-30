@@ -1,6 +1,6 @@
 import { tr } from "../../../i18n/index.ts";
 import { zte } from "../../../engine/zteApi.ts";
-import { activeProxyProvider, useCapabilities } from "../../../engine/capabilities";
+import { activeProxyProvider, refreshCapabilities, useCapabilities } from "../../../engine/capabilities";
 import { ModalHeader } from "../../../components/v5/ConsolePrimitives";
 import { ToggleSwitch } from "../../../components/ui/Primitives";
 import { IconChevronRight } from "../../../components/v5/KubaiIcons";
@@ -25,7 +25,7 @@ export async function flip(b: Builtins, row: BuiltinRow, next: boolean) {
     await zte(row.toggle.path, "PATCH", row.toggle.body(next));
   } finally {
     if (row.id === "sidestore") await b.sidestore.refresh();
-    if (row.id === "ai") await b.ai.refresh();
+    if (row.id === "ai") await Promise.all([b.ai.refresh(), refreshCapabilities()]);
   }
 }
 
@@ -134,6 +134,7 @@ export function BuiltinDetail({ row, b, plugins, busy, notice, onToggle, onClose
   };
   let body: React.ReactNode = null;
   if (unsupported) body = <Banner tone="warn">{tr("此设备不支持这项功能。")}</Banner>;
+  else if (failed && row.id === "ai") body = <AIPanel b={b} />;
   else if (failed) body = <Banner tone="bad">{tr("读取失败：{0}", src.error)}</Banner>;
   else if (src && !src.data) body = <p className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取…")}</p>;
   else {

@@ -103,6 +103,7 @@ export interface AITool {
   write: boolean;
   stock_tuning?: boolean;
   stock_web?: boolean;
+  update?: boolean;
   enabled: boolean;
 }
 /** GET/PATCH ai (server.AIStatus). `token` is the plain key: keep it in memory only. */
@@ -111,11 +112,13 @@ export interface AIStatus {
   allow_write: boolean;
   allow_stock_tuning: boolean;
   allow_stock_web: boolean;
+  allow_update?: boolean;
   configured: boolean;
   token?: string;
   masked_token?: string;
   endpoint_path: string;
   tool_count: number;
+  update_tools?: number;
   enabled_tool_count: number;
   enabled_read_tools: number;
   enabled_write_tools: number;

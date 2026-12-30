@@ -8,26 +8,51 @@ let serial = 1;
 const fakeToken = (kind) => `${FAKE}-${kind}-${serial++}`;
 const fail = (code, message) => Object.assign(new Error(message), { status: code });
 
-// Name, category, write, stock_tuning, stock_web; labels as in the catalog of server/ai.go.
+// Name, category, write, stock_tuning, stock_web, update; labels as in the catalog of server/ai.go.
 const TOOLS = [
+  ["router_iptables_stats", "system", "防火墙与连接追踪", "查看 ZTEPLUS 防火墙链计数与 conntrack 表"],
   ["router_status", "system", "路由器状态总览", "查看运行状态、流量、存储、插件与告警"],
   ["router_doctor", "system", "四项网络体检", "检测系统时钟、WAN、DNS 与闪存健康"],
   ["router_logs", "system", "系统与操作日志", "读取最近的系统与操作日志"],
   ["traffic_stats", "system", "实时流量与负载趋势", "读取流量与负载"],
+  ["net_capture", "network", "实时轻量抓包", "抓取局域网 DNS、TLS SNI、TCP 握手与 ICMP 异常包"],
   ["net_probe", "network", "主动连通性探测", "从路由器探测一个地址"],
+  ["dns_probe", "dns_adblock", "测速 DNS 上游", "并发测试当前与候选 DNS 上游延迟与可用性"],
+  ["adblock_status", "dns_adblock", "查看去广告列表与预算", "查看 16 个规则槽位、合并规则数、闪存预算、黑白名单及预设目录"],
+  ["adblock_lookup", "dns_adblock", "去广告与 Hosts 反查", "检查域名是否命中广告规则、黑白名单或内网 Hosts"],
   ["dns_status", "dns_adblock", "查看 DNS 优选配置", "读取 DNS 配置"],
   ["dns_logs", "dns_adblock", "查询实时 DNS 日志", "读取 DNS 查询记录"],
   ["dns_update", "dns_adblock", "修改 DNS 配置", "修改上游与缓存", "w"],
   ["adblock_control", "dns_adblock", "控制去广告规则", "暂停、恢复或修改规则", "w"],
+  ["config_export", "devices_config", "导出脱敏配置快照", "导出不含密码与密钥的完整可移植配置"],
+  ["config_backups_list", "devices_config", "查看内置配置快照", "查看路由器闪存中的内置配置快照、基线标记与硬件自适应存储预算"],
+  ["utilities_manage", "devices_config", "控制实用工具", "管理 SideStore 局域网续签、WOL 唤醒、IPv6 与时钟同步", "w"],
+  ["config_push", "devices_config", "批量配置预览与下发", "支持 dry_run 差异预览与自动保护快照后一键下发多模块配置", "w"],
   ["devices_list", "devices_config", "联网设备与工具状态", "读取联网设备"],
   ["device_update", "devices_config", "修改设备策略", "改别名、暂停上网", "w"],
   ["config_backup", "devices_config", "管理与恢复配置快照", "创建或恢复快照", "w"],
+  ["stock_hardware_perf", "stock_diagnostics", "原厂网口与硬件状态", "网口、IPv4/IPv6 路由、DHCP 地址池、无线链路、校时、硬件转发与温度"],
+  ["stock_csp_inspect", "stock_diagnostics", "原厂配置表只读检查", "只读查询原厂白名单表，WAN 检测、IP 和 PPP 表仅返回各自允许的状态字段"],
   ["stock_wifi_status", "stock_diagnostics", "原厂 Wi-Fi 射频与客户端遥测", "只读"],
+  ["stock_dhcp_leases", "stock_tuning", "原厂 DHCP 静态 IP 绑定", "查看、新增或删除局域网 MAC-IP 静态绑定（带自动回滚与网段校验）", "w", "t"],
+  ["stock_port_forward", "stock_tuning", "原厂端口转发与 UPnP", "管理外网端口映射与 UPnP（永久禁止暴露 22/80/9099 等管理端口）", "w", "t"],
+  ["stock_system_prefs", "stock_tuning", "原厂指示灯与动态 QoS 偏好", "控制面板指示灯开关与原厂动态 QoS 带宽偏好", "w", "t"],
+  ["stock_tuning_control", "stock_tuning", "底层调优事务确认与一键回滚", "查询待确认事务状态、确认保留、立即撤回或一键还原全部底层调优至出厂基线", "w", "t"],
   ["stock_runtime_tune", "stock_tuning", "原厂内核网络运行时调优", "调整原厂参数", "w", "t"],
   ["stock_wifi_tune", "stock_tuning", "原厂 Wi-Fi 射频参数调优", "调整射频参数", "w", "t"],
   ["stock_web_status", "stock_web", "原厂网页高级设置查询", "读取原厂网页设置", "", "", "s"],
   ["stock_web_manage", "stock_web", "原厂网页高级设置修改", "修改原厂网页设置", "w", "", "s"],
-].map(([name, category, label, description, w, t, s]) => ({ name, category, label, description, write: !!w, stock_tuning: !!t, stock_web: !!s }));
+  ["device_policy_status", "device_policy", "设备管控状态", "查看设备的限速、定时断网与每日配额"],
+  ["device_policy_set", "device_policy", "设置设备管控", "设置限速、定时断网和每日配额", "w"],
+  ["device_policy_clear", "device_policy", "清除设备管控", "清除面板设置的定时断网、配额和限速", "w"],
+  ["device_policy_override", "device_policy", "临时放行 30 分钟", "暂停定时断网和配额 30 分钟", "w"],
+  ["update_status", "self_update", "基座更新状态", "查看当前基座版本与可退回的上一版"],
+  ["update_check", "self_update", "检查基座更新", "只从自有更新源检查新版本", "", "", "", "u"],
+  ["update_apply", "self_update", "更新基座", "从自有更新源下载并校验签名后安装", "w", "", "", "u"],
+  ["update_rollback", "self_update", "退回上一版基座", "退回保留的上一版基座并重启", "w", "", "", "u"],
+  ["console_status", "console_ui", "界面包状态", "查看正在使用的界面包与可选界面包"],
+  ["console_reset", "console_ui", "切回救援页", "不再使用界面包，回到内置救援页", "w"],
+].map(([name, category, label, description, w, t, s, u]) => ({ name, category, label, description, write: !!w, stock_tuning: !!t, stock_web: !!s, update: !!u }));
 
 const state = {
   sidestore: { enabled: true, running: true, supported: true, iface: "br0", target_ip: "10.7.0.1", packets_reflected: 18_342, bytes_reflected: 9_874_120, last_active: "" },
@@ -37,7 +62,7 @@ const state = {
   ],
   ipv6: null, // filled from the recording on first use
   haToken: FAKE + "-ha-0",
-  ai: { enabled: true, allow_write: false, allow_stock_tuning: false, allow_stock_web: false, token: FAKE + "-ai-0", disabled_tools: ["router_logs"], cred: false },
+  ai: { enabled: true, allow_write: false, allow_stock_tuning: false, allow_stock_web: false, allow_update: false, token: FAKE + "-ai-0", disabled_tools: ["router_logs"], cred: false },
   doctorRuns: 0,
   unsupported: [],
   rpkgScene: { proxyMissing: false, proxyRunning: null, proxyState: null, proxyError: "", proxyCrashes: 0, boxState: null, boxError: "", boxHealth: "", boxMissing: false, boxCrashes: 0 },
@@ -100,14 +125,14 @@ export function applyRpkgMock(rpkg, proxyItem) {
 
 function aiStatus() {
   const a = state.ai;
-  const writeOK = a.allow_write, tuneOK = a.allow_write && a.allow_stock_tuning, webOK = a.allow_stock_web;
-  const tools = TOOLS.map((t) => ({ ...t, enabled: (!t.write || writeOK) && (!t.stock_tuning || tuneOK) && (!t.stock_web || webOK) && !a.disabled_tools.includes(t.name) }));
+  const writeOK = a.allow_write, tuneOK = a.allow_write && a.allow_stock_tuning, webOK = a.allow_stock_web, updOK = a.allow_update;
+  const tools = TOOLS.map((t) => ({ ...t, enabled: (!t.write || writeOK) && (!t.stock_tuning || tuneOK) && (!t.stock_web || webOK) && (!t.update || updOK) && !a.disabled_tools.includes(t.name) }));
   const on = tools.filter((t) => t.enabled);
   return {
-    enabled: a.enabled, allow_write: writeOK, allow_stock_tuning: tuneOK, allow_stock_web: webOK,
+    enabled: a.enabled, allow_write: writeOK, allow_stock_tuning: tuneOK, allow_stock_web: webOK, allow_update: updOK,
     configured: !!a.token, ...(a.token ? { token: a.token, masked_token: mask(a.token) } : {}),
     endpoint_path: "/api/v1/mcp", tool_count: tools.length, read_tools: tools.filter((t) => !t.write).length, write_tools: tools.filter((t) => t.write).length,
-    stock_tools: tools.filter((t) => t.stock_tuning).length, stock_web_tools: tools.filter((t) => t.stock_web).length,
+    stock_tools: tools.filter((t) => t.stock_tuning).length, stock_web_tools: tools.filter((t) => t.stock_web).length, update_tools: tools.filter((t) => t.update).length,
     enabled_tool_count: on.length, enabled_read_tools: on.filter((t) => !t.write).length, enabled_write_tools: on.filter((t) => t.write).length,
     disabled_tools: [...a.disabled_tools].sort(), tools,
     stock_tuning: { attestation: { present: true, valid: true, firmware_match: true, clean_stock: true, external_exported: false, ssh_verified: true }, capabilities: { has_sendcmd: true }, baseline_count: 3, recent_entries: [] },
@@ -221,7 +246,7 @@ export async function builtinMock(path, method, body, recorded) {
       if (body.allow_stock_tuning === true && !(body.allow_write ?? a.allow_write)) throw fail(400, "请先开启「允许 AI 修改配置」，再启用原厂底层联合调优");
       if (body.allow_stock_web === true && !a.cred) throw fail(400, "请先输入并验证路由器原厂管理密码，再开启原厂网页接口");
       if (body.allow_write === false) a.allow_stock_tuning = false;
-      for (const k of ["allow_write", "allow_stock_tuning", "allow_stock_web"]) if (typeof body[k] === "boolean") a[k] = body[k];
+      for (const k of ["allow_write", "allow_stock_tuning", "allow_stock_web", "allow_update"]) if (typeof body[k] === "boolean") a[k] = body[k];
       if (Array.isArray(body.disabled_tools)) a.disabled_tools = body.disabled_tools.filter((n) => TOOLS.some((t) => t.name === n));
       if (typeof body.enabled === "boolean") {
         a.enabled = body.enabled;
@@ -230,7 +255,7 @@ export async function builtinMock(path, method, body, recorded) {
       return aiStatus();
     }
     if (key === "POST ai/token") return (a.token = fakeToken("ai")), aiStatus();
-    if (key === "DELETE ai/token") return Object.assign(a, { token: "", enabled: false, allow_stock_tuning: false, allow_stock_web: false }), aiStatus();
+    if (key === "DELETE ai/token") return Object.assign(a, { token: "", enabled: false, allow_stock_tuning: false, allow_stock_web: false, allow_update: false }), aiStatus();
     if (key === "POST ai/stock-web/verify") {
       if (!body.password) throw fail(400, "请输入原厂管理密码");
       if (body.password !== "admin") throw fail(400, "原厂管理密码不正确（测试环境的密码是 admin）");

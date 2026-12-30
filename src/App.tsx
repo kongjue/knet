@@ -20,7 +20,7 @@ import { ConsoleShell, type TopTabItem, type V5Module } from "./components/v5/Co
 import { AuthGate } from "./components/v5/AuthGate";
 import { useAuth } from "./hooks/useAuth";
 import { useTheme } from "./hooks/useTheme";
-import { useRouter, type AppRoute } from "./hooks/useRouter";
+import { useRouter, type AppRoute, type ClientView } from "./hooks/useRouter";
 import { telemetryStore, useTelemetryControl } from "./store/telemetryStore";
 import type { ThemePreference } from "./utils/theme";
 
@@ -106,6 +106,7 @@ interface ActiveModuleViewProps {
   onSelectBuiltin: (id: string | null) => void;
   onSelectTab: (tab: string) => void;
   onOpenClient: (id: string) => void;
+  onSelectClientView: (view: ClientView) => void;
   onCloseClient: () => void;
   onOpenTimeline: (mac?: string) => void;
   onOpenPolicy: (mac: string) => void;
@@ -127,6 +128,7 @@ const ActiveModuleView = memo(function ActiveModuleView({
   onSelectBuiltin,
   onSelectTab,
   onOpenClient,
+  onSelectClientView,
   onCloseClient,
   onOpenTimeline,
   onOpenPolicy,
@@ -168,6 +170,8 @@ const ActiveModuleView = memo(function ActiveModuleView({
       return (
         <ClientsV5
           selectedClientId={route.clientId}
+          clientView={route.clientView ?? "overview"}
+          onSelectClientView={onSelectClientView}
           onSelectClient={onOpenClient}
           onCloseClient={onCloseClient}
           onUpdateAlias={saveAlias}
@@ -204,7 +208,7 @@ export function App() {
   const { authState, unlock, retry } = useAuth(true);
   const caps = useCapabilities();
   const [compatDismissed, setCompatDismissed] = useState(false);
-  const { route, routeKey, navigate, selectModule, selectTab, openClient, closeClient, openTimeline } = useRouter();
+  const { route, routeKey, navigate, selectModule, selectTab, openClient, selectClientView, closeClient, openTimeline } = useRouter();
   const openPolicy = useCallback((mac: string) => navigate({ module: "policy", tab: "device", policyMac: mac }), [navigate]);
   const selectBuiltin = useCallback((id: string | null) => navigate({ module: "plugins", builtin: id ?? undefined }, { replace: true }), [navigate]);
   const { liveReady, liveOffline, live, pausedForSpeed, freshness } = useTelemetryControl();
@@ -419,6 +423,7 @@ export function App() {
                     onSelectBuiltin={selectBuiltin}
                     onSelectTab={selectTab}
                     onOpenClient={openClient}
+                    onSelectClientView={selectClientView}
                     onCloseClient={closeClient}
                     onOpenTimeline={openTimeline}
                     onOpenPolicy={openPolicy}
