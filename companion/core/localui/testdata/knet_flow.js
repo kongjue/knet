@@ -80,7 +80,7 @@ async function page(model, opts = {}) {
         break;
       case "/api/restore/plan": response.data = { channel: "ssh", summary: "plan" }; break;
       case "/api/config": break;
-      case "/api/discover": if (opts.guided) response.data = {default_zteplus_xz:"/fixture/zteplus.xz"}; break;
+      case "/api/discover": if (opts.guided) response.data = {default_zteplus_xz:"/fixture/knet-arm64.xz"}; break;
       case "/api/install/preview":
         response.data = {official:true,version:"0.8.2+123",size:1234,sha256:(opts.changed && count(path)>1?"ff":"ab").repeat(32)};
         break;

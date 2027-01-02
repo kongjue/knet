@@ -93,7 +93,7 @@ func (msg *pluginReply) validate(lite bool) error {
 // calls from other local clients. Do not pipe any server-supplied shell text.
 func rescueControl(ctx context.Context, tr Transport, lite bool, action PluginAction, id, etag string) (*pluginReply, error) {
 	const pick = `[ -S ` + runtimeDir + `/control/ctl.sock ] || exit 46
-for bin in ` + runtimeDir + "/bin/zteplus " + QDUUZteplusELF + `; do
+for bin in ` + runtimeDir + "/bin/knet " + QDUUZteplusELF + " " + runtimeDir + "/bin/zteplus" + `; do
   [ -f "$bin" ] && [ -x "$bin" ] && [ ! -L "$bin" ] || continue
   exec "$bin" ctl plugins`
 	var args string

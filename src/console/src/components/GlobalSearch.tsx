@@ -88,7 +88,7 @@ const PAGES: SearchItem[] = [
   page("clients", tr("网络终端"), { module: "clients" }, tr("clients 设备 终端 暂停上网 别名 双 wan 宽带 出口 分流 ipv6")),
   page("hardware", tr("端口与硬件"), { module: "hardware" }, tr("hardware 网口 机箱 wan")),
   page("timeline", tr("时光机"), { module: "timeline" }, tr("timeline 时间线 事件 日志")),
-  page("proxy", tr("代理"), { module: "proxy" }, tr("proxy zteclash clash 代理 世界地图")),
+  page("proxy", tr("代理"), { module: "proxy" }, tr("proxy knet-proxy clash 代理 世界地图")),
   page("policy", tr("安全防护"), { module: "policy" }, tr("policy 安全防护 设备管控 限速 定时断网 流量配额 家长 放行")),
   page("policy-rules", tr("策略总表"), { module: "policy", tab: "rules" }, tr("策略总表 限速 断网 配额 端口转发 ipv6 例外")),
   page("firewall", tr("防火墙与安全检查"), { module: "policy", tab: "firewall" }, tr("firewall 防火墙 端口转发 映射 upnp dmz ipv6 放行 安全检查 静默升级")),

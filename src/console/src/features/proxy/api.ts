@@ -2,8 +2,19 @@
 import { activeProxyProvider, getCapabilitiesSnapshot } from "../../engine/capabilities";
 import { fmtBytes } from "../../lib/format";
 
-export const PROXY_PLUGIN_ID = "zteclash";
+export const PROXY_PLUGIN_ID = "knet-proxy";
+export const LEGACY_PROXY_PLUGIN_ID = "zteclash";
+export const KNOWN_PROXY_PLUGIN_IDS = new Set([PROXY_PLUGIN_ID, LEGACY_PROXY_PLUGIN_ID]);
+export const KNOWN_PROXY_ADAPTERS = new Set(["knet-proxy/1", "zteclash/1"]);
 export const base = `rpkg-ui/${PROXY_PLUGIN_ID}/api/`;
+
+export function isKnownProxyPluginId(id?: string): boolean {
+  return KNOWN_PROXY_PLUGIN_IDS.has((id ?? "").trim().toLowerCase());
+}
+
+export function isKnownProxyAdapter(adapter?: string): boolean {
+  return KNOWN_PROXY_ADAPTERS.has((adapter ?? "").trim().toLowerCase());
+}
 
 /** Normalize a provider's api_base (e.g. "/api/v1/rpkg-ui/foo/api/") to a path relative to /api/v1/. */
 export function normalizeProxyApiBase(apiBase?: string, fallbackId = PROXY_PLUGIN_ID): string {

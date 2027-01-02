@@ -117,7 +117,7 @@ function matchInstalledPlugin(repo: string, installed: readonly PluginBrief[]): 
   const lower = repo.trim().toLowerCase();
   return installed.find((p) => {
     if (p.market_repo && p.market_repo.trim().toLowerCase() === lower) return true;
-    if (lower === KNET_PROXY_REPO && p.id === "zteclash") return true;
+    if (lower === KNET_PROXY_REPO && (p.id === "knet-proxy" || p.id === "zteclash")) return true;
     return false;
   });
 }

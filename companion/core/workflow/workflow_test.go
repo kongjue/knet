@@ -1227,4 +1227,13 @@ func TestReleaseManifestPick(t *testing.T) {
 	if e, ok := legacy.pick("zteplus"); !ok || e.URL != "u" {
 		t.Fatalf("legacy pick = %+v", e)
 	}
+	// Match knet-arm64.xz and knet.xz by name in files[] and top-level URL.
+	knetFiles := releaseManifest{Files: []releaseEntry{{Name: "knet-arm64.xz", URL: "https://x/knet-arm64.xz"}}}
+	if e, ok := knetFiles.pick("zteplus"); !ok || e.Name != "knet-arm64.xz" {
+		t.Fatalf("knet-arm64 pick = %+v", e)
+	}
+	knetFlat := releaseManifest{URL: "https://x/knet-arm64.xz", SHA256: "cc"}
+	if e, ok := knetFlat.pick("zteplus"); !ok || e.Name != "knet-arm64.xz" || e.URL != "https://x/knet-arm64.xz" {
+		t.Fatalf("knet flat pick = %+v", e)
+	}
 }

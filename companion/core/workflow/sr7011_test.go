@@ -849,7 +849,7 @@ func (s *sr7011FakeShell) Run(_ context.Context, cmd string) (string, string, in
 			app = 1
 		}
 		mnt := 0
-		if strings.Contains(s.mounts, " /var/run/zteplus ") {
+		if strings.Contains(s.mounts, " /var/run/knet ") || strings.Contains(s.mounts, " /var/run/zteplus ") {
 			mnt = 1
 		}
 		return fmt.Sprintf("iptables=0\nip6tables=0\npkg=%d\napp=%d\nmount=%d\n", pkg, app, mnt), "", 0, nil
@@ -1070,7 +1070,7 @@ func TestSR7011FullLifecycleSetupSSHInstallInspectAndRestore(t *testing.T) {
 	if err := os.WriteFile(daemonPath, []byte("synthetic-daemon-xz"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sh.decompressedSize[QDUUStageDir+"/zteplus.xz"] = 9 * MiB
+	sh.decompressedSize[QDUUStageDir+"/"+ZteplusXZ] = 9 * MiB
 
 	// Flip consoleRunning once start.sh is triggered.
 	origDepsProbe := deps.Probe
@@ -1078,7 +1078,7 @@ func TestSR7011FullLifecycleSetupSSHInstallInspectAndRestore(t *testing.T) {
 		if port == ConsolePort {
 			sh.mu.Lock()
 			for _, c := range sh.cmds {
-				if strings.Contains(c, "(/bin/sh /Plugin/apps/zteplus/start.sh") {
+				if strings.Contains(c, "(/bin/sh "+AppDir+"/start.sh") {
 					consoleRunning = true
 					break
 				}
@@ -1219,7 +1219,7 @@ func TestSR7011FullLifecycleSetupSSHInstallInspectAndRestore(t *testing.T) {
 func TestSR7011DirectELFFlashFloorRejected(t *testing.T) {
 	sh := newSR7011FakeShell()
 	sh.pluginFreeBytes = 10 * MiB // enough for compressed .xz, NOT enough for JFFS2 Direct-ELF (70% of 12 MiB = 8.4 MiB) + 2.5 MiB floor
-	sh.decompressedSize[QDUUStageDir+"/zteplus.xz"] = 12 * MiB
+	sh.decompressedSize[QDUUStageDir+"/"+ZteplusXZ] = 12 * MiB
 
 	tmpDir := t.TempDir()
 	daemonPath := filepath.Join(tmpDir, "zteplus.xz")
@@ -1611,7 +1611,7 @@ func TestSR7011DirectELFRollbackRestoresPreviousELFOnReadinessFailure(t *testing
 	sh.files[ConfigPath] = []byte(`{"listen":"0.0.0.0:9099","auth":{"setup_complete":true}}`)
 	sh.files[QDUUPluginPath] = []byte("#!/bin/sh\n" + QDUUHookVersion + "\n")
 	sh.files[QDUUConfPath] = []byte(QDUUConfContent)
-	sh.decompressedSize[QDUUStageDir+"/zteplus.xz"] = 4 * MiB
+	sh.decompressedSize[QDUUStageDir+"/"+ZteplusXZ] = 4 * MiB
 
 	tmpDir := t.TempDir()
 	daemonPath := filepath.Join(tmpDir, "zteplus.xz")
@@ -1832,9 +1832,9 @@ func TestSR7011ChainStockUUFullLifecycleAndGuards(t *testing.T) {
 					sh.mu.Lock()
 					running := false
 					for _, c := range sh.cmds {
-						if strings.Contains(c, "(/bin/sh /Plugin/apps/zteplus/start.sh") {
+						if strings.Contains(c, "(/bin/sh "+AppDir+"/start.sh") {
 							running = true
-						} else if strings.Contains(c, "/Plugin/apps/zteplus/stop.sh") {
+						} else if strings.Contains(c, AppDir+"/stop.sh") {
 							running = false
 						}
 					}
@@ -1921,7 +1921,7 @@ func TestSR7011ChainStockUUFullLifecycleAndGuards(t *testing.T) {
 				if err := os.WriteFile(daemonPath, []byte("synthetic-daemon-xz"), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				sh.decompressedSize[QDUUStageDir+"/zteplus.xz"] = 9 * MiB
+				sh.decompressedSize[QDUUStageDir+"/"+ZteplusXZ] = 9 * MiB
 				if _, err := InstallZTEPlus(ctx, req, deps, InstallOptions{
 					ZteplusXZPath: daemonPath,
 					ChainStockUU:  true,
@@ -2193,7 +2193,7 @@ func TestSR7011ChainStockUUFullLifecycleAndGuards(t *testing.T) {
 		sh.qduuEnable = "1"
 		sh.files[QDUUPluginPath] = append([]byte(nil), stockBin...)
 		sh.files[QDUUConfPath] = append([]byte(nil), stockConf...)
-		sh.decompressedSize[QDUUStageDir+"/zteplus.xz"] = 9 * MiB
+		sh.decompressedSize[QDUUStageDir+"/"+ZteplusXZ] = 9 * MiB
 		sshReady := false
 		consoleRunning := false
 		deps := makeDeps(sh, syntheticSR7011ConfigBlob(t, "1"), &sshReady, &consoleRunning)

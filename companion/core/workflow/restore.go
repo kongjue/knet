@@ -667,6 +667,9 @@ func RestoreStock(ctx context.Context, req Request, deps Deps, opts RestoreOptio
 		if err != nil {
 			return nil, fmt.Errorf("workflow: 无法读取 PluginInfo，已中止恢复（未改动路由器）: %w", err)
 		}
+		if _, err := resolvePluginRow(rowsBefore, "knet"); err != nil {
+			return nil, err
+		}
 		if _, err := resolvePluginRow(rowsBefore, "zteplus"); err != nil {
 			return nil, err
 		}
@@ -731,8 +734,8 @@ func RestoreStock(ctx context.Context, req Request, deps Deps, opts RestoreOptio
 	}
 
 	// 1) Stop the daemon, launcher, and proxy core FIRST so the reconciler
-	// cannot re-insert rules and /var/run/zteplus is not busy at umount.
-	_ = run("执行 stop.sh", "/bin/sh "+AppDir+"/stop.sh 2>/dev/null || true")
+	// cannot re-insert rules and /var/run/knet (or legacy /var/run/zteplus) is not busy at umount.
+	_ = run("执行 stop.sh", "/bin/sh "+AppDir+"/stop.sh 2>/dev/null || true; if [ -f "+LegacyAppDir+"/stop.sh ]; then /bin/sh "+LegacyAppDir+"/stop.sh 2>/dev/null || true; fi")
 	_ = run("结束残留进程", stopZTEPlusProcessCmd(profile))
 	if err := deps.sleep(ctx, time.Second); err != nil {
 		return nil, err
@@ -740,7 +743,7 @@ func RestoreStock(ctx context.Context, req Request, deps Deps, opts RestoreOptio
 	if err := verifyMainStopped(ctx, tr); err != nil {
 		return nil, err
 	}
-	_ = run("停止 zteplus 服务", "if [ -x "+AppDir+"/zteplus-watchdog-cleanup.sh ]; then ZTEPLUS_RUN_DIR=/var/run/zteplus /bin/sh "+AppDir+"/zteplus-watchdog-cleanup.sh; fi")
+	_ = run("停止 knet 服务", "if [ -x "+AppDir+"/zteplus-watchdog-cleanup.sh ]; then KNET_RUN_DIR="+RunDir+" ZTEPLUS_RUN_DIR="+RunDir+" /bin/sh "+AppDir+"/zteplus-watchdog-cleanup.sh; fi; if [ -x "+LegacyAppDir+"/zteplus-watchdog-cleanup.sh ]; then KNET_RUN_DIR="+LegacyRunDir+" ZTEPLUS_RUN_DIR="+LegacyRunDir+" /bin/sh "+LegacyAppDir+"/zteplus-watchdog-cleanup.sh; fi")
 	Emit(emit, StepVerify, TotalSteps, "服务已停止", "", LevelInfo, 30)
 
 	// 2) Remove only our firewall jumps, chains, and exact SideStore reflector rules.
@@ -769,26 +772,35 @@ func RestoreStock(ctx context.Context, req Request, deps Deps, opts RestoreOptio
 	_ = run("清理 SideStore 规则与接口", sideStoreCleanupCommandForProfile(profile))
 	Emit(emit, StepVerify, TotalSteps, "防火墙链已清理", fmt.Sprintf("%d 条链", len(captureChains)), LevelInfo, 45)
 
-	// 3) tmpfs / cgroup / package directories.
-	_ = run("卸载 tmpfs", "umount /var/run/zteplus 2>/dev/null || true")
-	_ = run("清理 cgroup", `for d in /sys/fs/cgroup/memory/zteplus-*; do [ -d "$d" ] && rmdir "$d" 2>/dev/null || true; done`)
-	if rmErr := run("删除插件目录", "rm -rf "+PkgDir+" "+AppDir); rmErr != nil {
+	// 3) tmpfs / cgroup / package directories (both new /Plugin/knet and legacy /Plugin/zteplus).
+	_ = run("卸载 tmpfs", "umount "+RunDir+" 2>/dev/null || true; umount "+LegacyRunDir+" 2>/dev/null || true")
+	_ = run("清理 cgroup", `for d in /sys/fs/cgroup/memory/knet-* /sys/fs/cgroup/memory/zteplus-*; do [ -d "$d" ] && rmdir "$d" 2>/dev/null || true; done`)
+	if rmErr := run("删除插件目录", "rm -rf "+PkgDir+" "+AppDir+" "+LegacyPkgDir+" "+LegacyAppDir); rmErr != nil {
 		res.Partial = true
 		res.SSHKept = true
 		res.Warnings = append(res.Warnings, "删除插件目录失败，已保留 SSH 救援通道："+safeErr(rmErr))
 		return res, fmt.Errorf("workflow: %w（已保留 SSH 救援通道）", rmErr)
 	}
 
-	// 4) PluginInfo row (skipped on QDUU autostart models; RestoreStandard keeps
+	// 4) PluginInfo rows (skipped on QDUU autostart models; RestoreStandard keeps
 	// /Plugin/ssh32, /Plugin/uuplugin, /Plugin/uu.conf, and QDCfg=1 intact).
 	if !profile.UsesQDUUAutostart() {
-		removed, err := deletePluginInfo(ctx, tr, "zteplus")
+		removedKNet, err := deletePluginInfo(ctx, tr, "knet")
 		if err != nil {
 			res.Partial = true
 			res.SSHKept = true
 			return res, err
 		}
-		if removed {
+		if removedKNet {
+			res.Executed = append(res.Executed, "删除 knet PluginInfo 行")
+		}
+		removedLegacy, err := deletePluginInfo(ctx, tr, "zteplus")
+		if err != nil {
+			res.Partial = true
+			res.SSHKept = true
+			return res, err
+		}
+		if removedLegacy {
 			res.Executed = append(res.Executed, "删除 zteplus PluginInfo 行")
 		}
 	}
@@ -1355,7 +1367,7 @@ func inspectConfigBinPlugins(xmlDoc []byte) (hasZTEPlus, hasSSH32 bool, err erro
 		return false, false, err
 	}
 	for _, row := range rows {
-		if row.ID == "zteplus" || row.Name == "zteplus" {
+		if row.ID == "knet" || row.Name == "knet" || row.ID == "zteplus" || row.Name == "zteplus" {
 			hasZTEPlus = true
 		}
 		if row.ID == "ssh32" || row.Name == "ssh32" {
@@ -1473,13 +1485,13 @@ func residueCheckCommand() string {
 			`if v6=$(ip6tables -S 2>/dev/null); then `+
 			`c=$(printf '%%s\n' "$v6" | %s grep -Ec 'ZTEPLUS_|(sidestore.*10\.7\.0\.1|10\.7\.0\.1.*sidestore)'); echo "ip6tables=$c"; `+
 			`else echo "ip6tables=ERR"; rc=1; fi; `+
-			`if [ -e %s ]; then echo "pkg=1"; else echo "pkg=0"; fi; `+
-			`if [ -e %s ]; then echo "app=1"; else echo "app=0"; fi; `+
+			`if [ -e %s ] || [ -e %s ]; then echo "pkg=1"; else echo "pkg=0"; fi; `+
+			`if [ -e %s ] || [ -e %s ]; then echo "app=1"; else echo "app=0"; fi; `+
 			`if mt=$(mount 2>/dev/null); then `+
-			`c=$(printf '%%s\n' "$mt" | %s grep -c ' /var/run/zteplus '); echo "mount=$c"; `+
+			`c=$(printf '%%s\n' "$mt" | %s grep -Ec ' (%s|%s) '); echo "mount=$c"; `+
 			`else echo "mount=ERR"; rc=1; fi; `+
 			`[ "$rc" -eq 0 ]`,
-		BusyBox, BusyBox, PkgDir, AppDir, BusyBox)
+		BusyBox, BusyBox, PkgDir, LegacyPkgDir, AppDir, LegacyAppDir, BusyBox, RunDir, LegacyRunDir)
 }
 
 // checkResidue reports any remaining ZTEPLUS_* / SideStore rules or directories.

@@ -242,7 +242,9 @@ func discoverLocalResources(baseWorkDir, workDirOverride, profileDir, legacyDir,
 	}
 	for _, r := range roots {
 		for _, sub := range []string{r, filepath.Join(r, "dist"), filepath.Join(r, "deploy")} {
-			scanPkg(sub, "zteplus.xz", &rep.ZteplusXZ)
+			scanPkg(sub, workflow.ZteplusXZ, &rep.ZteplusXZ)
+			scanPkg(sub, "knet.xz", &rep.ZteplusXZ)
+			scanPkg(sub, workflow.LegacyDaemonXZName, &rep.ZteplusXZ)
 			if entries, err := os.ReadDir(sub); err == nil {
 				for _, e := range entries {
 					if e.IsDir() {
@@ -271,7 +273,7 @@ func discoverLocalResources(baseWorkDir, workDirOverride, profileDir, legacyDir,
 			switch {
 			case strings.HasSuffix(low, ".xz") && (strings.Contains(low, "zteplus-lite") || strings.Contains(low, "zteplus_lite")):
 				addPkgFile(full, e.Name()+" (uploads)", &rep.ZteplusLiteXZs)
-			case strings.HasSuffix(low, ".xz") && strings.Contains(low, "zteplus"):
+			case strings.HasSuffix(low, ".xz") && (strings.Contains(low, "knet") || strings.Contains(low, "zteplus")) && !strings.Contains(low, "lite"):
 				addPkgFile(full, e.Name()+" (uploads)", &rep.ZteplusXZ)
 			}
 		}

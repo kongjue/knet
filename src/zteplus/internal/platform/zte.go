@@ -17,7 +17,7 @@ func init() {
 func (ZTEAdapter) Name() string              { return "zte" }
 func (ZTEAdapter) DisplayName() string       { return "ZTE Stock" }
 func (ZTEAdapter) SupportsStockTuning() bool { return true }
-func (ZTEAdapter) DefaultDataDir() string    { return "/Plugin/zteplus" }
+func (ZTEAdapter) DefaultDataDir() string    { return "/Plugin/knet" }
 func (ZTEAdapter) DefaultLANBridge() string  { return "br0" }
 
 func (ZTEAdapter) Detect(_ context.Context, fs hwprofile.FSReader) bool {

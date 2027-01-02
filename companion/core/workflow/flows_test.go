@@ -746,13 +746,50 @@ func TestInstallZTEPlusHappyPath(t *testing.T) {
 			t.Fatalf("%s was not present after committed install", path)
 		}
 	}
-	if findPluginRow(env.shell.pluginRows, "zteplus") == nil {
-		t.Fatal("zteplus PluginInfo row was not registered")
+	if findPluginRow(env.shell.pluginRows, "knet") == nil {
+		t.Fatal("knet PluginInfo row was not registered")
 	}
 	for p := range env.shell.files {
 		if strings.Contains(p, ".install-bak-") {
 			t.Fatalf("leftover rollback backup after commit: %s", p)
 		}
+	}
+}
+
+func TestInstallKNetRetiresLegacyZTEPlusPluginRow(t *testing.T) {
+	env := newTestEnv(t)
+	daemon, _ := installFixtures(t)
+	env.shell.pluginRows = []PluginInfoRow{
+		{Row: 0, ID: "uu", StartCMD: "/bin/sh /apps/apps/uu/start.sh", Fields: map[string]string{"ID": "uu", "StartCMD": "/bin/sh /apps/apps/uu/start.sh"}},
+		{Row: 1, ID: "zteplus", StartCMD: ExpectedStartCMD("zteplus"), Fields: map[string]string{"ID": "zteplus", "StartCMD": ExpectedStartCMD("zteplus")}},
+	}
+	env.shell.files[LegacyAppDir+"/start.sh"] = []byte("#!/bin/sh\n")
+	started := false
+	env.deps.Probe = func(_ context.Context, _ string, port int, _ time.Duration) bool {
+		return port == ConsolePort && started
+	}
+	env.deps.ProbeConsoleHTTP = func(_ context.Context, _ string, _ int, _ time.Duration) error { return nil }
+	env.deps.OpenSSH = func(context.Context, Request) (Transport, error) {
+		return &hookShell{
+			fakeShell: env.shell,
+			onRun: func(cmd string) {
+				if strings.Contains(cmd, AppDir+"/start.sh") {
+					started = true
+				}
+			},
+		}, nil
+	}
+	res, err := InstallZTEPlus(context.Background(), env.req(), env.deps, InstallOptions{
+		ZteplusXZPath: daemon,
+	}, nil)
+	if err != nil || !res.Installed {
+		t.Fatalf("InstallZTEPlus upgrade from legacy zteplus failed: res=%+v err=%v", res, err)
+	}
+	if findPluginRow(env.shell.pluginRows, "knet") == nil {
+		t.Fatal("knet PluginInfo row was not registered")
+	}
+	if findPluginRow(env.shell.pluginRows, "zteplus") != nil {
+		t.Fatal("legacy zteplus PluginInfo row was not retired after knet install")
 	}
 }
 

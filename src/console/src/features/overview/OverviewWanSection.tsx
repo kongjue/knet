@@ -9,7 +9,7 @@ import type { NetworkSnapshot, SnapshotFreshness } from "../../types/network";
 import { SR1010Chassis } from "../../components/SR1010Chassis";
 import { OverviewAlertsBody } from "./OverviewAlerts";
 import { GenericChassis } from "../../components/GenericChassis";
-import { PROXY_PLUGIN_ID, safe } from "../proxy/api";
+import { isKnownProxyPluginId, safe } from "../proxy/api";
 import {
   activeProxyProvider,
   deviceInfo,
@@ -141,7 +141,7 @@ export function Routing({ snap }: { snap: NetworkSnapshot }) {
   const state = useReport<RoutingReport>(dualWanSupported ? "dualwan/state" : "");
   const packages = useReport<{items: {id: string; running: boolean}[]}>(caps.compat ? "rpkg" : "");
   const provider = activeProxyProvider(caps);
-  const legacyProxy = packages?.items?.find(p => p.id === PROXY_PLUGIN_ID || /^(mihomo|clash|sing-box|openclash)$/i.test(p.id));
+  const legacyProxy = packages?.items?.find(p => isKnownProxyPluginId(p.id) || /^(mihomo|clash|sing-box|openclash)$/i.test(p.id));
   if (!dualWanSupported && !proxySupported) return null;
   const sync = state?.sync;
   const failover = state?.config?.manager?.failover;

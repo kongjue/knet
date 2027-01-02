@@ -1860,7 +1860,7 @@ export const EN: Record<string, string> = {
   "clients 设备 终端 暂停上网 别名 双 wan 宽带 出口 分流 ipv6": "clients devices pause alias dual wan broadband exit routing ipv6 设备 终端",
   "hardware 网口 机箱 wan": "hardware ports chassis wan 网口 机箱",
   "timeline 时间线 事件 日志": "timeline events log 时间线 事件 日志",
-  "proxy zteclash clash 代理 世界地图": "proxy zteclash clash world map 代理 世界地图",
+  "proxy knet-proxy clash 代理 世界地图": "proxy knet-proxy clash world map 代理 世界地图",
   "firewall 防火墙 端口转发 映射 upnp dmz": "firewall port forwarding upnp dmz 防火墙 端口转发",
   "speed 测速 宽带 内网 延迟": "speed test broadband lan latency 测速 宽带 内网",
   "dns adblock 广告 拦截": "dns adblock ads block 广告 拦截",

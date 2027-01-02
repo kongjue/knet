@@ -81,7 +81,7 @@ func (b *Backend) UpdateStatus() server.UpdateStatus {
 	}
 	out := server.UpdateStatus{
 		Version: model.Version, ProductVersion: model.ProductVersion, Build: "dev-mock",
-		PackagePath: "/Plugin/zteplus/bin/zteplus.xz", PackageExists: true,
+		PackagePath: "/Plugin/knet/bin/knet.xz", PackageExists: true,
 		PackageSHA256: b.updatePkgSHA, PackageSize: b.updatePkgSize,
 		State: b.updateState, Pending: b.updateState.Pending,
 		ManifestURL:        b.cfg.Update.ManifestURL,
@@ -312,7 +312,7 @@ func (b *Backend) ApplyUpdate(_ context.Context, confirm string) (server.UpdateR
 	}
 	oldSHA, oldSize := b.updatePkgSHA, b.updatePkgSize
 	b.updateBackup = &server.UpdateBackupInfo{
-		Path: "/Plugin/zteplus/bin/zteplus.xz.prev", Exists: true,
+		Path: "/Plugin/knet/bin/knet.xz.prev", Exists: true,
 		Size: oldSize, SHA256: oldSHA, Version: model.Version, ProductVersion: model.ProductVersion,
 		ModTime: now.UTC().Format(time.RFC3339),
 	}

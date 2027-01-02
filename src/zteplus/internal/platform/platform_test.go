@@ -126,7 +126,7 @@ func TestBuiltinAdaptersAndOrder(t *testing.T) {
 
 	zte, ok := ResolveByName("ZTE")
 	if !ok || zte.Name() != "zte" || zte.DisplayName() == "" || !zte.SupportsStockTuning() ||
-		zte.DefaultDataDir() != "/Plugin/zteplus" || zte.DefaultLANBridge() != "br0" {
+		zte.DefaultDataDir() != "/Plugin/knet" || zte.DefaultLANBridge() != "br0" {
 		t.Fatalf("unexpected zte adapter: ok=%v adapter=%#v", ok, zte)
 	}
 	gen, ok := ResolveByName(" generic ")

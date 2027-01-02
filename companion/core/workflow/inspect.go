@@ -526,6 +526,7 @@ func collectConfigBinFacts(xmlDoc []byte, profile ztecfg.DeviceProfile, res *Ins
 
 func thirdPartyPluginIDs(rows []PluginInfoRow) []string {
 	known := map[string]bool{
+		"knet":    true,
 		"zteplus": true,
 		"ssh32":   true,
 	}
@@ -653,8 +654,8 @@ func collectSSHFactsForProfile(ctx context.Context, tr Transport, res *InspectRe
 			firstNonEmpty(fields["Wan_Enable"], "?")), true, "")
 	}
 
-	// ZTEPlus install state.
-	if out, _, code, err := tr.Run(ctx, "test -e "+PkgDir+" && echo yes || echo no"); err == nil && code == 0 {
+	// KNet / legacy ZTEPlus install state.
+	if out, _, code, err := tr.Run(ctx, "test -e "+PkgDir+" -o -e "+LegacyPkgDir+" && echo yes || echo no"); err == nil && code == 0 {
 		res.ZTEPlus.Installed = strings.TrimSpace(out) == "yes"
 	}
 	if res.ZTEPlus.Installed {
@@ -676,8 +677,15 @@ func collectSSHFactsForProfile(ctx context.Context, tr Transport, res *InspectRe
 			res.ZTEPlus.PluginInfoKnown = true
 			res.ZTEPlus.PluginInfoRow = -1
 			for _, row := range rows {
-				if row.ID == "zteplus" || row.Name == "zteplus" {
+				if row.ID == "knet" || row.Name == "knet" {
 					res.ZTEPlus.PluginInfoRow = row.Row
+				}
+			}
+			if res.ZTEPlus.PluginInfoRow < 0 {
+				for _, row := range rows {
+					if row.ID == "zteplus" || row.Name == "zteplus" {
+						res.ZTEPlus.PluginInfoRow = row.Row
+					}
 				}
 			}
 			addFact("PluginInfo 行数", strconv.Itoa(len(rows)), true, "")
@@ -688,7 +696,7 @@ func collectSSHFactsForProfile(ctx context.Context, tr Transport, res *InspectRe
 		}
 
 		// Running processes of interest.
-		if out, _, code, err := tr.Run(ctx, "ps 2>/dev/null | "+BusyBox+" grep -E 'zteplus|dropbear' | "+BusyBox+" grep -v grep"); err == nil && code == 0 {
+		if out, _, code, err := tr.Run(ctx, "ps 2>/dev/null | "+BusyBox+" grep -E 'knet|zteplus|dropbear' | "+BusyBox+" grep -v grep"); err == nil && code == 0 {
 			n := len(nonEmptyLines(out))
 			addFact("相关进程", strconv.Itoa(n), true, "")
 		}

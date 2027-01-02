@@ -18,7 +18,7 @@ import {
 } from "../../engine/capabilities";
 import { readConsoleUiMeta } from "../../engine/consoleUi";
 import { CapabilityNotice } from "../../components/CapabilityNotice";
-import { PROXY_PLUGIN_ID } from "../proxy/api";
+import { isKnownProxyPluginId, LEGACY_PROXY_PLUGIN_ID, PROXY_PLUGIN_ID } from "../proxy/api";
 import { Banner, useAction, useRouterData } from "../zte/ui";
 import type { V5Module } from "../../components/v5/ConsoleShell";
 import { BuiltinDetail, BuiltinSection, flip } from "./builtin/Builtin";
@@ -49,7 +49,7 @@ const FALLBACK_BOX_DEPENDENTS = new Set(["ddns", "home-dns", "net-capture"]);
 const nameOf = (p: Plugin) =>
   p.id === RUNTIME_BOX_ID
     ? tr("公共组件")
-    : p.id === PROXY_PLUGIN_ID && (!p.manifest.name || /^zteclash$/i.test(p.manifest.name))
+    : isKnownProxyPluginId(p.id) && (!p.manifest.name || /^(zteclash|knet-proxy)$/i.test(p.manifest.name))
       ? "KNet Proxy"
       : p.manifest.name || p.id;
 /** Why the panel offers no start or stop; empty when it does. */
@@ -90,6 +90,7 @@ const MARKS: Record<string, [typeof IconContainer, string]> = {
   "net-capture": [IconRadar, "#e2742f"],
   [RUNTIME_BOX_ID]: [IconLayers, "#7c5cff"],
   [PROXY_PLUGIN_ID]: [IconRoute, "#d9467a"],
+  [LEGACY_PROXY_PLUGIN_ID]: [IconRoute, "#d9467a"],
   [BUILTIN_HIDDEN_ID]: [IconGitBranch, "#2f7cf6"],
   "github-boost": [IconCode, "#5b6b84"],
   status: [IconActivity, "#14b8a6"],

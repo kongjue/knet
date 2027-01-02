@@ -28,7 +28,7 @@ for f in /proc/[0-9]*/exe; do
    [ "$(wc -c < "$cmd" 2>/dev/null)" = 0 ] && continue
    exit 1
  fi
- case "$target" in */rpkg-v1/*|/var/run/zteplus/rpkg-v1/*|/tmp/zteplus-lite/rpkg-v1/*|*/zteplus|*/zteplus-lite) exit 2;; esac
+ case "$target" in */rpkg-v1/*|/var/run/knet/rpkg-v1/*|/var/run/zteplus/rpkg-v1/*|/tmp/zteplus-lite/rpkg-v1/*|*/knet|*/zteplus|*/zteplus-lite) exit 2;; esac
  pid=${f%/exe}; pid=${pid##*/}
  if [ "$pid" != "$$" ] && [ "$pid" != "$PPID" ] && [ -r "$cmd" ]; then
    if tr '\000' '\n' < "$cmd" 2>/dev/null | grep -qE '^/[^[:space:]]*/rpkg-v1/'; then exit 2; fi
@@ -118,9 +118,9 @@ rm -f ` + config + `.direct && sync || exit 3
 	}
 	// Scope the shutdown to the enhancement, never the Lite master script
 	// (which would terminate the separate SSH service).
-	stop := `[ -f /Plugin/apps/zteplus/stop.sh ] && [ ! -L /Plugin/apps/zteplus/stop.sh ] || exit 1
-/bin/sh /Plugin/apps/zteplus/stop.sh >/dev/null 2>&1`
-	cleanup := `[ -f /Plugin/apps/zteplus/zteplus-watchdog-cleanup.sh ] && [ ! -L /Plugin/apps/zteplus/zteplus-watchdog-cleanup.sh ] && /bin/sh /Plugin/apps/zteplus/zteplus-watchdog-cleanup.sh >/dev/null 2>&1`
+	stop := `[ -f ` + AppDir + `/stop.sh ] && [ ! -L ` + AppDir + `/stop.sh ] || exit 1
+/bin/sh ` + AppDir + `/stop.sh >/dev/null 2>&1`
+	cleanup := `[ -f ` + AppDir + `/zteplus-watchdog-cleanup.sh ] && [ ! -L ` + AppDir + `/zteplus-watchdog-cleanup.sh ] && /bin/sh ` + AppDir + `/zteplus-watchdog-cleanup.sh >/dev/null 2>&1`
 	if lite {
 		stop, cleanup = stopLiteDaemonCmd(), flushLiteFirewallCmd()
 	}

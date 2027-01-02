@@ -7,8 +7,10 @@ import "zteplus-companion/core/ztecfg"
 const (
 	// PluginRoot is the only writable flash partition.
 	PluginRoot = "/Plugin"
-	// PkgDir is the ZTEPlus package directory.
-	PkgDir = "/Plugin/zteplus"
+	// PkgDir is the KNet package directory.
+	PkgDir = "/Plugin/knet"
+	// LegacyPkgDir is the pre-migration ZTEPlus package directory.
+	LegacyPkgDir = "/Plugin/zteplus"
 	// BinDir holds the compressed daemon and its digest sidecar.
 	BinDir = PkgDir + "/bin"
 	// CoreDir is kept only for legacy cleanup of older installations.
@@ -26,7 +28,13 @@ const (
 	// RulesDir holds the rule sets.
 	RulesDir = PkgDir + "/rules"
 	// AppDir holds the PluginInfo wrappers and lifecycle scripts.
-	AppDir = "/Plugin/apps/zteplus"
+	AppDir = "/Plugin/apps/knet"
+	// LegacyAppDir is the pre-migration ZTEPlus PluginInfo wrapper directory.
+	LegacyAppDir = "/Plugin/apps/zteplus"
+	// RunDir is the tmpfs runtime directory.
+	RunDir = "/var/run/knet"
+	// LegacyRunDir is the pre-migration ZTEPlus tmpfs runtime directory.
+	LegacyRunDir = "/var/run/zteplus"
 	// SSH32Dir is the real dropbear runtime tree.
 	SSH32Dir = "/Plugin/ssh32"
 	// SSH32AppDir holds the ssh32 PluginInfo wrappers.
@@ -50,11 +58,13 @@ const (
 	SSHPort = 22
 
 	// DaemonXZ is the compressed daemon path.
-	DaemonXZ = BinDir + "/zteplus.xz"
+	DaemonXZ = BinDir + "/knet.xz"
 	// DaemonSHA is its digest sidecar.
 	DaemonSHA = DaemonXZ + ".sha256"
-	// ZteplusXZ is the canonical daemon file name.
-	ZteplusXZ = "zteplus.xz"
+	// ZteplusXZ is the canonical release archive file name.
+	ZteplusXZ = "knet-arm64.xz"
+	// LegacyDaemonXZName is the pre-migration release archive file name.
+	LegacyDaemonXZName = "zteplus.xz"
 
 	// RecordName is the install record file written into a backup directory.
 	RecordName = "install-record.json"

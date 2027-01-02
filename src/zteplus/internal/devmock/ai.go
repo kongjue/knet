@@ -436,22 +436,22 @@ func (b *Backend) ReadLogs(_ context.Context, opts netcap.LogTailOpts) (netcap.L
 	ts := b.now().UTC().Format("2006/01/02 15:04:05")
 	switch source {
 	case "init":
-		file = "/var/run/zteplus/logs/init.log"
+		file = "/var/run/knet/logs/init.log"
 		lines = []string{
-			ts + " init.sh: mounted 64M tmpfs at /var/run/zteplus",
-			ts + " init.sh: started zteplus daemon in dev-mock simulation",
+			ts + " init.sh: mounted 64M tmpfs at /var/run/knet",
+			ts + " init.sh: started knet daemon in dev-mock simulation",
 		}
 	case "daemon":
-		file = "/var/run/zteplus/logs/daemon.log"
+		file = "/var/run/knet/logs/daemon.log"
 		lines = []string{
-			ts + " zteplus: console listening on 127.0.0.1:9099 (dev-mock)",
-			ts + " zteplus: dnsguard :1054 real-IP listener active",
-			ts + " zteplus: sec-guard active on 8085/8086",
+			ts + " knet: console listening on 127.0.0.1:9099 (dev-mock)",
+			ts + " knet: dnsguard :1054 real-IP listener active",
+			ts + " knet: sec-guard active on 8085/8086",
 		}
 	case "core", "core_prev":
-		file = "/var/run/zteplus/logs/" + source + ".log"
+		file = "/var/run/knet/logs/" + source + ".log"
 		lines = []string{
-			ts + " zteplus: log source not present in standalone mode",
+			ts + " knet: log source not present in standalone mode",
 		}
 	default:
 		return netcap.LogTailReport{}, fmt.Errorf("unknown log source %q", opts.Source)

@@ -20,7 +20,7 @@ import (
 const (
 	panelPasswordIterations = 210_000
 	panelMinPasswordLength  = 8
-	runtimeDir              = "/var/run/zteplus"
+	runtimeDir              = RunDir
 )
 
 // ResetPanelPasswordOptions tunes ResetPanelPassword.
@@ -169,11 +169,11 @@ func ResetPanelPassword(ctx context.Context, req Request, deps Deps, opts ResetP
 	Emit(emit, StepPreflight, TotalSteps, "检测到 KNet 配置", ConfigPath, LevelInfo, 30)
 
 	// Path 1: zero-downtime live reset via the local 0600 Unix control socket.
-	// Support both Direct-ELF (/Plugin/zteplus/bin/zteplus) and tmpfs
-	// (/var/run/zteplus/bin/zteplus) daemon layouts.
-	firstBin, secondBin := runtimeDir+"/bin/zteplus", QDUUZteplusELF
+	// Support both Direct-ELF (/Plugin/knet/bin/knet) and tmpfs
+	// (/var/run/knet/bin/knet) daemon layouts.
+	firstBin, secondBin := runtimeDir+"/bin/knet", QDUUZteplusELF
 	if profile.DirectFlashELF {
-		firstBin, secondBin = QDUUZteplusELF, runtimeDir+"/bin/zteplus"
+		firstBin, secondBin = QDUUZteplusELF, runtimeDir+"/bin/knet"
 	}
 	ctlBinCmd := fmt.Sprintf(
 		"if [ -S %s/control/ctl.sock ]; then if [ -x %s ]; then echo %s; elif [ -x %s ]; then echo %s; fi; fi",
@@ -184,7 +184,7 @@ func ResetPanelPassword(ctx context.Context, req Request, deps Deps, opts ResetP
 		return nil, errors.New("无法确认控制接口状态，未改写配置")
 	}
 	ctlBin := strings.TrimSpace(lastNonEmptyLineLite(ctlOut))
-	if ctlCode == 0 && (ctlBin == QDUUZteplusELF || ctlBin == runtimeDir+"/bin/zteplus") {
+	if ctlCode == 0 && (ctlBin == QDUUZteplusELF || ctlBin == runtimeDir+"/bin/knet" || ctlBin == runtimeDir+"/bin/zteplus") {
 		Emit(emit, StepPatch, TotalSteps, "通过本地控制接口热重置密码", "", LevelInfo, 55)
 		payloadMap := map[string]any{}
 		if opts.Clear {
@@ -218,9 +218,9 @@ func ResetPanelPassword(ctx context.Context, req Request, deps Deps, opts ResetP
 	// Path 2: fallback for older binaries or stopped instances.
 	wasRunning := deps.probe(ctx, host, ConsolePort, 1200*time.Millisecond)
 	if !wasRunning {
-		psCmd := "ps 2>/dev/null | " + BusyBox + " grep '[z]teplus' | " + BusyBox + " grep -v stop.sh"
+		psCmd := "ps 2>/dev/null | " + BusyBox + " grep -E 'knet|zteplus' | " + BusyBox + " grep -v grep | " + BusyBox + " grep -v stop.sh"
 		if profile.UsesQDUUAutostart() {
-			psCmd = "ps 2>/dev/null | grep '[z]teplus' | grep -v stop.sh"
+			psCmd = "ps 2>/dev/null | grep -E 'knet|zteplus' | grep -v grep | grep -v stop.sh"
 		}
 		psOut, _, psCode, _ := tr.Run(ctx, psCmd)
 		wasRunning = psCode == 0 && strings.TrimSpace(psOut) != ""

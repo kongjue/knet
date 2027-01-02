@@ -311,13 +311,13 @@ func PlanRestore(ins *InspectResult, opts RestoreOptions, hasWebPassword bool) R
 			Detail: "未检测到 KNet 安装、运行或插件注册项，将跳过",
 		})
 	} else {
-		detail := "停止服务、清理 ZTEPLUS_* 防火墙规则、卸载 tmpfs、删除 /Plugin/zteplus 并移除 PluginInfo 行"
+		detail := "停止服务、清理 ZTEPLUS_* 防火墙规则、卸载 tmpfs、删除 /Plugin/knet 并移除 PluginInfo 行"
 		if eval.insufficientInfo && eval.unknownReason != "" {
 			detail = eval.unknownReason + "；执行前会重新检查并安全清理"
 		} else if eval.pluginRowPresent && ins != nil && !ins.ZTEPlus.Installed && !ins.ZTEPlus.ConsoleOpen {
-			detail = fmt.Sprintf("检测到残留 zteplus PluginInfo 注册项（行 %d），将校验归属后移除", ins.ZTEPlus.PluginInfoRow)
+			detail = fmt.Sprintf("检测到残留 knet PluginInfo 注册项（行 %d），将校验归属后移除", ins.ZTEPlus.PluginInfoRow)
 		} else if isQDUUInspect(ins) {
-			detail = "停止服务、清理 ZTEPLUS_* 防火墙规则、卸载 tmpfs、删除 /Plugin/zteplus（保留 QDCfg 自启与 /Plugin/uuplugin）"
+			detail = "停止服务、清理 ZTEPLUS_* 防火墙规则、卸载 tmpfs、删除 /Plugin/knet（保留 QDCfg 自启与 /Plugin/uuplugin）"
 		}
 		steps = append(steps, RestorePlanStep{
 			Key:    "zteplus",

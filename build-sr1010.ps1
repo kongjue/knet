@@ -24,10 +24,10 @@ Pop-Location
 node (Join-Path $Root "scripts\stage-embedded-console.mjs")
 if ($LASTEXITCODE -ne 0) { throw "stage-embedded-console failed" }
 
-Write-Host "`n=== Cross-compiling unified zteplus (embed_console) for linux/arm64 (SR1010) ==="
+Write-Host "`n=== Cross-compiling unified knet-arm64 (embed_console) for linux/arm64 (SR1010) ==="
 $OutDir = Join-Path $Root "dist-sr1010"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$OutBin = Join-Path $OutDir "zteplus"
+$OutBin = Join-Path $OutDir "knet-arm64"
 
 Push-Location (Join-Path $Root "src\zteplus")
 $env:GOOS = "linux"

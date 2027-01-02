@@ -1,4 +1,4 @@
-import { PROXY_PLUGIN_ID } from "../proxy/api";
+import { isKnownProxyPluginId } from "../proxy/api";
 
 export const BUILTIN_HIDDEN_ID = "dualwan-ipv6";
 export const RUNTIME_BOX_ID = "zteplus-box";
@@ -35,10 +35,10 @@ export function isSystemConsolePackage(
   return p.manifest?.kind === "page" && Boolean(p.manifest?.console);
 }
 
-/** Identifies the real proxy plugin (ZTEClash or any plugin providing capability "proxy"). */
+/** Identifies the real proxy plugin (KNet Proxy / legacy zteclash or any plugin providing capability "proxy"). */
 export function isProxyPluginItem(p: PluginLike, activeProxyId?: string): boolean {
   const id = (p.id || p.manifest?.id || "").trim();
-  if (id === PROXY_PLUGIN_ID) return true;
+  if (isKnownProxyPluginId(id)) return true;
   if (activeProxyId && id === activeProxyId) return true;
   return Boolean(p.manifest?.provides?.some((prov) => prov.capability === "proxy"));
 }

@@ -32,9 +32,10 @@ const (
 	QDUUHookChainVersion    = "# ZTEPLUS_QDUU_HOOK_V2"
 	QDUUTable               = "QDCfg"
 	QDUUEnableField         = "QdUUplugindEnable"
-	QDUUStageDir            = "/var/run/zteplus/stage"
+	QDUUStageDir            = RunDir + "/stage"
 	QDUUSSHPrevDir          = "/var/run/zteplus-ssh32.prev"
-	QDUUZteplusELF          = BinDir + "/zteplus"
+	QDUUZteplusELF          = BinDir + "/knet"
+	LegacyQDUUZteplusELF    = LegacyPkgDir + "/bin/zteplus"
 	QDUUZteplusMD5          = QDUUZteplusELF + ".md5"
 	QDUUZteplusSHA          = QDUUZteplusELF + ".sha256"
 )
@@ -115,7 +116,7 @@ if [ -x /Plugin/ssh32/start.sh ]; then
     /bin/sh /Plugin/ssh32/start.sh
 fi
 
-zteplus_init_running() {
+knet_init_running() {
     for p in /proc/[0-9]*; do
         pid=${p#/proc/}
         [ "$pid" = "$$" ] || [ "$pid" = "$PPID" ] && continue
@@ -123,16 +124,18 @@ zteplus_init_running() {
         arg0=$(tr '\000' '\n' < "$p/cmdline" 2>/dev/null | sed -n 1p)
         arg1=$(tr '\000' '\n' < "$p/cmdline" 2>/dev/null | sed -n 2p)
         case "$arg0" in
-            /Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus) return 0 ;;
+            /Plugin/knet/bin/knet|/var/run/knet/bin/knet|/Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus) return 0 ;;
         esac
         case "$arg1" in
-            /Plugin/apps/zteplus/init.sh) return 0 ;;
+            /Plugin/apps/knet/init.sh|/Plugin/apps/zteplus/init.sh) return 0 ;;
         esac
     done
     return 1
 }
 
-if [ -x /Plugin/apps/zteplus/start.sh ] && ! zteplus_init_running; then
+if [ -x /Plugin/apps/knet/start.sh ] && ! knet_init_running; then
+    (/bin/sh /Plugin/apps/knet/start.sh </dev/null >/dev/null 2>&1 &)
+elif [ -x /Plugin/apps/zteplus/start.sh ] && ! knet_init_running; then
     (/bin/sh /Plugin/apps/zteplus/start.sh </dev/null >/dev/null 2>&1 &)
 fi
 
@@ -147,7 +150,7 @@ if [ -x /Plugin/ssh32/start.sh ]; then
     /bin/sh /Plugin/ssh32/start.sh
 fi
 
-zteplus_init_running() {
+knet_init_running() {
     for p in /proc/[0-9]*; do
         pid=${p#/proc/}
         [ "$pid" = "$$" ] || [ "$pid" = "$PPID" ] && continue
@@ -155,16 +158,18 @@ zteplus_init_running() {
         arg0=$(tr '\000' '\n' < "$p/cmdline" 2>/dev/null | sed -n 1p)
         arg1=$(tr '\000' '\n' < "$p/cmdline" 2>/dev/null | sed -n 2p)
         case "$arg0" in
-            /Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus) return 0 ;;
+            /Plugin/knet/bin/knet|/var/run/knet/bin/knet|/Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus) return 0 ;;
         esac
         case "$arg1" in
-            /Plugin/apps/zteplus/init.sh) return 0 ;;
+            /Plugin/apps/knet/init.sh|/Plugin/apps/zteplus/init.sh) return 0 ;;
         esac
     done
     return 1
 }
 
-if [ -x /Plugin/apps/zteplus/start.sh ] && ! zteplus_init_running; then
+if [ -x /Plugin/apps/knet/start.sh ] && ! knet_init_running; then
+    (/bin/sh /Plugin/apps/knet/start.sh </dev/null >/dev/null 2>&1 &)
+elif [ -x /Plugin/apps/zteplus/start.sh ] && ! knet_init_running; then
     (/bin/sh /Plugin/apps/zteplus/start.sh </dev/null >/dev/null 2>&1 &)
 fi
 
@@ -524,29 +529,29 @@ exit 0
 
 func startWrapperForProfile(profile ztecfg.DeviceProfile) []byte {
 	if !profile.UsesQDUUAutostart() {
-		return startWrapper("zteplus")
+		return startWrapper("knet")
 	}
 	return []byte("#!/bin/sh\n" +
-		"# QDCfg/uuplugind autostart wrapper for /Plugin/apps/zteplus\n" +
+		"# QDCfg/uuplugind autostart wrapper for /Plugin/apps/knet\n" +
 		"export PATH=/sbin:/bin:/usr/sbin:/usr/bin\n" +
-		"APP_DIR=/Plugin/apps/zteplus\n" +
+		"APP_DIR=/Plugin/apps/knet\n" +
 		"[ -d /var/log ] || mkdir -p /var/log\n" +
-		"echo \"[$(date)] zteplus-wrapper: invoked pid=$$ ppid=$PPID\" >> /var/log/zteplus-boot.log\n" +
+		"echo \"[$(date)] knet-wrapper: invoked pid=$$ ppid=$PPID\" >> /var/log/knet-boot.log\n" +
 		"exec /bin/sh \"$APP_DIR/init.sh\"\n")
 }
 
 func stopWrapperForProfile(profile ztecfg.DeviceProfile) []byte {
 	if !profile.UsesQDUUAutostart() {
-		return stopWrapper("zteplus")
+		return stopWrapper("knet")
 	}
 	return []byte("#!/bin/sh\n" +
-		"# QDCfg/uuplugind stop wrapper for /Plugin/apps/zteplus (BusyBox v1.17.2 safe)\n" +
+		"# QDCfg/uuplugind stop wrapper for /Plugin/apps/knet (BusyBox v1.17.2 safe)\n" +
 		"export PATH=/sbin:/bin:/usr/sbin:/usr/bin\n" +
-		"APP_DIR=/Plugin/apps/zteplus\n" +
+		"APP_DIR=/Plugin/apps/knet\n" +
 		"if [ -x \"$APP_DIR/zteplus-watchdog-cleanup.sh\" ]; then\n" +
 		"  /bin/sh \"$APP_DIR/zteplus-watchdog-cleanup.sh\"\n" +
 		"fi\n" +
-		"signal_zteplus() {\n" +
+		"signal_knet() {\n" +
 		"  sig=\"$1\"\n" +
 		"  for p in /proc/[0-9]*; do\n" +
 		"    pid=${p#/proc/}\n" +
@@ -555,27 +560,29 @@ func stopWrapperForProfile(profile ztecfg.DeviceProfile) []byte {
 		"    arg0=$(tr '\\000' '\\n' < \"$p/cmdline\" 2>/dev/null | sed -n 1p)\n" +
 		"    arg1=$(tr '\\000' '\\n' < \"$p/cmdline\" 2>/dev/null | sed -n 2p)\n" +
 		"    case \"$arg0\" in\n" +
-		"      /Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus)\n" +
+		"      /Plugin/knet/bin/knet|/var/run/knet/bin/knet|/Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus)\n" +
 		"        kill \"$sig\" \"$pid\" 2>/dev/null || true ;;\n" +
 		"    esac\n" +
 		"    case \"$arg1\" in\n" +
-		"      /Plugin/apps/zteplus/init.sh)\n" +
+		"      /Plugin/apps/knet/init.sh|/Plugin/apps/zteplus/init.sh)\n" +
 		"        kill \"$sig\" \"$pid\" 2>/dev/null || true ;;\n" +
 		"    esac\n" +
 		"  done\n" +
 		"}\n" +
-		"signal_zteplus -TERM\n" +
+		"signal_knet -TERM\n" +
 		"sleep 1\n" +
-		"signal_zteplus -KILL\n" +
+		"signal_knet -KILL\n" +
 		"exit 0\n")
 }
 
-// stopZTEPlusProcessCmd returns a command that terminates init.sh and zteplus
+// stopZTEPlusProcessCmd returns a command that terminates init.sh and knet/zteplus
 // processes using /proc cmdline scanning on QDUU (BusyBox v1.17.2) profiles, and
-// preserves the exact ROM BusyBox pkill command on BE5100.
+// preserves the ROM BusyBox pkill command on BE5100.
 func stopZTEPlusProcessCmd(profile ztecfg.DeviceProfile) string {
 	if !profile.UsesQDUUAutostart() {
-		return BusyBox + " pkill -f '/Plugin/apps/zteplus/[i]nit\\.sh' 2>/dev/null || true; " +
+		return BusyBox + " pkill -f '/Plugin/apps/knet/[i]nit\\.sh' 2>/dev/null || true; " +
+			BusyBox + " pkill -f '/var/run/knet/bin/[k]net' 2>/dev/null || true; " +
+			BusyBox + " pkill -f '/Plugin/apps/zteplus/[i]nit\\.sh' 2>/dev/null || true; " +
 			BusyBox + " pkill -f '/var/run/zteplus/bin/[z]teplus' 2>/dev/null || true"
 	}
 	killPass := func(sig string) string {
@@ -585,8 +592,8 @@ func stopZTEPlusProcessCmd(profile ztecfg.DeviceProfile) string {
 				`[ -r "$p/cmdline" ] || continue; `+
 				`arg0=$(tr "\000" "\n" < "$p/cmdline" 2>/dev/null | sed -n 1p); `+
 				`arg1=$(tr "\000" "\n" < "$p/cmdline" 2>/dev/null | sed -n 2p); `+
-				`case "$arg0" in /Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus) kill %s "$pid" 2>/dev/null || true ;; esac; `+
-				`case "$arg1" in /Plugin/apps/zteplus/init.sh) kill %s "$pid" 2>/dev/null || true ;; esac; `+
+				`case "$arg0" in /Plugin/knet/bin/knet|/var/run/knet/bin/knet|/Plugin/zteplus/bin/zteplus|/var/run/zteplus/bin/zteplus) kill %s "$pid" 2>/dev/null || true ;; esac; `+
+				`case "$arg1" in /Plugin/apps/knet/init.sh|/Plugin/apps/zteplus/init.sh) kill %s "$pid" 2>/dev/null || true ;; esac; `+
 				`done`,
 			sig, sig)
 	}
@@ -676,13 +683,13 @@ func residueCheckCommandForProfile(profile ztecfg.DeviceProfile) string {
 			`if v6=$(ip6tables -S 2>/dev/null); then `+
 			`c=$(printf '%%s\n' "$v6" | grep -Ec 'ZTEPLUS_|(sidestore.*10\.7\.0\.1|10\.7\.0\.1.*sidestore)'); echo "ip6tables=$c"; `+
 			`else echo "ip6tables=ERR"; rc=1; fi; `+
-			`if [ -e %s ]; then echo "pkg=1"; else echo "pkg=0"; fi; `+
-			`if [ -e %s ]; then echo "app=1"; else echo "app=0"; fi; `+
+			`if [ -e %s ] || [ -e %s ]; then echo "pkg=1"; else echo "pkg=0"; fi; `+
+			`if [ -e %s ] || [ -e %s ]; then echo "app=1"; else echo "app=0"; fi; `+
 			`if mt=$(mount 2>/dev/null); then `+
-			`c=$(printf '%%s\n' "$mt" | grep -c ' /var/run/zteplus '); echo "mount=$c"; `+
+			`c=$(printf '%%s\n' "$mt" | grep -Ec ' (%s|%s) '); echo "mount=$c"; `+
 			`else echo "mount=ERR"; rc=1; fi; `+
 			`[ "$rc" -eq 0 ]`,
-		PkgDir, AppDir)
+		PkgDir, LegacyPkgDir, AppDir, LegacyAppDir, RunDir, LegacyRunDir)
 }
 
 func checkResidueForProfile(ctx context.Context, tr Transport, profile ztecfg.DeviceProfile) ([]string, error) {
@@ -1369,10 +1376,14 @@ func verifyRemotePayloadQDUU(ctx context.Context, tr Transport, remotePath strin
 
 func readRemoteInstallRecordLite(ctx context.Context, tr Transport) (*installRecord, error) {
 	raw, err := downloadFileQDUU(ctx, tr, RemoteRecordPath)
-	if err != nil || len(strings.TrimSpace(string(raw))) == 0 {
-		return nil, err
+	if err == nil && len(strings.TrimSpace(string(raw))) > 0 {
+		return parseInstallRecordBytes(raw)
 	}
-	return parseInstallRecordBytes(raw)
+	legacyRaw, legacyErr := downloadFileQDUU(ctx, tr, LegacyPkgDir+"/"+RecordName)
+	if legacyErr == nil && len(strings.TrimSpace(string(legacyRaw))) > 0 {
+		return parseInstallRecordBytes(legacyRaw)
+	}
+	return nil, err
 }
 
 func readSSHCompanionMetaLite(ctx context.Context, tr Transport) (*sshCompanionMeta, error) {
@@ -2074,7 +2085,7 @@ func installDirectFlashELFs(
 	defer cleanupStage()
 
 	stageDaemonXZ := QDUUStageDir + "/" + ZteplusXZ
-	Emit(emit, StepUpload, TotalSteps, "正在流式上传 zteplus.xz 至内存暂存", QDUUStageDir, LevelInfo, 56)
+	Emit(emit, StepUpload, TotalSteps, "正在流式上传 "+ZteplusXZ+" 至内存暂存", QDUUStageDir, LevelInfo, 56)
 	if err := tr.UploadBytes(ctx, stageDaemonXZ, pf.daemon, 0o644); err != nil {
 		return nil, nil, fmt.Errorf("workflow: 上传 %s 失败: %w", stageDaemonXZ, err)
 	}
@@ -2434,11 +2445,11 @@ func collectQDUUSSHFacts(ctx context.Context, tr Transport, res *InspectResult) 
 		addFact("运行模式", "AP/桥接/Slave（"+detail+"）", false, "uuplugind 在桥接模式下会跳过开机自启")
 		res.Warnings = append(res.Warnings, fmt.Sprintf("检测到当前处于 AP/桥接/Slave 模式（%s）：原厂 uuplugind 在该模式下会跳过开机自启，冷重启后 SSH 与 KNet 不会自动拉起，建议切回路由模式", detail))
 	}
-	if out, _, code, err := tr.Run(ctx, "test -x "+shellQuote(QDUUZteplusELF)+" && echo direct || echo no"); err == nil && code == 0 && strings.TrimSpace(lastNonEmptyLineLite(out)) == "direct" {
+	if out, _, code, err := tr.Run(ctx, "test -x "+shellQuote(QDUUZteplusELF)+" -o -x "+shellQuote(LegacyQDUUZteplusELF)+" && echo direct || echo no"); err == nil && code == 0 && strings.TrimSpace(lastNonEmptyLineLite(out)) == "direct" {
 		res.ZTEPlus.Installed = true
 		addFact("安装形态", "Direct-ELF（/Plugin JFFS2 直跑）", true, QDUUZteplusELF)
 	}
-	if out, _, code, err := tr.Run(ctx, "ps 2>/dev/null | grep -E 'zteplus|dropbear' | grep -v grep"); err == nil && code == 0 {
+	if out, _, code, err := tr.Run(ctx, "ps 2>/dev/null | grep -E 'knet|zteplus|dropbear' | grep -v grep"); err == nil && code == 0 {
 		addFact("相关进程", strconv.Itoa(len(nonEmptyLines(out))), true, "")
 	}
 }

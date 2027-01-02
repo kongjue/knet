@@ -77,8 +77,8 @@ Windows 上把输出名改成 `knet-tool.exe`（Windows 下也可用 `companion/
 
 ## 6. 可选：导入代理插件
 
-1. 在 KNet Console 里打开 **面板设置 → 更新**，找到“软件更新”里的 **代理插件** 一行。
-2. 点 **选择安装包安装**，选中 `zteclash-1.0.5-arm64.kpkg`（也接受 `.rpkg`）。
+1. 在 KNet Console 里打开 **插件管理 → 插件市场**，搜索并一键安装 **KNet Proxy**（或在 **插件管理** 页点击 **选择安装包**）。
+2. 如需离线安装，选中 `knet-proxy-<version>-arm64.kpkg`（也接受 `.rpkg`）。
 3. 核对确认框里的信息后确认。安装时会先自动备份当前设置。
 4. 装好后打开代理页面，导入订阅、选出口。代理只接管 IPv4 TCP，用法见 [knet-proxy 功能说明](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.md)。
 

@@ -2689,7 +2689,7 @@ func (s *server) handlePick(w http.ResponseWriter, r *http.Request) {
 		title = "选择 dropbear 所在目录（如 deploy/ssh32）"
 		body.Kind = "dir"
 	case "zteplus_xz":
-		title = "选择本地 zteplus.xz 安装包"
+		title = "选择本地 knet-arm64.xz 安装包"
 		filters = [][2]string{{"XZ 压缩包 (*.xz)", "*.xz"}, {"所有文件 (*.*)", "*.*"}}
 	case "zteplus_lite_xz":
 		title = "选择本地 zteplus-lite-arm5.xz 安装包"

@@ -103,7 +103,7 @@ func TestMarketCannotReplaceOwnPlugins(t *testing.T) {
 	}
 
 	// Local installs are discoverable only with the host's pinned publisher.
-	for id, repo := range map[string]string{"zteclash": "kongjue/knet-proxy", "knet-console": "kongjue/knet"} {
+	for id, repo := range map[string]string{"knet-proxy": "kongjue/knet-proxy", "zteclash": "kongjue/knet-proxy", "knet-console": "kongjue/knet"} {
 		manifest := rpkg.Manifest{ID: id, Version: "2.0.0", Arch: rpkg.ArchARM64}
 		if id == "knet-console" {
 			manifest.Arch = rpkg.ArchAny

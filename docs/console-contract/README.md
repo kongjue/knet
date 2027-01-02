@@ -23,7 +23,7 @@
 
 能力键（1.0）：`dual_wan` `mesh` `wifi_radio` `device_schedule` `device_quota` `device_rate` `device_filter`（单台设备关过滤） `diagnose` `home_alerts` `dns_filter` `dns_optimizer` `firewall` `history` `speedtest` `wol` `usb_storage` `ai_mcp` `plugins` `console_ui` `proxy`。
 
-`proxy` 另有 `active` 和 `providers[]`。`process`：`running|starting|stopped|failed`；`traffic`：`active|paused|inactive|unknown`（后台采样，读接口时不调用插件）。`adapter` 是插件数据接口的格式，目前只有 `zteclash/1`；界面不认识时只显示名称、版本、启停和“打开插件页面”。
+`proxy` 另有 `active` 和 `providers[]`。`process`：`running|starting|stopped|failed`；`traffic`：`active|paused|inactive|unknown`（后台采样，读接口时不调用插件）。`adapter` 是插件数据接口的格式，目前支持 `knet-proxy/1`（并向下兼容 `zteclash/1`）；界面不认识时只显示名称、版本、启停和“打开插件页面”。
 
 `device.ports[].role` 是当前实际用途：`wan|wan2|lan`。`device.chassis` 是机箱图编号，目前只有 `sr1010`，没有对应图时省略，界面用通用图。
 
@@ -156,8 +156,8 @@
 
 - 当基座以 `-tags embed_console` 构建时，管理面板经预 gzip 压缩（`src/zteplus/web/console_dist/*.gz`）直接随基座二进制内置；客户端支持 `Accept-Encoding: gzip` 时零拷贝直出压缩流，不支持时自动解压返回。
 - 首次启动访问 `/` 即直接进入完整 KNet 管理面板，无需再单独安装 `knet-console.kpkg`；访问 `/ui/rescue` 或进入安全模式时仍回退至内置 28 KiB 救援页，访问 `/ui/default` 返回完整面板。
-- `GET /api/v1/console-ui` 返回 `embedded: true` 与 `active.embedded: true`；`GET /api/v1/system/update/plan` 返回 `ui.embedded: true`，在线更新与「恢复上一版」均按单包 `zteplus.xz`（压缩上限 8 MiB）原子同步基座与内置界面。
-- `POST /api/v1/system/update/inspect-package?scope=system` 在内置模式下拒绝单独上传旧版 `knet-console.kpkg` 并提示直接上传 `zteplus.xz`；后台插件市场检查自动跳过遗留的 `knet-console` / `homelab-ui`，代理插件 `zteclash` 仍在插件页独立管理。
+- `GET /api/v1/console-ui` 返回 `embedded: true` 与 `active.embedded: true`；`GET /api/v1/system/update/plan` 返回 `ui.embedded: true`，在线更新与「恢复上一版」均按单包 `knet-arm64.xz`（压缩上限 8 MiB，同时兼容旧版 `zteplus.xz` 落盘路径）原子同步基座与内置界面。
+- `POST /api/v1/system/update/inspect-package?scope=system` 在内置模式下拒绝单独上传旧版 `knet-console.kpkg` 并提示直接上传 `knet-arm64.xz`；后台插件市场检查自动跳过遗留的 `knet-console` / `homelab-ui`，代理插件 `knet-proxy`（兼容旧 ID `zteclash`）仍在插件页独立管理。
 
 ## 系统电源与服务重启
 

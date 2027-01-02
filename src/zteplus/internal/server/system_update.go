@@ -48,7 +48,8 @@ func isSystemConsoleManifest(m rpkg.Manifest) bool {
 }
 
 func isProxyPluginManifest(m rpkg.Manifest) bool {
-	if strings.EqualFold(strings.TrimSpace(m.ID), "zteclash") {
+	id := strings.ToLower(strings.TrimSpace(m.ID))
+	if id == "knet-proxy" || id == "zteclash" {
 		return true
 	}
 	return slices.ContainsFunc(m.Provides, func(p rpkg.ProvidedSpec) bool {
@@ -916,7 +917,7 @@ func (s *Server) handleSystemPackageInspect(w http.ResponseWriter, r *http.Reque
 				rep.Checks = append(rep.Checks, rpkg.Check{
 					ID:      "embedded_console",
 					Status:  "blocked",
-					Message: "当前系统已内置管理界面，请直接上传新版系统安装包（zteplus.xz）进行统一更新，无需单独安装界面包。",
+					Message: "当前系统已内置管理界面，请直接上传新版系统安装包（knet-arm64.xz）进行统一更新，无需单独安装界面包。",
 				})
 				writeJSON(w, http.StatusOK, SystemPackageInspect{
 					Kind:             "console_ui",

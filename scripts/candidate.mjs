@@ -47,16 +47,16 @@ if (target === 'console') {
   const pub = readFileSync(join(root, 'release.pub'), 'utf8').trim();
   if (Buffer.from(pub, 'base64').length !== 32 || !/^[A-Za-z0-9+/]{43}=$/.test(pub)) throw Error('Invalid release.pub');
   const flags = '-s -w -X main.buildVersion=' + v.host + ' -X zteplus/internal/model.ProductStamp=KNET-BUILD:' + v.base + '+' + stamp + '@' + v.host + '; -X zteplus/internal/app.HomelabReleasePublicKey=' + pub;
-  const bin = join(out, 'zteplus');
+  const bin = join(out, 'knet-arm64');
   run('src/zteplus', 'go', ['build', '-tags', 'embed_console', '-trimpath', '-ldflags', flags, '-o', bin, '.'], { GOOS: 'linux', GOARCH: 'arm64', CGO_ENABLED: '0' });
   if (!readFileSync(bin).includes('KNET-BUILD:' + v.base + '+' + stamp + '@' + v.host + ';')) throw Error('Missing product stamp');
   run('.', 'xz', ['-9e', '--check=crc32', '-k', bin]);
   run('.', 'xz', ['-t', bin + '.xz']);
   const xzSize = statSync(bin + '.xz').size;
   if (xzSize > MAX_XZ_BYTES) {
-    throw Error(`zteplus.xz size ${xzSize} exceeds ${MAX_XZ_BYTES} bytes limit`);
+    throw Error(`knet-arm64.xz size ${xzSize} exceeds ${MAX_XZ_BYTES} bytes limit`);
   }
-  console.log(`Unified single-binary ELF: ${(statSync(bin).size / 1048576).toFixed(2)} MiB, zteplus.xz: ${(xzSize / 1048576).toFixed(2)} MiB`);
+  console.log(`Unified single-binary ELF: ${(statSync(bin).size / 1048576).toFixed(2)} MiB, knet-arm64.xz: ${(xzSize / 1048576).toFixed(2)} MiB`);
 }
 
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
@@ -66,6 +66,6 @@ run('.', 'git', ['archive', '--format=tar.gz', '-o', join(out, 'source-HEAD.tar.
 if (dirty) console.warn('Uncommitted changes excluded from source-HEAD. Rebuild from a clean commit before distribution.');
 const files = ['build.json', 'source-HEAD.tar.gz'];
 if (target === 'console') files.push('console-stage.tar.gz');
-else files.push('zteplus.xz');
+else files.push('knet-arm64.xz');
 writeFileSync(join(out, 'checksums'), files.map(f => createHash('sha256').update(readFileSync(join(out, f))).digest('hex') + '  ' + f + '\n').join(''));
 console.log('Unsigned single-binary candidate:', out);

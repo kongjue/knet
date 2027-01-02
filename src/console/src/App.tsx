@@ -219,7 +219,7 @@ export function App() {
   const visibleTabs = useMemo<TopTabItem[]>(() => {
     if (effectiveModule === "proxy") {
       const provider = activeProxyProvider(caps);
-      if (provider?.installed && provider.adapter && provider.adapter !== "zteclash/1") {
+      if (provider?.installed && provider.adapter && provider.adapter !== "knet-proxy/1" && provider.adapter !== "zteclash/1") {
         return [{ id: "overview", label: tr("代理") }];
       }
     }

@@ -3280,7 +3280,7 @@ func effectiveMarketRepoChannel(repo, asked, systemChannel string) string {
 		return config.UpdateChannelStable
 	}
 	isConsole := strings.EqualFold(strings.TrimSpace(repo), rpkghost.KNetPluginRepo("knet-console"))
-	isProxy := strings.EqualFold(strings.TrimSpace(repo), rpkghost.KNetPluginRepo("zteclash"))
+	isProxy := strings.EqualFold(strings.TrimSpace(repo), rpkghost.KNetPluginRepo("knet-proxy"))
 	if !isConsole && !isProxy {
 		return config.UpdateChannelStable
 	}
@@ -3303,7 +3303,7 @@ func isKNetConsoleRepo(repo string) bool {
 }
 
 func isKNetProxyRepo(repo string) bool {
-	return model.OwnBuild() && strings.EqualFold(repo, rpkghost.KNetPluginRepo("zteclash"))
+	return model.OwnBuild() && strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-proxy"))
 }
 
 func consoleTagVersion(tag string) string {
@@ -3465,7 +3465,7 @@ func fetchMarketReleaseForChannelWithBudget(ctx context.Context, c *http.Client,
 	if raw.Draft || raw.Prerelease {
 		return marketRelease{}, errMarketNotFound
 	}
-	if model.OwnBuild() && (strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-console")) || strings.EqualFold(repo, rpkghost.KNetPluginRepo("zteclash"))) && rpkghost.IsPrereleaseVersion(raw.Tag) {
+	if model.OwnBuild() && (strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-console")) || strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-proxy"))) && rpkghost.IsPrereleaseVersion(raw.Tag) {
 		return marketRelease{}, errMarketNotFound
 	}
 	release, valid := buildMarketRelease(repo, raw, config.UpdateChannelStable)

@@ -77,7 +77,7 @@ func verifyMainStopped(ctx context.Context, tr Transport) error {
 	_, _, rc, err := tr.Run(ctx, `test -r /proc/self/stat || exit 1
 for f in /proc/[0-9]*/stat; do
  if ! read -r pid comm rest < "$f" 2>/dev/null; then [ ! -e "$f" ] || exit 1; continue; fi
- case "$comm" in "(zteplus)"|"(zteplus-lite)") exit 1;; esac
+ case "$comm" in "(knet)"|"(zteplus)"|"(zteplus-lite)") exit 1;; esac
 done`)
 	if err != nil || rc != 0 {
 		return errors.New("未能确认主程序已停止，请重新核对设备状态")

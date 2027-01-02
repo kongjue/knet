@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	proxyCapability = "proxy"
-	adapterZTEClash = "zteclash/1"
+	proxyCapability  = "proxy"
+	adapterKNetProxy = "knet-proxy/1"
+	adapterZTEClash  = "zteclash/1"
 )
 
 // proxyAdapter is everything the console asks a proxy plugin. One adapter
@@ -47,7 +48,10 @@ type proxyProvider struct {
 }
 
 // builtinAdapters covers releases from before "provides" existed.
-var builtinAdapters = map[string]string{"zteclash": adapterZTEClash}
+var builtinAdapters = map[string]string{
+	"knet-proxy": adapterKNetProxy,
+	"zteclash":   adapterZTEClash,
+}
 
 func proxyAdapterName(item rpkghost.Item) (string, bool) {
 	for _, p := range item.Manifest.Provides {
@@ -67,7 +71,7 @@ func proxyProviders(b rpkgBackend, inv rpkghost.Inventory) []proxyProvider {
 			continue
 		}
 		p := proxyProvider{item: item, adapter: name}
-		if name == adapterZTEClash {
+		if name == adapterKNetProxy || name == adapterZTEClash {
 			p.proxyAdapter = zteclashAPI{b, item.ID}
 		}
 		out = append(out, p)

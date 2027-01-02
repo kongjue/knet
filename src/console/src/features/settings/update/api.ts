@@ -13,7 +13,7 @@ import {
   type ConsoleUiTrial,
 } from "../../../engine/consoleUi";
 import { ZteError, errText, fmtBytesShort, zte, zteMessage } from "../../../engine/zteApi";
-import { PROXY_PLUGIN_ID } from "../../proxy/api";
+import { isKnownProxyPluginId, PROXY_PLUGIN_ID } from "../../proxy/api";
 import { isPackageName } from "../../plugins/packageName";
 
 export {
@@ -454,7 +454,7 @@ export function hasPluginUpdateSource(item?: RpkgItem | null): boolean {
 
 export function isProxyManifest(m?: RpkgManifest, id?: string): boolean {
   const pkgId = m?.id || id || "";
-  if (pkgId === PROXY_PLUGIN_ID) return true;
+  if (isKnownProxyPluginId(pkgId)) return true;
   return Boolean(m?.provides?.some((p) => p.capability === "proxy"));
 }
 
@@ -471,6 +471,7 @@ export function classifyRpkgReport(rep: RpkgInspectReport): RpkgPackageKind {
 export function findProxyPlugin(items: RpkgItem[]): RpkgItem | undefined {
   return (
     items.find((x) => x.id === PROXY_PLUGIN_ID) ??
+    items.find((x) => isKnownProxyPluginId(x.id)) ??
     items.find((x) => isProxyManifest(x.manifest, x.id))
   );
 }

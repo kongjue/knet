@@ -463,7 +463,7 @@ export function isTabSupported(snap: CapabilitiesSnapshot, mod: string, tab: str
   if (mod === "settings" && tab === "ai") return isSupported(snap, "ai_mcp");
   if (mod === "proxy") {
     const provider = activeProxyProvider(snap);
-    if (provider?.installed && provider.adapter && provider.adapter !== "zteclash/1") {
+    if (provider?.installed && provider.adapter && provider.adapter !== "knet-proxy/1" && provider.adapter !== "zteclash/1") {
       return tab === "overview";
     }
   }

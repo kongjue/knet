@@ -116,6 +116,30 @@ func TestDiscoverSplitsARM64AndLitePackages(t *testing.T) {
 	if repARM.DefaultZte != "" || repARM.DefaultZteLite != "" {
 		t.Fatalf("arm64-only discover = (zte=%q lite=%q), want (%q, '')", repARM.DefaultZte, repARM.DefaultZteLite, armOnlyPkg)
 	}
+
+	// Prefer knet-arm64.xz over knet.xz and legacy zteplus.xz, and include knet uploads (excluding lite).
+	knetDir := t.TempDir()
+	knetUploads := filepath.Join(knetDir, "uploads")
+	if err := os.MkdirAll(knetUploads, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	knetARM64 := writeDummy(filepath.Join(knetDir, "knet-arm64.xz"))
+	knetPlain := writeDummy(filepath.Join(knetDir, "knet.xz"))
+	knetLegacy := writeDummy(filepath.Join(knetDir, "zteplus.xz"))
+	knetUpload := writeDummy(filepath.Join(knetUploads, "20261231-knet-arm64.xz"))
+	_ = writeDummy(filepath.Join(knetUploads, "20261231-knet-lite.xz"))
+	repKNet := discoverLocalResources(knetDir, "", filepath.Join(knetDir, "profile"), "", "darwin")
+	if len(repKNet.ZteplusXZ) < 4 || filepath.Clean(repKNet.ZteplusXZ[0].Path) != filepath.Clean(knetARM64) {
+		t.Fatalf("expected knet-arm64.xz first in ZteplusXZ: %+v", repKNet.ZteplusXZ)
+	}
+	checkContains("ZteplusXZ(knet.xz)", repKNet.ZteplusXZ, knetPlain)
+	checkContains("ZteplusXZ(zteplus.xz)", repKNet.ZteplusXZ, knetLegacy)
+	checkContains("ZteplusXZ(knet upload)", repKNet.ZteplusXZ, knetUpload)
+	for _, it := range repKNet.ZteplusXZ {
+		if strings.Contains(strings.ToLower(filepath.Base(it.Path)), "lite") {
+			t.Fatalf("lite upload leaked into ZteplusXZ: %+v", repKNet.ZteplusXZ)
+		}
+	}
 }
 
 func TestStatusExposesWorkflowProfileOptionsWithCapabilities(t *testing.T) {

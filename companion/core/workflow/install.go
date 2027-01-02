@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -186,6 +187,7 @@ type installPreflightState struct {
 	firmware          string
 	badBlocks         int
 	existingPluginRow *PluginInfoRow
+	legacyPluginRow   *PluginInfoRow
 	origQDUUEnable    string
 	freeBefore        int64
 	budgetBytes       int64
@@ -354,11 +356,16 @@ func runInstallPreflight(
 		if err != nil {
 			return nil, fmt.Errorf("workflow: 无法读取 PluginInfo，拒绝安装: %w", err)
 		}
-		existingRow, err := resolvePluginRow(rows, "zteplus")
+		existingRow, err := resolvePluginRow(rows, "knet")
 		if err != nil {
 			return nil, err
 		}
 		pf.existingPluginRow = existingRow
+		legacyRow, err := resolvePluginRow(rows, "zteplus")
+		if err != nil {
+			return nil, err
+		}
+		pf.legacyPluginRow = legacyRow
 	}
 
 	// 4) Strict 3-state config.json & ads.txt detection before writing anything.
@@ -838,10 +845,13 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 		_ = recordPreRec(preRec)
 	}
 
-	// 8) Stop any running ZTEPlus instance before overwriting binaries so the
-	// post-install :9099 readiness check probes the newly uploaded daemon.
+	// 8) Stop any running KNet / legacy ZTEPlus instance before overwriting
+	// binaries so the post-install :9099 readiness check probes the newly uploaded daemon.
 	Emit(emit, StepUpload, TotalSteps, "停止旧版 KNet 基座（如正在运行）", "", LevelInfo, 52)
 	_, _, _, _ = tr.Run(ctx, "/bin/sh "+AppDir+"/stop.sh 2>/dev/null || true")
+	if pf.legacyPluginRow != nil {
+		_, _, _, _ = tr.Run(ctx, "/bin/sh "+LegacyAppDir+"/stop.sh 2>/dev/null || true")
+	}
 	_, _, _, _ = tr.Run(ctx, stopZTEPlusProcessCmd(pf.profile))
 	stopped := false
 	for attempt := 0; attempt < 6; attempt++ {
@@ -911,7 +921,7 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 		res.BudgetBytes = pf.budgetBytes
 	} else {
 		daemonSHA := AssetDigest(pf.daemon)
-		daemonSwap, err := uploadStagedBinary(ctx, tr, DaemonXZ, DaemonSHA, ZteplusXZ, pf.daemon, daemonSHA, txID)
+		daemonSwap, err := uploadStagedBinary(ctx, tr, DaemonXZ, DaemonSHA, path.Base(DaemonXZ), pf.daemon, daemonSHA, txID)
 		if err != nil {
 			return nil, err
 		}
@@ -957,7 +967,7 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 	uploads = append(uploads,
 
 		upload{AppDir + "/zteplus-watchdog-cleanup.sh", WatchdogScript(), 0o755},
-		upload{AppDir + "/control", controlFile("zteplus", version, "zteplus"), 0o644},
+		upload{AppDir + "/control", controlFile("knet", version, "knet"), 0o644},
 		upload{AppDir + "/start.sh", startWrapperForProfile(pf.profile), 0o755},
 		upload{AppDir + "/stop.sh", stopWrapperForProfile(pf.profile), 0o755},
 	)
@@ -983,7 +993,7 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 		res.PluginInfoRow = -1
 		Emit(emit, StepPlugin, TotalSteps, "已配置 QDCfg UU 自启钩子", QDUUPluginPath, LevelInfo, 75)
 	} else {
-		row, err := registerPluginInfo(ctx, tr, "zteplus")
+		row, err := registerPluginInfo(ctx, tr, "knet")
 		if err != nil {
 			return nil, err
 		}
@@ -991,7 +1001,7 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 		if !tx.existedPluginRow {
 			tx.registeredNewPluginRow = true
 		}
-		Emit(emit, StepPlugin, TotalSteps, "已注册 zteplus PluginInfo", fmt.Sprintf("行 %d", row), LevelInfo, 75)
+		Emit(emit, StepPlugin, TotalSteps, "已注册 knet PluginInfo", fmt.Sprintf("行 %d", row), LevelInfo, 75)
 	}
 
 	// Persist install-record.json on the router transactionally before starting
@@ -1045,9 +1055,9 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 	}
 	if !ready {
 		if lastHTTPErr != nil {
-			return nil, fmt.Errorf("workflow: zteplus 控制台 HTTP 就绪校验失败（%s），请查看 /var/run/zteplus/logs/init.log", safeErr(lastHTTPErr))
+			return nil, fmt.Errorf("workflow: knet 控制台 HTTP 就绪校验失败（%s），请查看 /var/run/knet/logs/init.log", safeErr(lastHTTPErr))
 		}
-		return nil, fmt.Errorf("workflow: zteplus 控制台未在 30 秒内就绪，请查看 /var/run/zteplus/logs/init.log")
+		return nil, fmt.Errorf("workflow: knet 控制台未在 30 秒内就绪，请查看 /var/run/knet/logs/init.log")
 	}
 
 	// 12) Verify the post-install /Plugin flash floor BEFORE deleting rollback
@@ -1064,9 +1074,16 @@ func InstallZTEPlus(ctx context.Context, req Request, deps Deps, opts InstallOpt
 
 	// All uploads, PluginInfo registration, daemon launch, health checks, and
 	// final flash-floor verification succeeded: clean up isolated
-	// .install-bak-<txID> backups (never touching self-update .prev files) and
+	// .install-bak-<txID> backups (never touching self-update .prev files),
+	// retire any legacy zteplus autostart to prevent dual-daemon conflicts, and
 	// commit the transaction.
 	cleanupInstallBackups(ctx, tr, tx.swappedBinaries, tx.uploadedFiles)
+	if pf.legacyPluginRow != nil && !pf.profile.UsesQDUUAutostart() {
+		if _, delErr := deletePluginInfo(ctx, tr, "zteplus"); delErr != nil {
+			Emit(emit, StepPlugin, TotalSteps, "清理旧版 zteplus 自启项失败", safeErr(delErr), LevelWarn, 92)
+		}
+		_, _, _, _ = tr.Run(ctx, "rm -rf "+LegacyAppDir+" && sync")
+	}
 	installCommitted = true
 
 	res.Installed = true
@@ -1293,7 +1310,7 @@ func rollbackInstallTx(ctx context.Context, tr Transport, deps Deps, host string
 	}
 	rbErr := tx.qduu.rollbackWithErr(ctx, tr)
 	if tx.registeredNewPluginRow && !tx.profile.UsesQDUUAutostart() {
-		_, _ = deletePluginInfo(ctx, tr, "zteplus")
+		_, _ = deletePluginInfo(ctx, tr, "knet")
 	}
 	if !rollbackSwappedBinaries(ctx, tr, tx.swappedBinaries) || !rollbackUploadedFiles(ctx, tr, tx.uploadedFiles) {
 		return errors.Join(rbErr, errors.New("安装文件回滚未完成"))
@@ -1745,7 +1762,7 @@ func (m releaseManifest) installedVersion() string {
 
 func (m releaseManifest) pick(kind string) (releaseEntry, bool) {
 	for _, e := range m.Files {
-		if e.Kind == kind {
+		if e.Kind == kind || (kind == "zteplus" && e.Kind == "knet") {
 			return e, true
 		}
 	}
@@ -1753,7 +1770,7 @@ func (m releaseManifest) pick(kind string) (releaseEntry, bool) {
 	for _, e := range m.Files {
 		switch kind {
 		case "zteplus":
-			if strings.HasSuffix(e.Name, "zteplus.xz") {
+			if strings.HasSuffix(e.Name, "knet-arm64.xz") || strings.HasSuffix(e.Name, "knet.xz") || strings.HasSuffix(e.Name, "zteplus.xz") {
 				return e, true
 			}
 		case "zteplus-lite":
@@ -1767,8 +1784,12 @@ func (m releaseManifest) pick(kind string) (releaseEntry, bool) {
 		}
 	}
 	if kind == "zteplus" && strings.TrimSpace(m.URL) != "" {
+		name := ZteplusXZ
+		if base := manifestURLBase(m.URL); strings.HasSuffix(strings.ToLower(base), ".xz") {
+			name = base
+		}
 		return releaseEntry{
-			Name:   ZteplusXZ,
+			Name:   name,
 			URL:    strings.TrimSpace(m.URL),
 			SHA256: strings.TrimSpace(m.SHA256),
 			Kind:   "zteplus",
@@ -1790,7 +1811,7 @@ func buildConfigJSONWithLAN(opts InstallOptions, bindAddr, lanCIDR, _, haToken, 
 	cfg := map[string]any{
 		"schema_version": 1,
 		"listen":         fmt.Sprintf("0.0.0.0:%d", ConsolePort),
-		"runtime_dir":    "/var/run/zteplus",
+		"runtime_dir":    RunDir,
 		"panel_dir":      PanelDir,
 		"model_name":     firstNonEmpty(modelName, "BE5100 / ZXSLC SR7100"),
 		"dataplane": map[string]any{
@@ -1932,8 +1953,12 @@ func parseInstallRecordBytes(raw []byte) (*installRecord, error) {
 
 func readRemoteInstallRecord(ctx context.Context, tr Transport) (*installRecord, error) {
 	raw, err := tr.DownloadBytes(ctx, RemoteRecordPath)
-	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
-		return nil, err
+	if err == nil && len(bytes.TrimSpace(raw)) > 0 {
+		return parseInstallRecordBytes(raw)
 	}
-	return parseInstallRecordBytes(raw)
+	legacyRaw, legacyErr := tr.DownloadBytes(ctx, LegacyPkgDir+"/"+RecordName)
+	if legacyErr == nil && len(bytes.TrimSpace(legacyRaw)) > 0 {
+		return parseInstallRecordBytes(legacyRaw)
+	}
+	return nil, err
 }

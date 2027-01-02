@@ -26,25 +26,38 @@ import (
 )
 
 // DefaultDataDir is the platform default persistent data root on ZTE routers.
-// Override via --data-dir, ZTEPLUS_DATA_DIR, or Config.DataDir.
-const DefaultDataDir = "/Plugin/zteplus"
+// Override via --data-dir, KNET_DATA_DIR, ZTEPLUS_DATA_DIR, or Config.DataDir.
+const DefaultDataDir = "/Plugin/knet"
+
+// LegacyDataDir is the previous persistent data root preserved for in-place upgrades.
+const LegacyDataDir = "/Plugin/zteplus"
 
 // EnvDataDir is the environment variable that overrides DefaultDataDir.
-const EnvDataDir = "ZTEPLUS_DATA_DIR"
+const EnvDataDir = "KNET_DATA_DIR"
+
+// LegacyEnvDataDir is the legacy environment variable alias.
+const LegacyEnvDataDir = "ZTEPLUS_DATA_DIR"
 
 // JFFS2 GC floor mandated by the architecture: never go below 2.5 MiB free.
 const DefaultFlashFloorBytes int64 = 2_621_440
 
 // DefaultDataDirPath returns the platform default persistent data root.
+// On Linux, an existing legacy /Plugin/zteplus installation is preserved when
+// /Plugin/knet has not been created yet.
 func DefaultDataDirPath() string {
 	if runtime.GOOS == "linux" {
+		if _, err := os.Stat(DefaultDataDir); err != nil {
+			if _, errLegacy := os.Stat(filepath.Join(LegacyDataDir, "config", "config.json")); errLegacy == nil {
+				return LegacyDataDir
+			}
+		}
 		return DefaultDataDir
 	}
-	return filepath.Join("work", "zteplus")
+	return filepath.Join("work", "knet")
 }
 
 // ResolveDataDir returns the effective data root from an explicit override,
-// ZTEPLUS_DATA_DIR, or DefaultDataDirPath.
+// KNET_DATA_DIR / ZTEPLUS_DATA_DIR, or DefaultDataDirPath.
 func ResolveDataDir(override string) string {
 	if s := strings.TrimSpace(override); s != "" {
 		return filepath.Clean(s)
@@ -52,11 +65,17 @@ func ResolveDataDir(override string) string {
 	if s := strings.TrimSpace(os.Getenv(EnvDataDir)); s != "" {
 		return filepath.Clean(s)
 	}
+	if s := strings.TrimSpace(os.Getenv(LegacyEnvDataDir)); s != "" {
+		return filepath.Clean(s)
+	}
 	return DefaultDataDirPath()
 }
 
 func defaultDataDirForConfig() string {
 	if s := strings.TrimSpace(os.Getenv(EnvDataDir)); s != "" {
+		return filepath.Clean(s)
+	}
+	if s := strings.TrimSpace(os.Getenv(LegacyEnvDataDir)); s != "" {
 		return filepath.Clean(s)
 	}
 	return DefaultDataDir
@@ -928,12 +947,17 @@ func DefaultConfigPath() string {
 	return ConfigPathForDataDir(ResolveDataDir(""))
 }
 
-// DefaultRuntimeDir returns the platform default 64 MiB tmpfs mount point.
+// DefaultRuntimeDir returns the platform default tmpfs mount point.
 func DefaultRuntimeDir() string {
 	if runtime.GOOS == "linux" {
-		return "/var/run/zteplus"
+		if _, err := os.Stat("/var/run/knet"); err != nil {
+			if _, errLegacy := os.Stat("/var/run/zteplus"); errLegacy == nil {
+				return "/var/run/zteplus"
+			}
+		}
+		return "/var/run/knet"
 	}
-	return filepath.Join("work", "zteplus", "run")
+	return filepath.Join("work", "knet", "run")
 }
 
 // Validate enforces architectural redlines that must never be configurable.

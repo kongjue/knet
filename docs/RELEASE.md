@@ -6,7 +6,7 @@
 
 依赖与验收见 [整合记录](MONOREPO.md)。暂存归档不可直接安装。
 
-同一标签 v<product> 下只发布改动的组件，发布组件版本必须与标签一致。基座提供 manifest.json、zteplus.xz，面板仅提供一个 knet-console-<版本>-any.kpkg。稳定渠道最新发行缺少目标组件时回查最近 20 条，测试渠道也在最近 20 条内选择。连续单组件发行应留意此窗口。代理不进入系统发行。旧面板源不做自动迁移，首次切换使用手动验签安装。
+同一标签 v<product> 下只发布改动的组件，发布组件版本必须与标签一致。基座提供 manifest.json、knet-arm64.xz，面板已内置进单一二进制（不再需要独立界面包）。稳定渠道最新发行缺少目标组件时回查最近 20 条，测试渠道也在最近 20 条内选择。连续单组件发行应留意此窗口。代理不进入系统发行。旧面板源不做自动迁移，首次切换使用手动验签安装。
 
 ## 基座 · kongjue/knet
 
@@ -15,26 +15,26 @@
 
 ```powershell
 pwsh -NoProfile -File ./build-sr1010.ps1
-xz -9e --check=crc32 -k dist-sr1010/zteplus
-xz -t dist-sr1010/zteplus.xz
+xz -9e --check=crc32 -k dist-sr1010/knet-arm64
+xz -t dist-sr1010/knet-arm64.xz
 ```
 
 3. 核对每条命令成功后再继续。下例数字仅演示格式，按实际构建输出替换。签名种子文件置于仓库外，格式与 `cmd/rpkg` 一致，32 字节种子的 64 位十六进制文本，可带 `rpkg-v1-seed ` 前缀。若构建使用了环境变量，给 `-pub` 指定与它相同的公钥文件。
 
 ```powershell
 Push-Location src/zteplus
-go run ./cmd/knet-release -package ../../dist-sr1010/zteplus.xz `
-  -product-version 0.8.2 -product-build 202612291530 -version 2.3.7 `
-  -url https://github.com/kongjue/knet/releases/download/v0.8.2/zteplus.xz `
+go run ./cmd/knet-release -package ../../dist-sr1010/knet-arm64.xz `
+  -product-version 0.9.0 -product-build 202701021700 -version 2.3.7 `
+  -url https://github.com/kongjue/knet/releases/download/v0.9.0/knet-arm64.xz `
   -notes "修复更新后界面偶尔无法加载的问题。" `
   -key D:/offline/knet.seed -pub ../../release.pub -out ../../dist-sr1010/manifest.json
 Pop-Location
-Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
+Get-FileHash dist-sr1010/knet-arm64.xz -Algorithm SHA256
 ```
 
 工具检查 XZ 流头、大小及版本格式，计算压缩包 SHA-256、字节数和 UTC 时间，按 V1 签名，重新解析 JSON 后用独立公钥复验。只有成功才创建文件，已有文件不会覆盖。工具不解压检查 ELF 内标记，须按构建输出填值。对照清单核查哈希。说明限 4000 字符，按新功能、体验优化、问题修复分组，只写有内容的组。
 
-4. 在 `kongjue/knet` 准备与 URL 一致的标签（例 `v0.8.2`），同一版本重发用新标签和更高构建号。上传且只需上传 `manifest.json` 和 `zteplus.xz`。两件齐备后发布并设为 Latest。清单 URL 固定为 `https://github.com/kongjue/knet/releases/latest/download/manifest.json`，包 URL 固定到具体标签，避免切换 Latest 时新旧混用。用未登录客户端跟随重定向检查两件资源并复核哈希。
+4. 在 `kongjue/knet` 准备与 URL 一致的标签（例 `v0.9.0`），同一版本重发用新标签和更高构建号。上传且只需上传 `manifest.json` 和 `knet-arm64.xz`。两件齐备后发布并设为 Latest。清单 URL 固定为 `https://github.com/kongjue/knet/releases/latest/download/manifest.json`，包 URL 固定到具体标签，避免切换 Latest 时新旧混用。用未登录客户端跟随重定向检查两件资源并复核哈希。
 5. 自有构建默认使用上述稳定清单。留空或遗留上游地址会使用默认值。要改源或关闭在线更新，通过已认证管理会话调用 `PATCH /api/v1/system/update`，例如 `{"online_enabled":false}`。恢复默认并启用定期检查用 `{"online_enabled":true,"auto_check":true,"manifest_url":""}`。在更新页点击检查（`POST /api/v1/system/update/check`），核对目标版本、构建号、快照、空间和回退能力后再应用。自动检查只提示新版。自有 GitHub 清单直连返回 404 时不再尝试镜像，返回 `no_release: true`，状态为 `check_state: "no_release"`，提示“还没有发布可用更新”。相同来源的结果在内存缓存 15 分钟。自定义站点 404、限流和验签失败仍报错。
 6. 重启检查服务、版本与界面。待确认状态下服务做健康检查，进入安全模式或健康检查持续失败会尝试恢复。有有效备份时可从更新页退回（`POST /api/v1/system/update/rollback`）。若预览提示空间紧张、直接替换，便没有旧版备份和试用期，无法自动退回。应先释放空间并保持 /Plugin 至少剩 2.5 MiB。无备份时通过仍可访问的救援页手动上传已留存的正常包。发布端撤下故障 Latest、改指已验证版本，已升级设备仍需单独恢复。
 
@@ -57,7 +57,7 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
 - **无需随 Release 附带 .pub、.sha256 或独立 .sig**。更新页传 key=0，不会下载旁边的公钥。市场可显式选择不超过 256 字节的 .pub，格式为 64 位十六进制公钥，可带 `rpkg-v1-public ` 前缀，与基座 Base64 文件不同。镜像所需摘要来自 GitHub 资产 digest，不读取旁挂校验文件。
 - 系统更新使用统一预览和分阶段执行，代理仅在插件页操作。面板试用保留 120 秒确认期限。
 - `internal/server/market_updates.go` 经 `/repos/{owner}/{repo}/releases/latest` 比较标签与已装版本，已装资产 ID 相同不更新。服务启动约两分钟后开始后台检查，每轮结束后再等 24 小时。自动安装还要求开启 AutoUpdate、可信市场记录、匹配架构和依赖变体、空间充足、选包无歧义、快照成功。用已保存发布者公钥验包，要求 ID、发布者、已装状态匹配、有文件摘要、包内版本严格升高。自有构建的手动市场升级也要求包内版本严格升高，无法比较或相同均拒绝。手动上传旧包仍可恢复。
-- **存量包迁移**。基座固定 `knet-console → kongjue/knet` 和 `zteclash → kongjue/knet-proxy`。已安装包的验签状态、保存的发布者公钥及指纹均匹配内置公钥后，更新页的 market_repo 和后台检查目标才会提供对应来源。此时资产 ID 仍为 0，自动安装不可用。首次点击在线升级时，市场下载真实资产，核对仓库、正数资产 ID、包内 ID、主机支持的架构、与已装包相同的架构、内置公钥签名、文件摘要和更高版本。安装成功才持久化来源。之后可开启自动更新。不能靠上传同名包、指定其他仓库或随包更换公钥取得绑定。
+- **存量包迁移**。基座固定 `knet-console → kongjue/knet` 和 `knet-proxy`（含历史兼容 ID `zteclash`）`→ kongjue/knet-proxy`。已安装包的验签状态、保存的发布者公钥及指纹均匹配内置公钥后，更新页的 market_repo 和后台检查目标才会提供对应来源。此时资产 ID 仍为 0，自动安装不可用。首次点击在线升级时，市场下载真实资产，核对仓库、正数资产 ID、包内 ID、主机支持的架构、与已装包相同的架构、内置公钥签名、文件摘要和更高版本。安装成功才持久化来源。之后可开启自动更新。不能靠上传同名包、指定其他仓库或随包更换公钥取得绑定。
 - 尚未发布更高版本时无需重新安装，等待新版即可。旧包未验签或缺失可信公钥记录时，先手动上传由同一内置密钥签名的正常包。手动重装会清除市场资产 ID。固定仓库 Latest API 返回 404 时更新检查记录 `update_status: "no_release"`，不计为失败，内存缓存 15 分钟。后台检查与基座自动检查独立。
 - 源码入口为 `internal/rpkghost/own_plugins.go`、`manager.go`、`internal/app/own_packages.go`、`internal/server/market.go` 和 `market_updates.go`。
 
@@ -85,5 +85,5 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
 ## 单二进制内置面板构建（`-tags embed_console`）
 
 - 前端仍在 `src/console/dist/` 构建，随后运行 `node scripts/stage-embedded-console.mjs` 将全部静态资源按 gzip level 9 预压缩到 `src/zteplus/web/console_dist/`（已列入 `.gitignore`）并写入 `console-meta.json`。
-- 运行 `node scripts/candidate.mjs all` 或 `build-sr1010.ps1` 时自动传入 `-tags embed_console`，将预压缩面板与 28 KiB 救援页一并打入单一 `zteplus` ARM64 ELF，再经 `xz -9e --check=crc32` 压缩为唯一的 `zteplus.xz`（上限 8 MiB）。
-- 首次通过工具箱安装该 `zteplus.xz` 后，访问 `:9099` 即可直接进入完整管理面板，日常升级与「恢复上一版」均原子覆盖基座与界面，同时保留 `/ui/rescue` 兜底。
+- 运行 `node scripts/candidate.mjs all` 或 `build-sr1010.ps1` 时自动传入 `-tags embed_console`，将预压缩面板与 28 KiB 救援页一并打入单一 `knet-arm64` ARM64 ELF，再经 `xz -9e --check=crc32` 压缩为唯一的 `knet-arm64.xz`（上限 8 MiB）。
+- 首次通过工具箱安装该 `knet-arm64.xz` 后，访问 `:9099` 即可直接进入完整管理面板，日常升级与「恢复上一版」均原子覆盖基座与界面，同时保留 `/ui/rescue` 兜底；已装旧版 `/Plugin/zteplus` 的路由器在线升级时仍自动兼容落盘。

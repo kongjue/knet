@@ -37,7 +37,12 @@ func HealShadowedDev(runtimeDir string) (DevHealResult, error) {
 	}
 
 	if strings.TrimSpace(runtimeDir) == "" {
-		runtimeDir = "/var/run/zteplus"
+		runtimeDir = "/var/run/knet"
+		if _, err := os.Stat(runtimeDir); err != nil {
+			if _, errLegacy := os.Stat("/var/run/zteplus"); errLegacy == nil {
+				runtimeDir = "/var/run/zteplus"
+			}
+		}
 	}
 	tmpBase := filepath.Join(runtimeDir, "tmp")
 	if err := os.MkdirAll(tmpBase, 0o700); err != nil {

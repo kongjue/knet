@@ -79,8 +79,8 @@ Online installation requires a signed console release in kongjue/knet. Confirm t
 
 ## 6. Optional: add the proxy plugin
 
-1. In KNet Console open **Panel settings → Updates** and find the **Proxy plugin** row under "Software updates".
-2. Click **Install from package** and pick `zteclash-1.0.5-arm64.kpkg` (`.rpkg` is accepted too).
+1. In KNet Console open **Plugins → Plugin Market** and install **KNet Proxy** directly (or click **Choose package** under **Plugins**).
+2. For offline installation, pick `knet-proxy-<version>-arm64.kpkg` (`.rpkg` is accepted too).
 3. Check the dialog and confirm. Settings are backed up before the install.
 4. Open the proxy page, import a subscription and choose an exit. The proxy takes over IPv4 TCP only; see [knet-proxy features](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.en.md).
 

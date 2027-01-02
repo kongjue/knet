@@ -15,7 +15,7 @@ import { MobileGlassHeader, OutlineSeg } from "../../components/v5/ConsolePrimit
 import { CapabilityNotice } from "../../components/CapabilityNotice";
 import { PluginMarket } from "../plugins/PluginActions";
 import { Banner, Panel, SettingRow, ZtePage, useAction, useRouterData } from "../zte/ui";
-import { normalizeProxyApiBase, PROXY_PLUGIN_ID, type Metrics, type Status } from "./api";
+import { isKnownProxyAdapter, normalizeProxyApiBase, PROXY_PLUGIN_ID, type Metrics, type Status } from "./api";
 import type { NetworkScope, ProxyTabProps } from "./shared";
 import { ProxyOverviewTab } from "./ProxyOverviewTab";
 import { ProxyPolicyTab } from "./ProxyPolicyTab";
@@ -145,9 +145,9 @@ export function ProxyPage({ tab, onSelectTab, onSelectClient, onOpenPlugins }: P
   const useCapProxy = !caps.compat && proxyCap !== null;
   const targetPluginId = provider?.id || PROXY_PLUGIN_ID;
 
-  // Unknown adapters do not need the zteclash scope polling, only capabilities + start/stop.
+  // Unknown adapters do not need KNet Proxy scope polling, only capabilities + start/stop.
   const isUnknownAdapter = Boolean(
-    useCapProxy && provider?.installed && provider.adapter && provider.adapter !== "zteclash/1",
+    useCapProxy && provider?.installed && provider.adapter && !isKnownProxyAdapter(provider.adapter),
   );
   const rpkg = useRouterData(
     () => (isUnknownAdapter ? Promise.resolve({ items: [] as Item[] }) : zte<{ items: Item[] | null }>("rpkg")),

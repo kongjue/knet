@@ -164,7 +164,7 @@ func New() (*Backend, error) {
 	b.cfg.Listen = "127.0.0.1:9099"
 	b.cfg.Auth.HAToken = b.haToken
 	b.cfg.Adblock.Enabled = true
-	b.cfg.Adblock.Lists = []string{"/Plugin/zteplus/rules/ads.mrs"}
+	b.cfg.Adblock.Lists = []string{"/Plugin/knet/rules/ads.mrs"}
 	b.cfg.DNS = config.DefaultDNS()
 	b.cfg.DNS.Upstreams = []config.DNSUpstream{
 		{ID: "alidns-doh", Name: "阿里 DNS (DoH)", Address: "https://223.5.5.5/dns-query", Role: "domestic", Enabled: true},

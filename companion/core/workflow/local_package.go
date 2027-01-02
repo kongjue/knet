@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -48,28 +50,58 @@ func localPackageTarget(product string) (kind, name string, isLite bool) {
 	case "zteplus-lite":
 		return "zteplus-lite", "zteplus-lite-arm5.xz", true
 	default:
-		return "zteplus", "zteplus.xz", false
+		return "zteplus", ZteplusXZ, false
 	}
 }
 
-func inspectPackage(path string, lite bool, data []byte, keys []string) LocalPackageInfo {
+func isFullPackageFileName(base string) bool {
+	switch base {
+	case ZteplusXZ, "knet.xz", LegacyDaemonXZName:
+		return true
+	default:
+		return false
+	}
+}
+
+func manifestURLBase(rawURL string) string {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return ""
+	}
+	if u, err := url.Parse(rawURL); err == nil && u.Path != "" {
+		base := path.Base(u.Path)
+		if base != "" && base != "." && base != "/" {
+			return base
+		}
+	}
+	return ""
+}
+
+func inspectPackage(pkgPath string, lite bool, data []byte, keys []string) LocalPackageInfo {
 	product := "zteplus"
 	if lite {
 		product = "zteplus-lite"
 	}
-	return inspectPackageForProduct(path, product, data, keys)
+	return inspectPackageForProduct(pkgPath, product, data, keys)
 }
 
-func inspectPackageForProduct(path, product string, data []byte, keys []string) LocalPackageInfo {
+func inspectPackageForProduct(pkgPath, product string, data []byte, keys []string) LocalPackageInfo {
 	info := LocalPackageInfo{Size: int64(len(data)), SHA256: fmt.Sprintf("%x", sha256.Sum256(data))}
 	kind, name, isLite := localPackageTarget(product)
-	if filepath.Base(path) != name {
+	base := filepath.Base(pkgPath)
+	if isLite && base != name {
 		return info
 	}
-	raw, err := readRegularBounded(filepath.Join(filepath.Dir(path), "manifest.json"), 1<<20)
+	raw, err := readRegularBounded(filepath.Join(filepath.Dir(pkgPath), "manifest.json"), 1<<20)
 	var m releaseManifest
 	if err != nil || json.Unmarshal(raw, &m) != nil || validateReleaseManifest(m, DefaultManifestURL, InstallOptions{ReleasePublicKeys: keys, RequireManifestSignature: true}) != nil {
 		return info
+	}
+	urlBase := manifestURLBase(m.URL)
+	if !isLite {
+		if !isFullPackageFileName(base) && (urlBase == "" || !strings.HasSuffix(strings.ToLower(urlBase), ".xz") || base != urlBase) {
+			return info
+		}
 	}
 	if m.ProductVersion != "" {
 		if !isLite && int64(len(data)) == m.Size && strings.EqualFold(info.SHA256, m.SHA256) &&
@@ -79,13 +111,35 @@ func inspectPackageForProduct(path, product string, data []byte, keys []string) 
 		}
 		return info
 	}
+	if len(m.Files) == 0 && !isLite && strings.TrimSpace(m.URL) != "" {
+		if (m.Size > 0 && m.Size != info.Size) || !strings.EqualFold(m.SHA256, info.SHA256) {
+			return info
+		}
+		if strings.TrimSpace(m.Version) == "" || strings.ContainsAny(m.Version, "\r\n") {
+			return info
+		}
+		info.Official = true
+		info.Version = m.Version
+		return info
+	}
 	hits := 0
 	for _, e := range m.Files {
-		if e.Name != name && e.Kind != kind {
-			continue
-		}
-		if e.Name != name || e.Kind != kind || !strings.EqualFold(info.SHA256, e.SHA256) {
-			return info
+		if isLite {
+			if e.Name != name && e.Kind != kind {
+				continue
+			}
+			if e.Name != name || e.Kind != kind || !strings.EqualFold(info.SHA256, e.SHA256) {
+				return info
+			}
+		} else {
+			kindMatch := e.Kind == kind || e.Kind == "knet"
+			nameMatch := e.Name == base
+			if !nameMatch && !kindMatch {
+				continue
+			}
+			if !nameMatch || !kindMatch || !strings.EqualFold(info.SHA256, e.SHA256) {
+				return info
+			}
 		}
 		hits++
 	}

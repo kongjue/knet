@@ -436,7 +436,12 @@ func TailLogs(opts LogTailOpts) (LogTailReport, error) {
 	}
 	runtimeDir := strings.TrimSpace(opts.RuntimeDir)
 	if runtimeDir == "" {
-		runtimeDir = "/var/run/zteplus"
+		runtimeDir = "/var/run/knet"
+		if _, err := os.Stat(runtimeDir); err != nil {
+			if _, errLegacy := os.Stat("/var/run/zteplus"); errLegacy == nil {
+				runtimeDir = "/var/run/zteplus"
+			}
+		}
 	}
 	maxLines := opts.Lines
 	if maxLines <= 0 {

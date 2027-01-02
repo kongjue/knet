@@ -52,10 +52,21 @@ func (s *Server) dualwanHostDevices() []dualwan.HostDevice {
 
 func (s *Server) dualwanDirs() (dataDir, runtimeDir string) {
 	if s.cfg.DevMock {
-		base := filepath.Join(os.TempDir(), "zteplus-devmock-dualwan")
+		base := filepath.Join(os.TempDir(), "knet-devmock-dualwan")
 		return filepath.Join(base, "data"), filepath.Join(base, "run")
 	}
-	return filepath.Join(config.DefaultDataDir, "config", "dualwan"), "/var/run/zteplus/dualwan"
+	baseData := config.DefaultDataDirPath()
+	baseRun := config.DefaultRuntimeDir()
+	if p, ok := s.be.(interface{ Store() *config.Store }); ok && p.Store() != nil {
+		cfg := p.Store().Get()
+		if d := strings.TrimSpace(cfg.EffectiveDataDir()); d != "" {
+			baseData = d
+		}
+		if r := strings.TrimSpace(cfg.RuntimeDir); r != "" {
+			baseRun = r
+		}
+	}
+	return filepath.Join(baseData, "config", "dualwan"), filepath.Join(baseRun, "dualwan")
 }
 
 // stepDualWAN starts the engine when needed and reconciles its rules.

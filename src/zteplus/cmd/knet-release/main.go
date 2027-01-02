@@ -9,7 +9,7 @@ import (
 
 func main() {
 	var o sign.Options
-	flag.StringVar(&o.Package, "package", "", "CRC32 zteplus.xz")
+	flag.StringVar(&o.Package, "package", "", "CRC32 knet-arm64.xz")
 	flag.StringVar(&o.Product, "product-version", "", "KNet version")
 	flag.StringVar(&o.Build, "product-build", "", "numeric KNet build")
 	flag.StringVar(&o.Version, "version", "", "host compatibility version")

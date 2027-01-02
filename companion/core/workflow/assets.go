@@ -35,14 +35,14 @@ var dropbearARM64XZ []byte
 
 const dropbearARM64XZSHA256 = "eb18b4da9f55672bb9e20d4ed2fbaa9a8bd2de84c208d553ce30ab8ac0421716"
 
-// InitScript returns the embedded /Plugin/apps/zteplus/init.sh contents.
+// InitScript returns the embedded /Plugin/apps/knet/init.sh contents.
 func InitScript() []byte { return append([]byte(nil), initScript...) }
 
 // WatchdogScript returns the embedded zteplus-watchdog-cleanup.sh contents.
 func WatchdogScript() []byte { return append([]byte(nil), watchdogScript...) }
 
 // CACertBundle returns the Mozilla root CA bundle deployed to
-// /Plugin/zteplus/config/ca-certificates.crt (stock BE5100 has no /etc/ssl).
+// /Plugin/knet/config/ca-certificates.crt (stock BE5100 has no /etc/ssl).
 func CACertBundle() []byte { return append([]byte(nil), caCertBundle...) }
 
 // EmbeddedDropbear decompresses the built-in MIT Dropbear 2026.94 ARM ELF
@@ -134,13 +134,13 @@ func startWrapper(pluginID string) []byte {
 			"exec /bin/sh /Plugin/ssh32/start.sh\n")
 	default:
 		return []byte("#!/bin/sh\n" +
-			"# 4B8 PluginInfo autostart wrapper for /Plugin/apps/zteplus\n" +
+			"# 4B8 PluginInfo autostart wrapper for /Plugin/apps/knet\n" +
 			"export PATH=/sbin:/bin:/usr/sbin:/usr/bin\n" +
-			"APP_DIR=/Plugin/apps/zteplus\n" +
+			"APP_DIR=/Plugin/apps/knet\n" +
 			"BB=/lxc/lxclower/bin/busybox\n" +
 			"[ -d /var/log ] || mkdir -p /var/log\n" +
-			"echo \"[$(date)] zteplus-wrapper: invoked pid=$$ ppid=$PPID " +
-			"mnt=$(readlink /proc/self/ns/mnt 2>/dev/null)\" >> /var/log/zteplus-boot.log\n" +
+			"echo \"[$(date)] knet-wrapper: invoked pid=$$ ppid=$PPID " +
+			"mnt=$(readlink /proc/self/ns/mnt 2>/dev/null)\" >> /var/log/knet-boot.log\n" +
 			"if [ -x \"$BB\" ] && \"$BB\" setsid /bin/sh -c ':' >/dev/null 2>&1; then\n" +
 			"  \"$BB\" setsid /bin/sh \"$APP_DIR/init.sh\" </dev/null >/dev/null 2>&1 &\n" +
 			"elif command -v setsid >/dev/null 2>&1; then\n" +
@@ -160,13 +160,14 @@ func stopWrapper(pluginID string) []byte {
 			"exec /bin/sh /Plugin/ssh32/stop.sh\n")
 	}
 	return []byte("#!/bin/sh\n" +
-		"# 4B8 PluginInfo stop wrapper for /Plugin/apps/zteplus\n" +
+		"# 4B8 PluginInfo stop wrapper for /Plugin/apps/knet\n" +
 		"export PATH=/sbin:/bin:/usr/sbin:/usr/bin\n" +
-		"APP_DIR=/Plugin/apps/zteplus\n" +
+		"APP_DIR=/Plugin/apps/knet\n" +
 		"BUSYBOX=/lxc/lxclower/bin/busybox\n" +
 		"if [ -x \"$APP_DIR/zteplus-watchdog-cleanup.sh\" ]; then\n" +
 		"  /bin/sh \"$APP_DIR/zteplus-watchdog-cleanup.sh\"\n" +
 		"fi\n" +
+		"\"$BUSYBOX\" pkill -f '/var/run/knet/bin/knet' 2>/dev/null || true\n" +
 		"\"$BUSYBOX\" pkill -f '/var/run/zteplus/bin/zteplus' 2>/dev/null || true\n" +
 		"exit 0\n")
 }

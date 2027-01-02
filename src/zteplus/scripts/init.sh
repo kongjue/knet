@@ -16,7 +16,7 @@
 
 set -u
 
-BB="${ZTEPLUS_BUSYBOX:-}"
+BB="${KNET_BUSYBOX:-${ZTEPLUS_BUSYBOX:-}}"
 if [ -z "$BB" ]; then
   if [ -x /lxc/lxclower/bin/busybox ]; then
     BB=/lxc/lxclower/bin/busybox
@@ -26,13 +26,13 @@ if [ -z "$BB" ]; then
     BB=/lxc/lxclower/bin/busybox
   fi
 fi
-APP_DIR="${ZTEPLUS_APP_DIR:-/Plugin/apps/zteplus}"
-PKG_DIR="${ZTEPLUS_PKG_DIR:-/Plugin/zteplus}"
-RUN_DIR="${ZTEPLUS_RUN_DIR:-/var/run/zteplus}"
-TMPFS_SIZE="${ZTEPLUS_TMPFS_SIZE:-}"
-BOARDTYPE_FILE="${ZTEPLUS_BOARDTYPE_FILE:-/proc/capability/boardtype}"
-MEMINFO_FILE="${ZTEPLUS_MEMINFO_FILE:-/proc/meminfo}"
-CONFIG="${ZTEPLUS_CONFIG:-$PKG_DIR/config/config.json}"
+APP_DIR="${KNET_APP_DIR:-${ZTEPLUS_APP_DIR:-/Plugin/apps/knet}}"
+PKG_DIR="${KNET_PKG_DIR:-${ZTEPLUS_PKG_DIR:-/Plugin/knet}}"
+RUN_DIR="${KNET_RUN_DIR:-${ZTEPLUS_RUN_DIR:-/var/run/knet}}"
+TMPFS_SIZE="${KNET_TMPFS_SIZE:-${ZTEPLUS_TMPFS_SIZE:-}}"
+BOARDTYPE_FILE="${KNET_BOARDTYPE_FILE:-${ZTEPLUS_BOARDTYPE_FILE:-/proc/capability/boardtype}}"
+MEMINFO_FILE="${KNET_MEMINFO_FILE:-${ZTEPLUS_MEMINFO_FILE:-/proc/meminfo}}"
+CONFIG="${KNET_CONFIG:-${ZTEPLUS_CONFIG:-$PKG_DIR/config/config.json}}"
 [ ! -e "$CONFIG.installing" ] && [ ! -L "$CONFIG.installing" ] || exit 0
 [ ! -e "$CONFIG.direct" ] && [ ! -L "$CONFIG.direct" ] || exit 0
 LOG="$RUN_DIR/logs/init.log"
@@ -103,7 +103,7 @@ detect_tmpfs_size() {
 if [ -z "$TMPFS_SIZE" ]; then
   TMPFS_SIZE=$(detect_tmpfs_size)
 fi
-if [ "${ZTEPLUS_PRINT_TMPFS_SIZE:-0}" = "1" ]; then
+if [ "${KNET_PRINT_TMPFS_SIZE:-${ZTEPLUS_PRINT_TMPFS_SIZE:-0}}" = "1" ]; then
   printf '%s\n' "$TMPFS_SIZE"
   exit 0
 fi
@@ -186,7 +186,7 @@ calc_sha256() {
     fi
     return 1
   fi
-  for helper in "$PKG_DIR/bin/zteplus" "$PKG_DIR/bin/zteplus.prev"; do
+  for helper in "$PKG_DIR/bin/knet" "$PKG_DIR/bin/knet.prev" "$PKG_DIR/bin/zteplus" "$PKG_DIR/bin/zteplus.prev"; do
     [ -x "$helper" ] || continue
     got=$("$helper" --sha256 "$file" 2>/dev/null | $BB awk '{print $1; exit}')
     if is_hex64 "$got"; then
@@ -261,24 +261,35 @@ verify_file() {
 }
 
 DIRECT_MODE=0
-if [ -f "$PKG_DIR/bin/zteplus" ] && [ ! -f "$PKG_DIR/bin/zteplus.xz" ]; then
+DAEMON_NAME="knet"
+if [ -f "$PKG_DIR/bin/knet.xz" ]; then
+  DAEMON_NAME="knet"
+  DIRECT_MODE=0
+elif [ -f "$PKG_DIR/bin/knet" ]; then
+  DAEMON_NAME="knet"
+  DIRECT_MODE=1
+elif [ -f "$PKG_DIR/bin/zteplus.xz" ]; then
+  DAEMON_NAME="zteplus"
+  DIRECT_MODE=0
+elif [ -f "$PKG_DIR/bin/zteplus" ]; then
+  DAEMON_NAME="zteplus"
   DIRECT_MODE=1
 fi
 
 if [ "$DIRECT_MODE" -eq 1 ]; then
-  DAEMON_XZ="$PKG_DIR/bin/zteplus"
-  DAEMON_SHA_FILE="$PKG_DIR/bin/zteplus.sha256"
-  DAEMON_MD5_FILE="$PKG_DIR/bin/zteplus.md5"
-  BACKUP_XZ="$PKG_DIR/bin/zteplus.prev"
-  BACKUP_SHA_FILE="$PKG_DIR/bin/zteplus.prev.sha256"
-  BACKUP_MD5_FILE="$PKG_DIR/bin/zteplus.prev.md5"
+  DAEMON_XZ="$PKG_DIR/bin/$DAEMON_NAME"
+  DAEMON_SHA_FILE="$PKG_DIR/bin/$DAEMON_NAME.sha256"
+  DAEMON_MD5_FILE="$PKG_DIR/bin/$DAEMON_NAME.md5"
+  BACKUP_XZ="$PKG_DIR/bin/$DAEMON_NAME.prev"
+  BACKUP_SHA_FILE="$PKG_DIR/bin/$DAEMON_NAME.prev.sha256"
+  BACKUP_MD5_FILE="$PKG_DIR/bin/$DAEMON_NAME.prev.md5"
 else
-  DAEMON_XZ="$PKG_DIR/bin/zteplus.xz"
-  DAEMON_SHA_FILE="$PKG_DIR/bin/zteplus.xz.sha256"
-  DAEMON_MD5_FILE="$PKG_DIR/bin/zteplus.xz.md5"
-  BACKUP_XZ="$PKG_DIR/bin/zteplus.xz.prev"
-  BACKUP_SHA_FILE="$PKG_DIR/bin/zteplus.xz.prev.sha256"
-  BACKUP_MD5_FILE="$PKG_DIR/bin/zteplus.xz.prev.md5"
+  DAEMON_XZ="$PKG_DIR/bin/$DAEMON_NAME.xz"
+  DAEMON_SHA_FILE="$PKG_DIR/bin/$DAEMON_NAME.xz.sha256"
+  DAEMON_MD5_FILE="$PKG_DIR/bin/$DAEMON_NAME.xz.md5"
+  BACKUP_XZ="$PKG_DIR/bin/$DAEMON_NAME.xz.prev"
+  BACKUP_SHA_FILE="$PKG_DIR/bin/$DAEMON_NAME.xz.prev.sha256"
+  BACKUP_MD5_FILE="$PKG_DIR/bin/$DAEMON_NAME.xz.prev.md5"
 fi
 STATE_FILE="$PKG_DIR/bin/update-state.json"
 
@@ -374,9 +385,9 @@ mark_rolled_back() {
 }
 
 if [ "$DIRECT_MODE" -eq 1 ]; then
-  DAEMON="$PKG_DIR/bin/zteplus"
+  DAEMON="$PKG_DIR/bin/$DAEMON_NAME"
 else
-  DAEMON="$RUN_DIR/bin/zteplus"
+  DAEMON="$RUN_DIR/bin/$DAEMON_NAME"
 fi
 
 extract_daemon() {
@@ -426,7 +437,7 @@ if [ "$PENDING" -eq 1 ]; then
   else
     log "WARN: pending update verification or extraction failed"
     if [ "$BACKUP_OK" -eq 1 ]; then
-      log "startup rollback: restoring .prev to $([ "$DIRECT_MODE" -eq 1 ] && echo zteplus || echo zteplus.xz)"
+      log "startup rollback: restoring .prev to $([ "$DIRECT_MODE" -eq 1 ] && echo "$DAEMON_NAME" || echo "$DAEMON_NAME.xz")"
       restore_backup || die "cannot restore .prev backup"
       mark_rolled_back "startup verification failed" || die "cannot persist rollback state"
       PENDING=0
@@ -467,7 +478,7 @@ cleanup() {
   log "exit rc=$rc; running emergency cleanup"
   # Run via /bin/sh so cleanup still happens if the +x bit was lost.
   if [ -f "$APP_DIR/zteplus-watchdog-cleanup.sh" ]; then
-    ZTEPLUS_RUN_DIR="$RUN_DIR" /bin/sh "$APP_DIR/zteplus-watchdog-cleanup.sh" >>"$LOG" 2>&1 || \
+    KNET_RUN_DIR="$RUN_DIR" ZTEPLUS_RUN_DIR="$RUN_DIR" /bin/sh "$APP_DIR/zteplus-watchdog-cleanup.sh" >>"$LOG" 2>&1 || \
       log "watchdog cleanup returned non-zero"
   fi
   exit "$rc"
@@ -488,7 +499,7 @@ $BB rm -f "$RELAUNCH_UPTIME"
 while :; do
   $BB mkdir -p "$RUN_DIR/tmp" 2>/dev/null || true
   trim_log "$RUN_DIR/logs/daemon.log"
-  log "starting zteplus $("$DAEMON" --version 2>/dev/null | $BB sed -n 1p)"
+  log "starting $DAEMON_NAME $("$DAEMON" --version 2>/dev/null | $BB sed -n 1p)"
   start_ts=$(uptime_sec)
   "$DAEMON" \
     --config "$CONFIG" \

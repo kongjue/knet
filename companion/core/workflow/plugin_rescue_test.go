@@ -204,8 +204,8 @@ func TestPluginMarkerScript(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	must(os.MkdirAll(filepath.Join(temp, "Plugin/zteplus/config"), 0700))
-	config := filepath.Join(temp, "Plugin/zteplus/config/config.json")
+	must(os.MkdirAll(filepath.Join(temp, "Plugin/knet/config"), 0700))
+	config := filepath.Join(temp, "Plugin/knet/config/config.json")
 	marker := config + ".plugins-disabled"
 	must(os.WriteFile(config, []byte("{}"), 0600))
 	run := func(command string) (string, error) {

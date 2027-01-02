@@ -1433,7 +1433,7 @@
       } else {
         var hasZte = !!(($("zteplusXz") && $("zteplusXz").value.trim()) || (d && d.default_zteplus_xz));
         pkgNote.textContent = hasZte
-          ? "已检测到本地 zteplus.xz 安装包（离线快速安装）"
+          ? "已检测到本地 knet-arm64.xz 安装包（离线快速安装）"
           : "未发现本地安装包，将在线获取并验签（超时自动切国内加速源）";
       }
     }
@@ -1748,8 +1748,8 @@
     if (zteInput) {
       zteInput.placeholder = isLite
         ? (isLiteARM64Product(caps)
-          ? "留空则在线获取 zteplus-lite-arm64.xz（勿选完整版 zteplus.xz 或 ARMv5 版）"
-          : "留空则在线获取 zteplus-lite-arm5.xz（勿选 ARM64 的 zteplus.xz）")
+          ? "留空则在线获取 zteplus-lite-arm64.xz（勿选完整版 knet-arm64.xz 或 ARMv5 版）"
+          : "留空则在线获取 zteplus-lite-arm5.xz（勿选 ARM64 的 knet-arm64.xz）")
         : "留空则在线获取";
     }
 
@@ -3329,7 +3329,7 @@
           return { error: "当前机型为 Lite 轻量版（ARMv5），不能使用非 zteplus-lite 安装包，请清空路径或选择 zteplus-lite-arm5.xz。" };
         }
         if (!isLiteInst && isLitePackagePath(ztePath)) {
-          return { error: "当前机型为完整套件（ARM64），不能使用 Lite 轻量版安装包，请清空路径或选择 zteplus.xz。" };
+          return { error: "当前机型为完整套件（ARM64），不能使用 Lite 轻量版安装包，请清空路径或选择 knet-arm64.xz。" };
         }
       }
       return {
@@ -3679,7 +3679,7 @@
         };
         if (err && err.errorCode === "online_source_disabled") {
           setRunBadge("在线更新尚未开放", "warn");
-          showFailureStage("在线更新尚未开放", errMsg, "请选择本地 zteplus.xz 安装包", "online_source_disabled");
+          showFailureStage("在线更新尚未开放", errMsg, "请选择本地 knet-arm64.xz 安装包", "online_source_disabled");
           appendLog("提示: " + errMsg);
           showToast(ONLINE_OFF_TEXT, "warn");
           return;
@@ -3706,7 +3706,7 @@
           if (fbMsg) {
             var isLiteFb = isLiteProduct(effCaps);
             fbMsg.textContent = "未能从在线发布源拉取安装包（" + errMsg + "）。可点击下方选择已下载的 " +
-              (isLiteFb ? liteArtifactNameForCaps(effCaps) : "zteplus.xz") + " 进行离线安装。";
+              (isLiteFb ? liteArtifactNameForCaps(effCaps) : "knet-arm64.xz") + " 进行离线安装。";
           }
           if (fbBanner) { fbBanner.hidden = false; }
           showToast("云端拉取失败，可点此选择本地安装包离线安装", "warn");
@@ -5476,7 +5476,7 @@
   function knRenderPackage() {
     var path = $("zteplusXz") ? $("zteplusXz").value.trim() : "";
     var info = state.knPkg && state.knPkg.path === path ? state.knPkg : null;
-    knSetText("kn-pkg-name", path ? ("已选择：" + path.replace(/^.*[\\/]/, "")) : "还没有选择安装包（zteplus.xz）");
+    knSetText("kn-pkg-name", path ? ("已选择：" + path.replace(/^.*[\\/]/, "")) : "还没有选择安装包（knet-arm64.xz）");
     knShow("kn-pkg-facts", !!(info && info.ok));
     knShow("kn-custom-wrap", !!(info && info.ok && !info.official));
     var errEl = $("kn-pkg-error");

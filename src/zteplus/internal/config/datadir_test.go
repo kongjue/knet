@@ -157,20 +157,21 @@ func TestExplicitPlatformFileOptions(t *testing.T) {
 
 func TestDefaultBE5100BaselineUnchanged(t *testing.T) {
 	t.Setenv(EnvDataDir, "")
-	if DefaultDataDir != "/Plugin/zteplus" {
-		t.Fatalf("DefaultDataDir = %q, want /Plugin/zteplus", DefaultDataDir)
+	t.Setenv(LegacyEnvDataDir, "")
+	if DefaultDataDir != "/Plugin/knet" {
+		t.Fatalf("DefaultDataDir = %q, want /Plugin/knet", DefaultDataDir)
 	}
 	cfg := Default()
-	if cfg.DataDir != "/Plugin/zteplus" {
-		t.Fatalf("cfg.DataDir = %q, want /Plugin/zteplus", cfg.DataDir)
+	if cfg.DataDir != "/Plugin/knet" {
+		t.Fatalf("cfg.DataDir = %q, want /Plugin/knet", cfg.DataDir)
 	}
-	if cfg.Plugins.Dir != "/Plugin/zteplus/plugins" {
-		t.Fatalf("cfg.Plugins.Dir = %q, want /Plugin/zteplus/plugins", cfg.Plugins.Dir)
+	if cfg.Plugins.Dir != "/Plugin/knet/plugins" {
+		t.Fatalf("cfg.Plugins.Dir = %q, want /Plugin/knet/plugins", cfg.Plugins.Dir)
 	}
-	if cfg.Plugins.ConfigDir != "/Plugin/zteplus/plugin-config" {
-		t.Fatalf("cfg.Plugins.ConfigDir = %q, want /Plugin/zteplus/plugin-config", cfg.Plugins.ConfigDir)
+	if cfg.Plugins.ConfigDir != "/Plugin/knet/plugin-config" {
+		t.Fatalf("cfg.Plugins.ConfigDir = %q, want /Plugin/knet/plugin-config", cfg.Plugins.ConfigDir)
 	}
-	if len(cfg.Adblock.Lists) != 1 || cfg.Adblock.Lists[0] != "/Plugin/zteplus/rules/ads.txt" {
-		t.Fatalf("cfg.Adblock.Lists = %v, want [/Plugin/zteplus/rules/ads.txt]", cfg.Adblock.Lists)
+	if len(cfg.Adblock.Lists) != 1 || cfg.Adblock.Lists[0] != "/Plugin/knet/rules/ads.txt" {
+		t.Fatalf("cfg.Adblock.Lists = %v, want [/Plugin/knet/rules/ads.txt]", cfg.Adblock.Lists)
 	}
 }

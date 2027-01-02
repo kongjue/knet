@@ -20,7 +20,7 @@ var errOwnPlugin = errors.New("这个插件是 KNet Console 自己的版本，�
 const upstreamProxyRepo = "longwudf/zteplus-plugin-zteclash"
 
 func ownPlugin(m rpkg.Manifest) bool {
-	return m.Console != nil || m.ID == "zteclash" ||
+	return m.Console != nil || m.ID == "knet-proxy" || m.ID == "zteclash" ||
 		slices.ContainsFunc(m.Provides, func(p rpkg.ProvidedSpec) bool { return p.Capability == "proxy" })
 }
 
@@ -30,7 +30,7 @@ func KNetPluginRepo(id string) string {
 	switch id {
 	case "knet-console":
 		return "kongjue/knet"
-	case "zteclash":
+	case "knet-proxy", "zteclash":
 		return "kongjue/knet-proxy"
 	}
 	return ""
@@ -62,7 +62,7 @@ func (m *Manager) checkMarketReplace(existing *managedPlugin, repo string, asset
 		return nil
 	}
 	expected := KNetPluginRepo(rep.Manifest.ID)
-	if expected != "" || strings.EqualFold(repo, KNetPluginRepo("knet-console")) || strings.EqualFold(repo, KNetPluginRepo("zteclash")) {
+	if expected != "" || strings.EqualFold(repo, KNetPluginRepo("knet-console")) || strings.EqualFold(repo, KNetPluginRepo("knet-proxy")) {
 		if !strings.EqualFold(repo, expected) || asset <= 0 ||
 			len(m.o.ReleaseKey) != ed25519.PublicKeySize || !m.o.ReleaseKey.Equal(key) ||
 			rep.SignatureStatus != rpkg.SigVerified || rep.Publisher != rpkg.Digest(key) || rep.Manifest.Files == nil ||

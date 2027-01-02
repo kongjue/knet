@@ -118,21 +118,42 @@ var (
 	updatePackageCandidateMaxTimeout = 240 * time.Second
 )
 
-func (a *App) updatePackagePath() string { return filepath.Join(a.binDir, "zteplus.xz") }
-func (a *App) updateSHAFile() string     { return filepath.Join(a.binDir, "zteplus.xz.sha256") }
-func (a *App) updateBackupPath() string  { return filepath.Join(a.binDir, "zteplus.xz.prev") }
-func (a *App) updateBackupSHAFile() string {
-	return filepath.Join(a.binDir, "zteplus.xz.prev.sha256")
+func (a *App) useLegacyBinName() bool {
+	if regularFileExists(filepath.Join(a.binDir, "knet.xz")) || regularFileExists(filepath.Join(a.binDir, "knet")) {
+		return false
+	}
+	if regularFileExists(filepath.Join(a.binDir, "zteplus.xz")) || regularFileExists(filepath.Join(a.binDir, "zteplus")) {
+		return true
+	}
+	return strings.EqualFold(filepath.Base(filepath.Dir(a.binDir)), "zteplus")
 }
-func (a *App) directELFPath() string       { return filepath.Join(a.binDir, "zteplus") }
-func (a *App) directELFSHAFile() string    { return filepath.Join(a.binDir, "zteplus.sha256") }
-func (a *App) directELFMD5File() string    { return filepath.Join(a.binDir, "zteplus.md5") }
-func (a *App) directELFBackupPath() string { return filepath.Join(a.binDir, "zteplus.prev") }
+func (a *App) updatePackageFileName() string {
+	if a.useLegacyBinName() {
+		return "zteplus.xz"
+	}
+	return "knet.xz"
+}
+func (a *App) directELFFileName() string {
+	if a.useLegacyBinName() {
+		return "zteplus"
+	}
+	return "knet"
+}
+func (a *App) updatePackagePath() string { return filepath.Join(a.binDir, a.updatePackageFileName()) }
+func (a *App) updateSHAFile() string     { return a.updatePackagePath() + ".sha256" }
+func (a *App) updateBackupPath() string  { return a.updatePackagePath() + ".prev" }
+func (a *App) updateBackupSHAFile() string {
+	return a.updatePackagePath() + ".prev.sha256"
+}
+func (a *App) directELFPath() string       { return filepath.Join(a.binDir, a.directELFFileName()) }
+func (a *App) directELFSHAFile() string    { return a.directELFPath() + ".sha256" }
+func (a *App) directELFMD5File() string    { return a.directELFPath() + ".md5" }
+func (a *App) directELFBackupPath() string { return a.directELFPath() + ".prev" }
 func (a *App) directELFBackupSHAFile() string {
-	return filepath.Join(a.binDir, "zteplus.prev.sha256")
+	return a.directELFPath() + ".prev.sha256"
 }
 func (a *App) directELFBackupMD5File() string {
-	return filepath.Join(a.binDir, "zteplus.prev.md5")
+	return a.directELFPath() + ".prev.md5"
 }
 func (a *App) isDirectELFMode() bool {
 	return regularFileExists(a.directELFPath()) && !regularFileExists(a.updatePackagePath())
@@ -2839,7 +2860,7 @@ func (a *App) PreviewUpdate(ctx context.Context, req server.UpdatePreviewRequest
 	switch req.Action {
 	case "", "upload":
 		if len(req.Data) == 0 {
-			return server.UpdatePreview{}, errors.New("请选择非空的 zteplus.xz 升级包")
+			return server.UpdatePreview{}, errors.New("请选择非空的 KNet 升级包（.xz）")
 		}
 		if int64(len(req.Data)) > maxSelfUpdatePackage {
 			return server.UpdatePreview{}, errors.New("升级包超过 5 MiB 限制")
@@ -2983,7 +3004,7 @@ func (a *App) PreviewUpdate(ctx context.Context, req server.UpdatePreviewRequest
 		if err := a.checkUpdateTmpfsSpace(cfg.RuntimeDir, pkgEst); err != nil {
 			return server.UpdatePreview{}, err
 		}
-		fileName := "zteplus.xz"
+		fileName := "knet-arm64.xz"
 		if u, err := url.Parse(targetURL); err == nil {
 			if base := path.Base(u.Path); base != "" && base != "." && base != "/" {
 				fileName = base
@@ -3359,7 +3380,7 @@ func (a *App) ApplyUpdate(ctx context.Context, confirm string) (outcomeValue ser
 		}); err != nil {
 			return server.UpdateResult{}, err
 		}
-		if err := util.AtomicWriteFile(backupSHAPath, []byte(oldSHA+"  zteplus.xz.prev\n"), 0o644); err != nil {
+		if err := util.AtomicWriteFile(backupSHAPath, []byte(oldSHA+"  "+a.updatePackageFileName()+".prev\n"), 0o644); err != nil {
 			return server.UpdateResult{}, err
 		}
 	} else {
@@ -3409,7 +3430,7 @@ func (a *App) ApplyUpdate(ctx context.Context, confirm string) (outcomeValue ser
 		restore()
 		return server.UpdateResult{}, err
 	}
-	if err := writeUpdateSHAFile(shaPath, []byte(p.sha256+"  zteplus.xz\n"), 0o644); err != nil {
+	if err := writeUpdateSHAFile(shaPath, []byte(p.sha256+"  "+a.updatePackageFileName()+"\n"), 0o644); err != nil {
 		restore()
 		return server.UpdateResult{}, err
 	}
@@ -3516,7 +3537,7 @@ func (a *App) applyUpdateInPlaceLocked(
 	}
 
 	// Step 4: Write sidecar SHA-256.
-	if err := writeUpdateSHAFile(shaPath, []byte(p.sha256+"  zteplus.xz\n"), 0o644); err != nil {
+	if err := writeUpdateSHAFile(shaPath, []byte(p.sha256+"  "+a.updatePackageFileName()+"\n"), 0o644); err != nil {
 		if rerr := restoreOldInPlace(); rerr != nil {
 			return server.UpdateResult{}, errors.Join(err, rerr)
 		}
@@ -3641,11 +3662,11 @@ func (a *App) applyUpdateDirectELFLocked(ctx context.Context, cfg config.Config,
 		_ = os.Remove(targetNew)
 		return server.UpdateResult{}, err
 	}
-	if err := util.AtomicWriteFile(backupSHAPath, []byte(oldSHA+"  zteplus.prev\n"), 0o644); err != nil {
+	if err := util.AtomicWriteFile(backupSHAPath, []byte(oldSHA+"  "+a.directELFFileName()+".prev\n"), 0o644); err != nil {
 		_ = os.Remove(targetNew)
 		return server.UpdateResult{}, err
 	}
-	if err := util.AtomicWriteFile(backupMD5Path, []byte(oldMD5+"  zteplus.prev\n"), 0o644); err != nil {
+	if err := util.AtomicWriteFile(backupMD5Path, []byte(oldMD5+"  "+a.directELFFileName()+".prev\n"), 0o644); err != nil {
 		_ = os.Remove(targetNew)
 		return server.UpdateResult{}, err
 	}
@@ -3699,11 +3720,11 @@ func (a *App) applyUpdateDirectELFLocked(ctx context.Context, cfg config.Config,
 		return server.UpdateResult{}, err
 	}
 	fsyncDir(a.binDir)
-	if err := writeUpdateSHAFile(shaPath, []byte(newBinSHA+"  zteplus\n"), 0o644); err != nil {
+	if err := writeUpdateSHAFile(shaPath, []byte(newBinSHA+"  "+a.directELFFileName()+"\n"), 0o644); err != nil {
 		restore()
 		return server.UpdateResult{}, err
 	}
-	if err := util.AtomicWriteFile(md5Path, []byte(newBinMD5+"  zteplus\n"), 0o644); err != nil {
+	if err := util.AtomicWriteFile(md5Path, []byte(newBinMD5+"  "+a.directELFFileName()+"\n"), 0o644); err != nil {
 		restore()
 		return server.UpdateResult{}, err
 	}
@@ -3879,7 +3900,7 @@ func (a *App) rollbackUpdate(ctx context.Context, reason string, expected *updat
 		return server.UpdateResult{}, err
 	}
 
-	newSHASize := int64(len(wantSHA) + 2 + len("zteplus.xz\n"))
+	newSHASize := int64(len(wantSHA) + 2 + len(a.updatePackageFileName()+"\n"))
 	free, err := a.flashFree(a.binDir)
 	if err != nil {
 		return server.UpdateResult{}, fmt.Errorf("无法读取扩展存储区可用空间: %w", err)
@@ -3896,7 +3917,7 @@ func (a *App) rollbackUpdate(ctx context.Context, reason string, expected *updat
 	hadOldPkg := false
 	if curPkgStat, ok := regularFile(pkgPath); ok {
 		hadOldPkg = true
-		bak := filepath.Join(a.binDir, fmt.Sprintf(".zteplus.xz.rb-bak-%d", time.Now().UnixNano()))
+		bak := filepath.Join(a.binDir, fmt.Sprintf(".%s.rb-bak-%d", a.updatePackageFileName(), time.Now().UnixNano()))
 		if lerr := linkFileAtomic(pkgPath, bak); lerr == nil {
 			oldPkgBak = bak
 		} else {
@@ -3955,7 +3976,7 @@ func (a *App) rollbackUpdate(ctx context.Context, reason string, expected *updat
 	}); err != nil {
 		return server.UpdateResult{}, err
 	}
-	if err := writeUpdateSHAFile(shaPath, []byte(wantSHA+"  zteplus.xz\n"), 0o644); err != nil {
+	if err := writeUpdateSHAFile(shaPath, []byte(wantSHA+"  "+a.updatePackageFileName()+"\n"), 0o644); err != nil {
 		if rerr := restoreFlash(); rerr != nil {
 			return server.UpdateResult{}, errors.Join(err, rerr)
 		}
@@ -4096,13 +4117,13 @@ func (a *App) rollbackUpdateDirectELF(cfg config.Config, reason string) (server.
 		return errors.Join(restoreErrs...)
 	}
 
-	if err := writeUpdateSHAFile(shaPath, []byte(wantSHA+"  zteplus\n"), 0o644); err != nil {
+	if err := writeUpdateSHAFile(shaPath, []byte(wantSHA+"  "+a.directELFFileName()+"\n"), 0o644); err != nil {
 		if rerr := restoreFlash(); rerr != nil {
 			return server.UpdateResult{}, errors.Join(err, rerr)
 		}
 		return server.UpdateResult{}, err
 	}
-	if err := util.AtomicWriteFile(md5Path, []byte(wantMD5+"  zteplus\n"), 0o644); err != nil {
+	if err := util.AtomicWriteFile(md5Path, []byte(wantMD5+"  "+a.directELFFileName()+"\n"), 0o644); err != nil {
 		if rerr := restoreFlash(); rerr != nil {
 			return server.UpdateResult{}, errors.Join(err, rerr)
 		}

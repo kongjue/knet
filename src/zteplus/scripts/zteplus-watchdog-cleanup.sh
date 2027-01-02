@@ -21,7 +21,7 @@
 
 set -uf
 
-BB="${ZTEPLUS_BUSYBOX:-}"
+BB="${KNET_BUSYBOX:-${ZTEPLUS_BUSYBOX:-}}"
 if [ -z "$BB" ]; then
   if [ -x /lxc/lxclower/bin/busybox ]; then
     BB=/lxc/lxclower/bin/busybox
@@ -31,9 +31,9 @@ if [ -z "$BB" ]; then
     BB=/lxc/lxclower/bin/busybox
   fi
 fi
-RUN_DIR="${ZTEPLUS_RUN_DIR:-/var/run/zteplus}"
+RUN_DIR="${KNET_RUN_DIR:-${ZTEPLUS_RUN_DIR:-/var/run/knet}}"
 MARKER="$RUN_DIR/ipforward-owned"
-LOG="${ZTEPLUS_CLEANUP_LOG:-$RUN_DIR/logs/cleanup.log}"
+LOG="${KNET_CLEANUP_LOG:-${ZTEPLUS_CLEANUP_LOG:-$RUN_DIR/logs/cleanup.log}}"
 case "$LOG" in
   */*) LOG_DIR=${LOG%/*}; LOG_DIR=${LOG_DIR:-/} ;;
   *) LOG_DIR=. ;;
