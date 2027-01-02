@@ -317,6 +317,8 @@ bash companion/scripts/package-macos-app.sh \
 
 ### 4.3 Android APK 本地构建（`companion/scripts/build-android.sh`）
 
+移动端版本号规则、离线检查与 iOS 本机原型见 [移动安装工具交付说明](MOBILE-INSTALLER.md)。仅检查版本号可运行 `bash companion/scripts/build-android.sh --print-version-code 0.8.4-beta.3`，无需 SDK 或签名材料。
+
 需要临时调试包时，可在 GitHub Actions 的 **Release dry run** 选择候选分支，填写该分支历史中的完整 40 位提交 SHA，并勾选 **`retain_debug_apk`**。默认不留存。勾选后会重新构建 Android ARM64 调试包，在本次运行的 **Artifacts** 中保留 `android-debug-preview-<SHA>-<运行尝试次数>` 3 天。早于 Android 支持的提交跳过这一项。解压后核对文件名中的提交 SHA，再运行 `shasum -a 256 -c ZTEPlus-Tool-android-arm64-debug-<SHA>.apk.sha256`，将 `<SHA>` 替换为实际提交号。
 
 应用版本名为 `0.0.0-preview-<SHA>`。调试包使用调试签名，与正式版共用应用 ID。请使用独立测试设备，不要为了安装预演包卸载存有冷备和私钥的正式版。该选项不会触发正式签名、发布或 OTA 更新。

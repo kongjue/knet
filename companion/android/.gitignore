@@ -1,6 +1,8 @@
 .gradle/
 build/
 app/build/
+buildSrc/build/
+buildSrc/.gradle/
 app/libs/*.aar
 local.properties
 *.jks
