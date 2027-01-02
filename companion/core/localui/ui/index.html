@@ -274,29 +274,32 @@
   <section id="kn-view-done" class="kn-card" aria-labelledby="kn-done-title" hidden>
     <div class="kn-card-head">
       <span class="kn-eyebrow kn-ok">完成</span>
-      <h2 id="kn-done-title">KNet 基座已装好</h2>
+      <h2 id="kn-done-title">KNet 已装好</h2>
     </div>
     <p id="kn-done-text" class="muted"></p>
     <a id="kn-done-url" class="kn-url" href="#" target="_blank" rel="noopener noreferrer">—</a>
     <ol class="kn-guide">
-      <li>打开基座页面，首次使用请单独设置 KNet 面板密码（与路由器原厂后台密码不同）；已设置过的可直接登录。</li>
-      <li>在救援页选择「在线安装 KNet Console」；若尚未开放或下载失败，可手动导入 <code>knet-console-*.kpkg</code>。</li>
-      <li>核对发布者和签名后再试用界面；手动导入前可在下方校验 SHA-256。</li>
+      <li>打开 KNet 管理面板，首次使用请单独设置 KNet 面板密码（与路由器原厂后台密码不同）；已设置过的可直接登录。</li>
+      <li>管理界面已随系统内置，打开即可直接使用，无需再手动安装界面包；如需故障恢复，可随时访问 <code>/ui/rescue</code>。</li>
+      <li>后续升级可在「设置 → 系统更新」一键完成；可选功能插件请在「插件管理」页独立安装与更新。</li>
     </ol>
-    <div class="kn-kpkg">
-      <div class="kn-pkg-row">
-        <span id="kn-kpkg-name" class="kn-pkg-name">核对 knet-console-*.kpkg（可选）</span>
-        <label class="btn-link ghost small kn-file-label">选择文件<input id="kn-kpkg-input" type="file" accept=".kpkg" hidden></label>
+    <details class="adv">
+      <summary>校验旧版独立包或插件包 SHA-256（可选）</summary>
+      <div class="kn-kpkg">
+        <div class="kn-pkg-row">
+          <span id="kn-kpkg-name" class="kn-pkg-name">选择 .kpkg 文件进行本地校验</span>
+          <label class="btn-link ghost small kn-file-label">选择文件<input id="kn-kpkg-input" type="file" accept=".kpkg" hidden></label>
+        </div>
+        <p id="kn-kpkg-sha" class="kn-mono kn-kpkg-sha" hidden></p>
+        <label class="field compact">
+          <span>发布页上的 SHA-256（可选，粘贴后自动比对）</span>
+          <input id="kn-kpkg-expected" type="text" autocomplete="off" spellcheck="false" placeholder="64 位十六进制">
+        </label>
+        <p id="kn-kpkg-match" class="kn-verdict" hidden></p>
       </div>
-      <p id="kn-kpkg-sha" class="kn-mono kn-kpkg-sha" hidden></p>
-      <label class="field compact">
-        <span>发布页上的 SHA-256（可选，粘贴后自动比对）</span>
-        <input id="kn-kpkg-expected" type="text" autocomplete="off" spellcheck="false" placeholder="64 位十六进制">
-      </label>
-      <p id="kn-kpkg-match" class="kn-verdict" hidden></p>
-    </div>
+    </details>
     <div class="kn-actions">
-      <a id="kn-done-open" class="btn-link primary" href="#" target="_blank" rel="noopener noreferrer">打开 KNet 基座页面 ↗</a>
+      <a id="kn-done-open" class="btn-link primary" href="#" target="_blank" rel="noopener noreferrer">打开 KNet 管理面板 ↗</a>
       <button id="kn-done-back" type="button" class="ghost small">回到首页</button>
     </div>
   </section>
@@ -940,7 +943,7 @@
       </div>
       <div class="help-item">
         <strong>「仅开启 SSH」和安装 KNet 基座有什么区别？</strong>
-        <p class="muted">「仅开启 SSH」只部署局域网公钥 SSH 并关闭原厂自动升级，不装 KNet 基座；三步流程会在此基础上把 KNet 基座装到路由器扩展空间（:9099），之后在它的救援页导入 KNet Console 界面包。</p>
+        <p class="muted">「仅开启 SSH」只部署局域网公钥 SSH 并关闭原厂自动升级，不装 KNet；三步流程会在此基础上把 KNet（含基座与内置管理面板）装到路由器扩展空间（:9099），完成后打开即可直接使用，并保留 /ui/rescue 救援页兜底。</p>
       </div>
       <div class="help-item">
         <strong>安全保护机制</strong>

@@ -228,5 +228,8 @@ async function page(model, opts = {}) {
   assert.doesNotMatch(app, /KNet Console[\u4e00-\u9fff]/);
   assert.doesNotMatch(app, /KNet 基座 [\u4e00-\u9fff]/);
   assert.doesNotMatch(app, /Lite 轻量版 安装包/);
+  assert.match(html, /打开 KNet 管理面板/);
+  assert.match(html, /\/ui\/rescue/);
+  assert.doesNotMatch(app, /#install-knet-console/);
   console.log("knet flow ok");
 })().catch(err => { console.error(err); process.exitCode = 1; });

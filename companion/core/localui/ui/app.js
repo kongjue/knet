@@ -5460,11 +5460,11 @@
     if (link) { link.textContent = url; link.href = url + "/"; }
     var open = $("kn-done-open");
     if (open) {
-      open.href = url + (state.guided ? "/#install-knet-console" : "/");
+      open.href = url + "/";
     }
     var partial = out && out.status === "partial";
-    knSetText("kn-done-title", partial ? "KNet 基座已装好（有提示需要看）" : "KNet 基座已装好");
-    var text = "路由器上的 KNet 基座已经在运行。";
+    knSetText("kn-done-title", partial ? "KNet 已装好（有提示需要看）" : "KNet 已装好");
+    var text = "路由器上的 KNet（含内置管理面板）已经在运行。";
     if (partial && out.data && Array.isArray(out.data.warnings) && out.data.warnings.length) {
       text += "提示：" + out.data.warnings.join("；");
     }
