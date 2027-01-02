@@ -1,0 +1,302 @@
+import { tr } from "../../i18n/index.ts";
+import { expectObject, httpRaw, isRecord } from "../../lib/http.ts";
+import type { LiveTelemetryPayload } from "../telemetryNormalize.ts";
+
+function warnNonAbort(scope: string, err: unknown): void {
+  if (err instanceof DOMException && err.name === "AbortError") return;
+  if (err instanceof Error && err.name === "AbortError") return;
+  console.warn(`[${scope}]`, err);
+}
+
+function filterRecords(value: unknown, predicate: (rec: Record<string, unknown>) => boolean): unknown[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is Record<string, unknown> => isRecord(item) && predicate(item));
+}
+
+function hasNonEmptyString(rec: Record<string, unknown>, key: string): boolean {
+  const v = rec[key];
+  return typeof v === "string" && v.trim().length > 0;
+}
+
+function sanitizeLiveTelemetryPayload(obj: Record<string, unknown>): LiveTelemetryPayload {
+  const out: Record<string, unknown> = { ...obj };
+
+  if (obj.clients !== undefined) {
+    out.clients = filterRecords(obj.clients, (c) => hasNonEmptyString(c, "mac"));
+  }
+  if (obj.ports !== undefined) {
+    out.ports = filterRecords(obj.ports, (p) => hasNonEmptyString(p, "id"));
+  }
+  if (obj.disks !== undefined) {
+    out.disks = filterRecords(
+      obj.disks,
+      (d) => hasNonEmptyString(d, "mount") || hasNonEmptyString(d, "device") || hasNonEmptyString(d, "id"),
+    );
+  }
+  if (obj.docker !== undefined) {
+    out.docker = filterRecords(obj.docker, (d) => hasNonEmptyString(d, "id") && hasNonEmptyString(d, "name"));
+  }
+  if (obj.apNodes !== undefined) {
+    out.apNodes = filterRecords(obj.apNodes, (n) => hasNonEmptyString(n, "id"));
+  }
+  if (obj.services !== undefined) {
+    out.services = filterRecords(obj.services, (s) => hasNonEmptyString(s, "id") && typeof s.name === "string");
+  }
+  if (obj.wanRates !== undefined) {
+    out.wanRates = filterRecords(obj.wanRates, (r) => typeof r.at === "number" && Number.isFinite(r.at));
+  }
+  if (obj.wanHours !== undefined) {
+    out.wanHours = filterRecords(obj.wanHours, (h) => typeof h.hour === "number" && Number.isFinite(h.hour));
+  }
+  if (obj.mihomo !== undefined) {
+    if (isRecord(obj.mihomo)) {
+      const m: Record<string, unknown> = { ...obj.mihomo };
+      if (m.flows !== undefined) {
+        m.flows = filterRecords(m.flows, (f) => hasNonEmptyString(f, "id"));
+      }
+      if (m.domainStats !== undefined) {
+        m.domainStats = filterRecords(m.domainStats, (d) => hasNonEmptyString(d, "domain"));
+      }
+      if (m.ruleProviders !== undefined) {
+        m.ruleProviders = filterRecords(m.ruleProviders, (rp) => hasNonEmptyString(rp, "name"));
+      }
+      if (m.rates !== undefined) {
+        m.rates = filterRecords(m.rates, (r) => typeof r.at === "number" && Number.isFinite(r.at));
+      }
+      if (m.proxyRates !== undefined) {
+        m.proxyRates = filterRecords(m.proxyRates, (r) => typeof r.at === "number" && Number.isFinite(r.at));
+      }
+      if (m.proxies !== undefined) {
+        if (isRecord(m.proxies)) {
+          const cleanProxies: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(m.proxies)) {
+            if (isRecord(v)) cleanProxies[k] = v;
+          }
+          m.proxies = cleanProxies;
+        } else {
+          m.proxies = undefined;
+        }
+      }
+      if (m.selections !== undefined && !isRecord(m.selections)) {
+        m.selections = undefined;
+      }
+      out.mihomo = m;
+    } else {
+      out.mihomo = undefined;
+    }
+  }
+  if (obj.tailscale !== undefined && !isRecord(obj.tailscale)) out.tailscale = undefined;
+  if (obj.sqm !== undefined && !isRecord(obj.sqm)) out.sqm = undefined;
+  if (obj.activeApps !== undefined) {
+    if (
+      !isRecord(obj.activeApps) ||
+      typeof obj.activeApps.ts !== "number" ||
+      !Number.isFinite(obj.activeApps.ts) ||
+      !Array.isArray(obj.activeApps.apps)
+    ) {
+      out.activeApps = undefined;
+    } else {
+      const cleanApps = obj.activeApps.apps
+        .filter(
+          (item): item is Record<string, unknown> =>
+            isRecord(item) &&
+            hasNonEmptyString(item, "id") &&
+            hasNonEmptyString(item, "label") &&
+            typeof item.conns === "number" &&
+            Number.isFinite(item.conns) &&
+            item.conns >= 0 &&
+            (item.bytes === undefined ||
+              (typeof item.bytes === "number" && Number.isFinite(item.bytes) && item.bytes >= 0)),
+        )
+        .map((item) => ({
+          id: String(item.id),
+          label: String(item.label),
+          color: typeof item.color === "string" ? item.color : "",
+          conns: item.conns as number,
+          ...(typeof item.bytes === "number" ? { bytes: item.bytes } : {}),
+        }));
+      out.activeApps = { ts: obj.activeApps.ts, apps: cleanApps };
+    }
+  }
+  if (obj.traffic24h !== undefined && !isRecord(obj.traffic24h)) out.traffic24h = undefined;
+
+  return out as unknown as LiveTelemetryPayload;
+}
+
+export async function fetchLiveTelemetry(
+  compact = false,
+  signal?: AbortSignal,
+  history = false
+): Promise<LiveTelemetryPayload | null> {
+  try {
+    const params = new URLSearchParams();
+    if (compact) params.set("compact", "1");
+    if (history) params.set("history", "1");
+    const res = await httpRaw("/api/v1/telemetry" + (params.size ? "?" + params : ""), {
+      signal,
+      timeoutMs: 5000,
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    if (res.status === 401 || !res.ok) return null;
+    const raw: unknown = await res.json();
+    if (signal?.aborted) return null;
+    const obj = expectObject(raw, tr("实时遥测"));
+    if (!isRecord(obj.system)) return null;
+    return sanitizeLiveTelemetryPayload(obj);
+  } catch (err) {
+    warnNonAbort("fetchLiveTelemetry", err);
+    return null;
+  }
+}
+
+export interface LiveTrafficRankRow {
+  key: string;
+  label?: string;
+  mac?: string;
+  down: number;
+  up: number;
+  total: number;
+  conns: number;
+  egress?: string;
+  rule?: string;
+  country?: string;
+  isProxy: boolean;
+  extra?: string;
+  proxyBytes?: number;
+}
+
+export interface LiveTrafficTimelinePoint {
+  label: string;
+  ts: number;
+  proxyDown: number;
+  proxyUp: number;
+  directDown: number;
+  directUp: number;
+  conns: number;
+}
+
+export interface LiveTrafficRatePoint {
+  time: string;
+  ts: number;
+  proxyDownBps: number;
+  proxyUpBps: number;
+  directDownBps: number;
+  directUpBps: number;
+  activeConns: number;
+}
+
+export interface LiveAppCategorySummary {
+  id: string;
+  label: string;
+  color: string;
+  down: number;
+  up: number;
+  total: number;
+  proxyBytes: number;
+  directBytes: number;
+  conns: number;
+  topDomains: LiveTrafficRankRow[];
+  topClients: LiveTrafficRankRow[];
+}
+
+export interface LiveAppTimelineSlot {
+  label: string;
+  ts: number;
+  total: number;
+  byCategory: Record<string, number>;
+}
+
+export interface LiveAppInsightsPayload {
+  categories: LiveAppCategorySummary[];
+  timeline: LiveAppTimelineSlot[];
+}
+
+export interface LiveCountryRate {
+  downBps: number;
+  upBps: number;
+  activeConns: number;
+}
+
+export interface LiveTrafficAnalyticsResponse {
+  countries?: Record<string, { direct: number; proxy: number; down?: number; up?: number; conns: number }> | null;
+  countryRates?: Record<string, LiveCountryRate> | null;
+  countryRatesAt?: number;
+  appInsights?: LiveAppInsightsPayload | null;
+  ok: boolean;
+  window: TrafficAnalyticsWindow;
+  clientFilter: string;
+  macFilter?: string;
+  matchedIps?: string[];
+  proxyFilter: string;
+  dataSince?: string;
+  dataUntil?: string;
+  bucketCount?: number;
+  summary: {
+    totalDown: number;
+    totalUp: number;
+    proxyDown: number;
+    proxyUp: number;
+    directDown: number;
+    directUp: number;
+    totalConns: number;
+    tcpConns: number;
+    udpConns: number;
+    activeConns: number;
+    uniqueDomains: number;
+    uniqueClients: number;
+    uniqueProxies: number;
+    uniqueRules: number;
+    proxyDownBps: number;
+    proxyUpBps: number;
+    directDownBps: number;
+    directUpBps: number;
+  };
+  timeline: LiveTrafficTimelinePoint[];
+  liveRates: LiveTrafficRatePoint[];
+  topDomains: LiveTrafficRankRow[];
+  topClients: LiveTrafficRankRow[];
+  topProxies: LiveTrafficRankRow[];
+  topRules: LiveTrafficRankRow[];
+  topDstIps: LiveTrafficRankRow[];
+}
+
+export type TrafficAnalyticsWindow = "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | "90d";
+
+export interface LiveClientAuditEvent {
+  ts: number;
+  time: string;
+  mac: string;
+  ip?: string;
+  name: string;
+  kind: "online" | "offline" | "roam" | "ip_change";
+  detail: string;
+  uplink?: string;
+  ssid?: string;
+  band?: string;
+  rssiDbm?: number;
+  durationSec?: number;
+}
+
+export async function fetchLiveTrafficAnalytics(
+  window: TrafficAnalyticsWindow = "1h",
+  clientFilter = "",
+  proxyFilter = "",
+  signal?: AbortSignal,
+  macFilter = ""
+): Promise<LiveTrafficAnalyticsResponse | null> {
+  try {
+    const qs = new URLSearchParams({ window });
+    if (clientFilter) qs.set("client", clientFilter);
+    if (macFilter) qs.set("mac", macFilter);
+    if (clientFilter || macFilter) qs.set("scope", "device");
+    if (proxyFilter) qs.set("proxy", proxyFilter);
+    const res = await httpRaw(`/api/v1/analytics/traffic?${qs.toString()}`, { cache: "no-store", signal });
+    if (!res.ok) return null;
+    const obj = expectObject(await res.json(), tr("流量分析"));
+    return obj.ok === true ? (obj as unknown as LiveTrafficAnalyticsResponse) : null;
+  } catch (err) {
+    warnNonAbort("fetchLiveTrafficAnalytics", err);
+    return null;
+  }
+}

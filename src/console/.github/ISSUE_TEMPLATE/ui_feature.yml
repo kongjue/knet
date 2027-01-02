@@ -1,0 +1,66 @@
+name: 🎨 面板交互 / 视觉 / 机身图建议
+description: 为 KNet Console 提出界面交互优化、视觉样式、手机适配、路由器机身图或翻译改进建议
+title: "[UI 建议]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **仓库分流提醒**：涉及路由器底层逻辑、新增后端能力探测或工具箱功能，请先前往 [kongjue/knet](https://github.com/kongjue/knet/issues/new) 讨论；涉及代理插件核心请前往 [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/issues/new)。
+        >
+        > **素材与隐私提醒**：附带参考图或草图时，请使用脱敏/模拟数据截图，且不要上传来源不明的第三方版权图标或产品图。
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 建议类型
+      options:
+        - 页面交互与信息架构优化
+        - 视觉与深浅色主题样式
+        - 手机端 / 小屏适配
+        - 路由器机身图 / 网口图
+        - 文案与中英文翻译
+        - 其他界面建议
+    validations:
+      required: true
+
+  - type: input
+    id: target_page
+    attributes:
+      label: 目标页面或区域
+      description: 例如：总览页、设备管控、双宽带状态、代理页面、面板设置
+      placeholder: 总览页 / 设备管控
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 使用场景与具体建议
+      description: 请说明当前体验痛点，以及希望改成的交互、布局或展示效果
+      placeholder: |
+        使用场景：
+        具体建议：
+    validations:
+      required: true
+
+  - type: dropdown
+    id: needs_backend_api
+    attributes:
+      label: 是否依赖 KNet 基座（kongjue/knet）新增接口
+      description: 若需后端提供新字段或能力接口，需先在 kongjue/knet 的 docs/console-contract/ 约定后再同步面板
+      options:
+        - 否，仅需面板前端实现
+        - 是，依赖基座新增或调整接口
+        - 不确定，请维护者评估
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 参考草图或补充说明（选填）
+      description: 可附手绘/线框草图或脱敏模拟数据截图，勿含真实家庭网络隐私信息
+    validations:
+      required: false

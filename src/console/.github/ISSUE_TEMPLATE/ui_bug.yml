@@ -1,0 +1,88 @@
+name: 🐛 面板界面问题（UI / 样式 / 适配）
+description: 反馈 KNet Console 管理面板的界面错位、交互异常、主题显示、机身图或文案翻译问题
+title: "[UI Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **仓库分流提醒**：路由器底层功能、接口数据异常、救援页、工具箱或新机型适配请提往 [kongjue/knet](https://github.com/kongjue/knet/issues/new)；分流代理转发、订阅或规则更新请提往 [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/issues/new)。
+        >
+        > **隐私脱敏提醒**：截图请优先使用模拟数据（Demo）或对真实家庭网络信息完全打码，**严禁**暴露密码、公网 IP、MAC 地址、真实设备备注、域名日志或订阅信息。
+
+  - type: dropdown
+    id: client_device
+    attributes:
+      label: 访问设备
+      options:
+        - 桌面端（PC / Mac）
+        - 手机端（移动端浏览器）
+        - 平板端
+        - 桌面端与手机端均复现
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器及版本
+      description: 例如：Chrome 132 / Edge 132 / Safari 18 / 微信内置浏览器
+      placeholder: Chrome 132
+    validations:
+      required: true
+
+  - type: dropdown
+    id: theme
+    attributes:
+      label: 深浅色主题
+      options:
+        - 浅色主题（Light）
+        - 深色主题（Dark）
+        - 跟随系统
+        - 深浅主题均复现
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: KNet 基座与控制台版本
+      description: 可在“面板设置 → 关于”中查看；若仅在 Demo 演示模式下复现请注明
+      placeholder: 基座 0.8.1 / 控制台 0.8.1
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro_steps
+    attributes:
+      label: 复现步骤、预期与实际表现
+      description: 请说明所在页面、操作步骤、预期显示效果以及实际出现的异常
+      placeholder: |
+        目标页面：
+        复现步骤：
+        1. ...
+        2. ...
+        预期表现：
+        实际表现：
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots_and_errors
+    attributes:
+      label: 脱敏截图或浏览器控制台报错（选填）
+      description: 上传截图前请确保使用模拟数据，或已将真实 IP、MAC、设备名称、宽带信息及敏感域名完全打码
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_checklist
+    attributes:
+      label: 脱敏与分流自查
+      options:
+        - label: 我已确认截图与日志均已脱敏（使用模拟数据或完全打码），不含密码、公网 IP、MAC/序列号或个人网络记录
+          required: true
+        - label: 我已确认该问题属于 KNet Console 网页界面、样式、手机适配、机身图或翻译问题
+          required: true
