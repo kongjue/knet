@@ -1,4 +1,4 @@
-import { useChannels } from "./OverviewData";
+import { useChannels, type OverviewActivityMode } from "./OverviewData";
 import { useMetrics } from "../../hooks/useMetrics";
 import {
   deviceDisplayName,
@@ -22,6 +22,7 @@ import {
 import type { ClientDevice, NetworkSnapshot } from "../../types/network";
 import {
   DualAreaChart,
+  OutlineSeg,
   WifiSignalRuler,
   fmtGb,
   fmtMbps,
@@ -36,6 +37,8 @@ export interface OverviewMobileProps {
   activeTiles: ClientDevice[];
   upPorts: number;
   chartSeries: OverviewChartSeries;
+  activityMode: OverviewActivityMode;
+  onActivityModeChange: (mode: OverviewActivityMode) => void;
   todayGb: number;
   signalDots: SignalDot[];
   weakWifiCount: number;
@@ -56,6 +59,8 @@ export function OverviewMobile({
   activeTiles,
   upPorts,
   chartSeries,
+  activityMode,
+  onActivityModeChange,
   todayGb,
   signalDots,
   weakWifiCount,
@@ -178,27 +183,40 @@ export function OverviewMobile({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <span className="text-[length:var(--u5-fs-lg)] font-semibold text-[var(--u5-ink)]">{tr("网络活动")}</span>
-            <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("过去 24 小时")}</span>
+            <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+              {activityMode === "live" ? chartSeries.span : tr("过去 24 小时")}
+            </span>
           </div>
-          <span className="u5-mono text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink-2)]">{tr("今日总计")} {fmtGb(todayGb)}</span>
+          <OutlineSeg
+            ariaLabel={tr("网络活动视图")}
+            value={activityMode}
+            onChange={onActivityModeChange}
+            options={[
+              { id: "live", label: tr("实时") },
+              { id: "24h", label: tr("24 小时") },
+            ]}
+          />
         </div>
 
-        <div className="u5-mono flex flex-wrap items-baseline gap-3 text-[length:var(--u5-fs-md)] font-semibold">
-          <span className="text-[length:var(--u5-fs-sm)] font-normal text-[var(--u5-ink-2)]">{tr("实时速率")}</span>
-          <span className="text-[var(--rate-up)]">↑ {fmtMbps(snap.zte?.upMbps ?? snap.router.wan1UpMbps)}</span>
-          <span className="text-[var(--rate-down)]">↓ {fmtMbps(snap.zte?.downMbps ?? snap.router.wan1DownMbps)}</span>
+        <div className="u5-mono flex flex-wrap items-baseline justify-between gap-2 text-[length:var(--u5-fs-md)] font-semibold">
+          <div className="inline-flex items-baseline gap-3">
+            <span className="text-[length:var(--u5-fs-sm)] font-normal text-[var(--u5-ink-2)]">{tr("实时速率")}</span>
+            <span className="text-[var(--rate-up)]">↑ {fmtMbps(snap.zte?.upMbps ?? snap.router.wan1UpMbps)}</span>
+            <span className="text-[var(--rate-down)]">↓ {fmtMbps(snap.zte?.downMbps ?? snap.router.wan1DownMbps)}</span>
+          </div>
+          <span className="text-[length:var(--u5-fs-xs)] font-medium text-[var(--u5-ink-2)]">{tr("今日总计")} {fmtGb(todayGb)}</span>
         </div>
 
         <div className="u5-mono flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-          <span>{chartSeries.span}</span>
+          <span>{activityMode === "24h" ? chartSeries.span : tr("实时采样")}</span>
           {(chartSeries.notice || chartSeries.coverage) && (
             <span role="status">{chartSeries.notice || chartSeries.coverage}</span>
           )}
         </div>
 
         <DualAreaChart
-          stretch
-          sampleTimeline="history"
+          stretch={chartSeries.sampleTimeline === "history"}
+          sampleTimeline={chartSeries.sampleTimeline}
           downSeries={chartSeries.down}
           upSeries={chartSeries.up}
           timeLabels={chartSeries.times}

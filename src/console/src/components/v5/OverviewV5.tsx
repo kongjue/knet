@@ -1,4 +1,4 @@
-import { useWanChart } from "../../features/overview/OverviewData";
+import { useOverviewActivityMode, useWanChart } from "../../features/overview/OverviewData";
 import { useCallback, useMemo, useState } from "react";
 import type { NetworkSnapshot } from "../../types/network";
 import { createLiveBaseSnapshot } from "../../engine/liveAdapter";
@@ -59,7 +59,8 @@ export function OverviewV5(props: OverviewV5Props) {
   const onlineClients = useMemo(() => snap.clients.filter((c) => c.online), [snap.clients]);
   const wifiClients = useMemo(() => onlineClients.filter((c) => c.wireless), [onlineClients]);
   const upPorts = useMemo(() => snap.ports.filter((p) => p.status !== "down").length, [snap.ports]);
-  const chartSeries = useWanChart(snap);
+  const [activityMode, setActivityMode] = useOverviewActivityMode();
+  const chartSeries = useWanChart(snap, activityMode);
   const todayGb = (snap.traffic24h?.total ?? 0) / 1073741824;
 
   const bandClients = useMemo(
@@ -107,7 +108,7 @@ export function OverviewV5(props: OverviewV5Props) {
   const bandWeakCount = measured.filter((c) => isWeakWifiRssi(c.signalDbm)).length;
 
   const shared = {
-    ...props, snap, activeTiles, upPorts, chartSeries, todayGb, signalDots,
+    ...props, snap, activeTiles, upPorts, chartSeries, activityMode, onActivityModeChange: setActivityMode, todayGb, signalDots,
     weakWifiCount: bandWeakCount, clientVolume, volumeText,
   };
   if (compact) return <OverviewMobile {...shared} onlineCount={onlineClients.length} />;

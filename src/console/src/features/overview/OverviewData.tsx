@@ -5,7 +5,40 @@ import { tr } from "../../i18n";
 import type { NetworkSnapshot } from "../../types/network";
 import { useHistoryMetrics } from "../../hooks/useMetrics";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
-import { buildFixed24hChart, formatLocalClock, type Fixed24hChartModel } from "./wanHistory";
+import {
+  buildFixed24hChart,
+  buildLiveWanChart,
+  formatLocalClock,
+  type OverviewActivityChartModel,
+  type OverviewActivityMode,
+} from "./wanHistory";
+
+const ACTIVITY_MODE_KEY = "knet-overview-activity-mode";
+
+export type { OverviewActivityMode };
+
+export function useOverviewActivityMode(): [OverviewActivityMode, (next: OverviewActivityMode) => void] {
+  const [mode, setModeState] = useState<OverviewActivityMode>(() => {
+    try {
+      const saved = window.localStorage.getItem(ACTIVITY_MODE_KEY);
+      if (saved === "live" || saved === "24h") return saved;
+    } catch {
+      // Ignore storage access errors in restricted environments.
+    }
+    return "24h";
+  });
+
+  const setMode = (next: OverviewActivityMode) => {
+    setModeState(next);
+    try {
+      window.localStorage.setItem(ACTIVITY_MODE_KEY, next);
+    } catch {
+      // Ignore storage write errors.
+    }
+  };
+
+  return [mode, setMode];
+}
 
 export function useReport<T>(path: string) {
   const [data, setData] = useState<T>();
@@ -49,7 +82,7 @@ export function clock(at: number, seconds = false) {
   return formatLocalClock(at, seconds);
 }
 
-export function useWanChart(snap: NetworkSnapshot): Fixed24hChartModel {
+export function useWanChart(snap: NetworkSnapshot, mode: OverviewActivityMode = "24h"): OverviewActivityChartModel {
   const caps = useCapabilities();
   const history = useHistoryMetrics();
   const compact = useCompactLayout();
@@ -65,6 +98,9 @@ export function useWanChart(snap: NetworkSnapshot): Fixed24hChartModel {
     .join(",");
 
   return useMemo(() => {
+    if (mode === "live") {
+      return buildLiveWanChart(snap.wanRates, { compact, translate: tr });
+    }
     const wanNames = new Set(wanNamesKey ? wanNamesKey.split(",") : []);
     return buildFixed24hChart(history.data?.ports, wanNames, history.readAt, {
       compact,
@@ -72,5 +108,5 @@ export function useWanChart(snap: NetworkSnapshot): Fixed24hChartModel {
       failed: history.failed,
       translate: tr,
     });
-  }, [history.data, history.readAt, history.failed, wanNamesKey, compact]);
+  }, [mode, snap.wanRates, history.data, history.readAt, history.failed, wanNamesKey, compact]);
 }

@@ -2,6 +2,9 @@ import type { PortMetrics } from "../../hooks/useMetrics";
 
 export const WAN_HISTORY_STEP_MS = 300_000;
 export const WAN_HISTORY_SLOTS = 288;
+export const WAN_LIVE_MAX_POINTS = 360;
+
+export type OverviewActivityMode = "live" | "24h";
 
 export interface WanHistoryPoint {
   at: number;
@@ -9,8 +12,14 @@ export interface WanHistoryPoint {
   up: number;
 }
 
+export interface LiveRateInput {
+  at: number;
+  down: number;
+  up: number;
+}
+
 export interface WanClockFormatter {
-  formatTime: (at: number) => string;
+  formatTime: (at: number, seconds?: boolean) => string;
   dayKey: (at: number) => string;
 }
 
@@ -36,7 +45,7 @@ export function localDayKey(at: number): string {
 }
 
 export const defaultClockFormatter: WanClockFormatter = {
-  formatTime: (at) => formatLocalClock(at, false),
+  formatTime: (at, seconds = false) => formatLocalClock(at, seconds),
   dayKey: localDayKey,
 };
 
@@ -47,6 +56,13 @@ export function createTimeZoneFormatter(timeZone: string): WanClockFormatter {
     minute: "2-digit",
     hourCycle: "h23",
   });
+  const timeSecFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
   const dateFmt = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
@@ -54,12 +70,15 @@ export function createTimeZoneFormatter(timeZone: string): WanClockFormatter {
     day: "2-digit",
   });
   return {
-    formatTime: (at) => {
+    formatTime: (at, seconds = false) => {
       if (!Number.isFinite(at)) return "";
-      const parts = timeFmt.formatToParts(new Date(at));
+      const parts = (seconds ? timeSecFmt : timeFmt).formatToParts(new Date(at));
       const h = parts.find((p) => p.type === "hour")?.value ?? "00";
       const m = parts.find((p) => p.type === "minute")?.value ?? "00";
-      return `${h === "24" ? "00" : h}:${m}`;
+      const hh = h === "24" ? "00" : h;
+      if (!seconds) return `${hh}:${m}`;
+      const s = parts.find((p) => p.type === "second")?.value ?? "00";
+      return `${hh}:${m}:${s}`;
     },
     dayKey: (at) => {
       const parts = dateFmt.formatToParts(new Date(at));
@@ -247,6 +266,8 @@ export function formatSampleCoverage(
 }
 
 export interface Fixed24hChartModel {
+  mode: OverviewActivityMode;
+  sampleTimeline: "live" | "history";
   down: number[];
   up: number[];
   times: string[];
@@ -263,6 +284,8 @@ export interface Fixed24hChartModel {
   coverage: string;
   notice: string;
 }
+
+export type OverviewActivityChartModel = Fixed24hChartModel;
 
 export function buildFixed24hChart(
   ports: PortMetrics[] | null | undefined,
@@ -301,6 +324,8 @@ export function buildFixed24hChart(
       : translate("过去 24 小时 · 5 分钟均值");
 
   return {
+    mode: "24h",
+    sampleTimeline: "history",
     down: hist.slots.map((p) => (p ? p.down : -1)),
     up: hist.slots.map((p) => (p ? p.up : -1)),
     times: hist.slots.map((p) => (p ? formatDatedClock(p.at, now, translate, fmt) : "")),
@@ -315,6 +340,104 @@ export function buildFixed24hChart(
     lastAt: hist.lastAt,
     span,
     coverage,
+    notice,
+  };
+}
+
+/**
+ * Builds the HomeLab OS-style recent real-time WAN activity chart (~14 minutes,
+ * capped at `WAN_LIVE_MAX_POINTS` = 360 samples) from `snap.wanRates` (bytes/s).
+ */
+export function buildLiveWanChart(
+  wanRates: readonly LiveRateInput[] | null | undefined,
+  options: {
+    compact: boolean;
+    translate: TranslateFn;
+    fmt?: WanClockFormatter;
+  },
+): OverviewActivityChartModel {
+  const { compact, translate, fmt = defaultClockFormatter } = options;
+  const valid: LiveRateInput[] = [];
+  if (Array.isArray(wanRates)) {
+    for (const s of wanRates) {
+      if (
+        s &&
+        typeof s.at === "number" &&
+        Number.isFinite(s.at) &&
+        s.at > 0 &&
+        isValidRate(s.down) &&
+        isValidRate(s.up)
+      ) {
+        valid.push(s);
+      }
+    }
+  }
+
+  const slice = valid.length > WAN_LIVE_MAX_POINTS ? valid.slice(-WAN_LIVE_MAX_POINTS) : valid;
+  const count = slice.length;
+  const down: number[] = new Array(count);
+  const up: number[] = new Array(count);
+  const times: string[] = new Array(count);
+  let peakDown = -1;
+  let peakUp = -1;
+
+  for (let i = 0; i < count; i++) {
+    const s = slice[i];
+    const dMbps = (s.down * 8) / 1e6;
+    const uMbps = (s.up * 8) / 1e6;
+    down[i] = dMbps;
+    up[i] = uMbps;
+    times[i] = fmt.formatTime(s.at, true);
+    if (dMbps > peakDown) peakDown = dMbps;
+    if (uMbps > peakUp) peakUp = uMbps;
+  }
+
+  const firstAt = count > 0 ? slice[0].at : null;
+  const lastAt = count > 0 ? slice[count - 1].at : null;
+  const start = firstAt ?? 0;
+  const end = lastAt ?? 0;
+
+  let span: string;
+  let labels: string[] = [];
+  let notice = "";
+
+  if (count < 2 || firstAt === null || lastAt === null) {
+    span = translate("等待实时采样");
+    notice = translate("正在采集实时速率");
+  } else {
+    const spanMs = Math.max(0, lastAt - firstAt);
+    const spanSec = Math.max(1, Math.round(spanMs / 1000));
+    span =
+      spanSec < 60
+        ? translate("近 {0} 秒", spanSec)
+        : translate("近 {0} 分钟", Math.max(1, Math.round(spanSec / 60)));
+
+    const ticks = compact ? 3 : 5;
+    const showSeconds = spanMs < 120_000;
+    labels = Array.from({ length: ticks }, (_, i) => {
+      if (i === ticks - 1) return translate("现在");
+      const at = firstAt + (spanMs * i) / (ticks - 1);
+      return fmt.formatTime(at, showSeconds);
+    });
+  }
+
+  return {
+    mode: "live",
+    sampleTimeline: "live",
+    down,
+    up,
+    times,
+    labels,
+    count,
+    expected: WAN_LIVE_MAX_POINTS,
+    peakDown,
+    peakUp,
+    start,
+    end,
+    firstAt,
+    lastAt,
+    span,
+    coverage: "",
     notice,
   };
 }

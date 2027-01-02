@@ -6,8 +6,10 @@ import { fileURLToPath } from "node:url";
 import {
   WAN_HISTORY_SLOTS,
   WAN_HISTORY_STEP_MS,
+  WAN_LIVE_MAX_POINTS,
   buildFixed24hAxis,
   buildFixed24hChart,
+  buildLiveWanChart,
   createTimeZoneFormatter,
   formatSampleCoverage,
   wanHistory,
@@ -233,24 +235,61 @@ test("empty, invalid, pre-NTP, open-bucket, loading, and failed states degrade s
   assert.equal(empty.labels.length, 5);
 });
 
-test("overview components fix past 24h on both desktop and mobile without range switcher tabs", () => {
+test("overview components expose live / 24h switcher on desktop and mobile while keeping fixed 24h model intact", () => {
   const dataSrc = fs.readFileSync(path.join(ROOT, "src", "features", "overview", "OverviewData.tsx"), "utf8");
   const wanSrc = fs.readFileSync(path.join(ROOT, "src", "features", "overview", "OverviewWanSection.tsx"), "utf8");
   const mobSrc = fs.readFileSync(path.join(ROOT, "src", "features", "overview", "OverviewMobile.tsx"), "utf8");
 
-  // No range switcher controls or live/1h/6h/12h/24h tabs in overview throughput card
-  assert.doesNotMatch(dataSrc, /CapsuleSeg/);
-  assert.doesNotMatch(dataSrc, /吞吐时间范围/);
-  assert.doesNotMatch(dataSrc, /livePoints/);
+  assert.match(dataSrc, /useOverviewActivityMode/);
+  assert.match(dataSrc, /buildLiveWanChart/);
+  assert.match(dataSrc, /buildFixed24hChart/);
   assert.match(dataSrc, /useMemo\(/);
 
-  assert.doesNotMatch(wanSrc, /chartSeries\.controls/);
-  assert.match(wanSrc, /sampleTimeline="history"/);
+  assert.match(wanSrc, /CapsuleSeg/);
+  assert.match(wanSrc, /网络活动视图/);
+  assert.match(wanSrc, /sampleTimeline=\{chartSeries\.sampleTimeline\}/);
   assert.match(wanSrc, /过去 24 小时/);
 
-  assert.doesNotMatch(mobSrc, /chartSeries\.controls/);
-  assert.match(mobSrc, /sampleTimeline="history"/);
+  assert.match(mobSrc, /OutlineSeg/);
+  assert.match(mobSrc, /网络活动视图/);
+  assert.match(mobSrc, /sampleTimeline=\{chartSeries\.sampleTimeline\}/);
   assert.match(mobSrc, /过去 24 小时/);
+});
+
+test("buildLiveWanChart caps at 360 samples (~14 min), computes peaks and labels, and handles sparse data", () => {
+  const fmtUtc = createTimeZoneFormatter("UTC");
+  // 400 samples at 2.4s intervals -> capped at last 360 (~14.4 min -> "近 14 分钟")
+  const samples = Array.from({ length: 400 }, (_, i) => ({
+    at: now - (399 - i) * 2400,
+    down: ((i + 1) * 1e6) / 8, // (i+1) Mbps
+    up: ((i + 1) * 2e5) / 8, // 0.2*(i+1) Mbps
+  }));
+  const desktop = buildLiveWanChart(samples, { compact: false, translate: trMock, fmt: fmtUtc });
+  assert.equal(desktop.mode, "live");
+  assert.equal(desktop.sampleTimeline, "live");
+  assert.equal(desktop.down.length, WAN_LIVE_MAX_POINTS);
+  assert.equal(desktop.up.length, WAN_LIVE_MAX_POINTS);
+  assert.equal(desktop.count, 360);
+  assert.equal(desktop.peakDown, 400);
+  assert.equal(desktop.peakUp, 80);
+  assert.equal(desktop.span, "近 14 分钟");
+  assert.equal(desktop.notice, "");
+  assert.equal(desktop.labels.length, 5);
+  assert.equal(desktop.labels[4], "现在");
+
+  const mobile = buildLiveWanChart(samples, { compact: true, translate: trMock, fmt: fmtUtc });
+  assert.equal(mobile.labels.length, 3);
+  assert.equal(mobile.labels[2], "现在");
+
+  // Sparse (< 2 samples) degrades cleanly
+  const sparse = buildLiveWanChart([{ at: now, down: 125000, up: 62500 }], {
+    compact: false,
+    translate: trMock,
+    fmt: fmtUtc,
+  });
+  assert.equal(sparse.count, 1);
+  assert.equal(sparse.span, "等待实时采样");
+  assert.equal(sparse.notice, "正在采集实时速率");
 });
 
 test("single-WAN and intra-bucket jitter keep latest aligned sample without double counting", () => {

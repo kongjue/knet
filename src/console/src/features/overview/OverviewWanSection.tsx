@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ProbeVendorLogo } from "../../components/v5/primitives/Charts";
 import { useMetrics, type LineSlot } from "../../hooks/useMetrics";
-import { clock, useReport, type useWanChart } from "./OverviewData";
+import { clock, useReport, type OverviewActivityMode, type useWanChart } from "./OverviewData";
 import { tr } from "../../i18n/index.ts";
 import { IspCarrierLogo } from "../../components/IspCarrierLogo";
 import { IconSpeed } from "../../components/v5/KubaiIcons";
@@ -59,10 +59,14 @@ function formatPeakMbps(val: number): string {
 export function OverviewThroughputPanel({
   snap,
   chartSeries,
+  activityMode,
+  onActivityModeChange,
   todayGb,
 }: {
   snap: NetworkSnapshot;
   chartSeries: OverviewChartSeries;
+  activityMode: OverviewActivityMode;
+  onActivityModeChange: (mode: OverviewActivityMode) => void;
   todayGb: number;
 }) {
   const hasPeak = chartSeries.peakUp >= 0 || chartSeries.peakDown >= 0;
@@ -73,7 +77,9 @@ export function OverviewThroughputPanel({
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-baseline gap-2">
             <span className="text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">{tr("网络活动")}</span>
-            <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("过去 24 小时")}</span>
+            <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+              {activityMode === "live" ? chartSeries.span : tr("过去 24 小时")}
+            </span>
           </span>
           <FreshnessBadge freshness={snap.freshness} />
           <span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">
@@ -96,13 +102,22 @@ export function OverviewThroughputPanel({
               {tr("峰值 ↑ {0} / ↓ {1}", formatPeakMbps(chartSeries.peakUp), formatPeakMbps(chartSeries.peakDown))}
             </span>
           )}
-          {chartSeries.span && <span className="whitespace-nowrap">{chartSeries.span}</span>}
+          {activityMode === "24h" && chartSeries.span && <span className="whitespace-nowrap">{chartSeries.span}</span>}
+          <CapsuleSeg
+            ariaLabel={tr("网络活动视图")}
+            value={activityMode}
+            onChange={onActivityModeChange}
+            options={[
+              { id: "live", label: tr("实时") },
+              { id: "24h", label: tr("24 小时") },
+            ]}
+          />
         </div>
       </div>
       <div className="[&_.u5-mono>span:last-child>span:not(:last-child)]:!hidden">
         <DualAreaChart
-          stretch
-          sampleTimeline="history"
+          stretch={chartSeries.sampleTimeline === "history"}
+          sampleTimeline={chartSeries.sampleTimeline}
           downSeries={chartSeries.down}
           upSeries={chartSeries.up}
           timeLabels={chartSeries.times}
