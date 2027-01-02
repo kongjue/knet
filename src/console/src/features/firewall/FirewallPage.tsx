@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { tr } from "../../i18n/index.ts";
 import { zte } from "../../engine/zteApi.ts";
 import { capOf, useCapabilities } from "../../engine/capabilities";
@@ -7,6 +7,10 @@ import { IconPlus as Plus } from "../../components/v5/KubaiIcons";
 import { Button, ToggleSwitch } from "../../components/ui/Primitives";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { Banner, Empty, PageHead, Section, Tile, ZtePage, useAction, useRouterData } from "../zte/ui";
+import { isUnsupported } from "../plugins/builtin/api";
+import { SecurityPanel } from "../plugins/builtin/InfoPanels";
+import { IPv6Panel } from "../plugins/builtin/IPv6Panel";
+import { useIPv6Rules, useSecurityStatus } from "../plugins/builtin/useBuiltins";
 import { PortForwardPanel, change, type Fields } from "./PortForwardPanel";
 
 interface Row { row: number; fields: Fields }
@@ -25,23 +29,52 @@ const load = () => zte<Firewall>("firewall");
 const select = (s: TelemetryState) => ({ clients: s.snap.clients });
 const on = (v?: string) => v === "1";
 
-export function FirewallPage({ onOpenIPv6 }: { onOpenIPv6?: () => void } = {}) {
+export function FirewallPage({ nav }: { nav?: ReactNode } = {}) {
   const caps = useCapabilities();
   const fwCap = capOf(caps, "firewall");
   const { clients } = useTelemetrySlice(select, shallowEqual);
   const { data, error, refresh, put } = useRouterData(load, 30_000);
+  const ipv6 = useIPv6Rules();
+  const security = useSecurityStatus();
   const action = useAction();
   const [adding, setAdding] = useState(false);
   const nameOf = (ip?: string, mac?: string) => {
     const c = clients.find((x) => (ip && x.ip === ip) || (mac && x.mac.toLowerCase() === mac.toLowerCase()));
     return c ? c.alias || c.name : ip || mac || "";
   };
+  const suffixSection = !isUnsupported(ipv6.data) && (
+    <Section title={tr("IPv6 后缀放行")}>
+      {ipv6.error && !ipv6.data ? (
+        <Banner tone="bad">{tr("读取失败：{0}", ipv6.error)}</Banner>
+      ) : !ipv6.data ? (
+        <p className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取…")}</p>
+      ) : (
+        <IPv6Panel b={{ ipv6 }} />
+      )}
+    </Section>
+  );
+  const securitySection = !isUnsupported(security.data) && (
+    <Section title={tr("安全检查")}>
+      {security.error && !security.data ? (
+        <Banner tone="bad">{tr("读取失败：{0}", security.error)}</Banner>
+      ) : !security.data ? (
+        <p className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取…")}</p>
+      ) : (
+        <SecurityPanel b={{ security }} />
+      )}
+    </Section>
+  );
   if (!data) {
     return (
-      <ZtePage title={tr("防火墙")}>
+      <ZtePage title={tr("安全防护")}>
+        {nav}
         <PageHead title={tr("防火墙")} />
         <CapabilityNotice entry={fwCap} onRetry={() => void refresh()} />
         {error ? <Banner tone="bad">{error}</Banner> : <div className="py-16 text-center text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取防火墙…")}</div>}
+        <div className="flex flex-col gap-4 lg:gap-5">
+          {suffixSection}
+          {securitySection}
+        </div>
       </ZtePage>
     );
   }
@@ -70,7 +103,8 @@ export function FirewallPage({ onOpenIPv6 }: { onOpenIPv6?: () => void } = {}) {
   const mSub = "u5-mono mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]";
 
   return (
-    <ZtePage title={tr("防火墙")}>
+    <ZtePage title={tr("安全防护")}>
+      {nav}
       <PageHead
         title={tr("防火墙")}
         meta={tr("端口转发 {0} 条 · UPnP 映射 {1} 条", rules.length, data.upnp?.length ?? 0)}
@@ -179,12 +213,9 @@ export function FirewallPage({ onOpenIPv6 }: { onOpenIPv6?: () => void } = {}) {
         </Section>
 
         <Section
-          title={tr("IPv6 对外放行")}
+          title={tr("IPv6 对外放行（原厂）")}
           meta={data.ipv6_allow?.length ? tr("{0} 条", data.ipv6_allow.length) : undefined}
-          note={tr("IPv6 放行规则要在中兴原厂页面里添加或删除")}
-          actions={onOpenIPv6 && (
-            <button type="button" className="u5-btn u5-btn-secondary" title={tr("按设备后缀放行的 IPv6 规则，在插件页管理")} onClick={onOpenIPv6}>{tr("管理后缀放行")}</button>
-          )}
+          note={tr("原厂 IPv6 放行规则在中兴原厂页面里添加或删除；推荐直接使用下方的“IPv6 后缀放行”。")}
         >
           {!data.ipv6_allow && <div className="border-t border-[var(--u5-hairline)]"><Empty>{tr("未读到")}</Empty></div>}
           {data.ipv6_allow?.length === 0 && <div className="border-t border-[var(--u5-hairline)]"><Empty>{tr("没有对外放行任何端口")}</Empty></div>}
@@ -239,6 +270,9 @@ export function FirewallPage({ onOpenIPv6 }: { onOpenIPv6?: () => void } = {}) {
             </>
           )}
         </Section>
+
+        {suffixSection}
+        {securitySection}
       </div>
     </ZtePage>
   );

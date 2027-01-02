@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { safeLocalGet, safeLocalSet, safeSessionGet, safeSessionSet } from "../lib/storage";
+import { safeLocalGet, safeLocalSet, safeSessionGet, safeSessionSet } from "../lib/storage.ts";
 import type { V5Module } from "../components/v5/ConsoleShell";
 
 export type ClientView = "overview" | "domains" | "events" | "live";
@@ -30,10 +30,7 @@ const VALID_MODULES: readonly V5Module[] = [
   "proxy",
   "plugins",
   "dns",
-  "tools",
   "speed",
-  "diagnose",
-  "firewall",
   "policy",
   "console",
   "settings",
@@ -48,13 +45,10 @@ const VALID_TABS: Record<V5Module, readonly string[]> = {
   proxy: ["overview", "policy", "flows"],
   plugins: ["main"],
   dns: ["filter", "lists", "resolver", "log"],
-  tools: ["system"],
   speed: ["main"],
-  diagnose: ["main"],
-  firewall: ["main"],
-  policy: ["device", "rules"],
+  policy: ["device", "rules", "firewall"],
   console: ["main"],
-  settings: ["general", "wan", "lan", "login", "notifications", "update", "about"],
+  settings: ["general", "wan", "lan", "login", "ai", "notifications", "maintenance", "about"],
 };
 
 /** The first tab of a page is the one it opens on. */
@@ -65,6 +59,8 @@ const DEFAULT_TABS = Object.fromEntries(
 const ROUTE_STORAGE_KEY = "hl-route-v6";
 
 export function normalizeTab(mod: V5Module, rawTab?: string | null): string {
+  // Update moved into About; preserve deep links to ?tab=update.
+  if (mod === "settings" && rawTab === "update") return "about";
   const allowed = VALID_TABS[mod];
   if (rawTab && allowed.includes(rawTab)) return rawTab;
   return DEFAULT_TABS[mod];
@@ -89,19 +85,40 @@ export function parseRouteFromUrl(pathname: string, search: string, hash: string
   let seg = pathname.replace(/^\/+|\/+$/g, "").split("/")[0]?.toLowerCase() ?? "";
   if (seg === "tools" && rawTab === "dns") seg = "dns";
   if (seg === "docker") seg = "plugins"; // the page's address in the original console
+  // Legacy standalone module routes mapped to their consolidated homes.
+  if (seg === "firewall") {
+    return { module: "policy", tab: "firewall", clientId: null, policyMac };
+  }
+  if (seg === "diagnose" || seg === "tools") {
+    return { module: "settings", tab: "maintenance", clientId: null, policyMac };
+  }
   if (VALID_MODULES.includes(seg as V5Module)) {
     const mod = seg as V5Module;
     // The connection log used to be a tab of the clients page.
     if (mod === "clients" && rawTab === "events") {
       return { module: "timeline", tab: DEFAULT_TABS.timeline, clientId: null, policyMac };
     }
-    const builtin = mod === "plugins" ? params.get("builtin") || undefined : undefined;
-    return { module: mod, tab: normalizeTab(mod, rawTab), clientId: null, policyMac, ...(builtin ? { builtin } : {}) };
+    if (mod === "plugins") {
+      const b = params.get("builtin") || undefined;
+      if (b === "ipv6" || b === "security") return { module: "policy", tab: "firewall", clientId: null, policyMac };
+      if (b === "ai") return { module: "settings", tab: "ai", clientId: null, policyMac };
+      if (b === "doctor" || b === "vendors") return { module: "settings", tab: "maintenance", clientId: null, policyMac };
+      if (b === "dns") return { module: "dns", tab: DEFAULT_TABS.dns, clientId: null, policyMac };
+      if (b === "proxy") return { module: "proxy", tab: DEFAULT_TABS.proxy, clientId: null, policyMac };
+      return { module: mod, tab: normalizeTab(mod, rawTab), clientId: null, policyMac, ...(b ? { builtin: b } : {}) };
+    }
+    return { module: mod, tab: normalizeTab(mod, rawTab), clientId: null, policyMac };
   }
 
-  // Legacy hash shortcuts (#proxy, #/hardware, #console, #network)
+  // Legacy hash shortcuts (#proxy, #/hardware, #console, #network, #firewall, #diagnose, #tools)
   const hashSeg = hash.replace(/^#\/?/, "").toLowerCase();
   if (hashSeg) {
+    if (hashSeg === "firewall") {
+      return { module: "policy", tab: "firewall", clientId: null, policyMac };
+    }
+    if (hashSeg === "diagnose" || hashSeg === "tools") {
+      return { module: "settings", tab: "maintenance", clientId: null, policyMac };
+    }
     const mapped: V5Module | null =
       hashSeg === "network"
         ? "overview"
@@ -126,7 +143,12 @@ export function buildRouteUrl(route: AppRoute): string {
     const clientView = normalizeClientView(route.clientView);
     if (clientView) params.set("view", clientView);
   }
-  if ((route.module === "timeline" || route.module === "diagnose" || route.module === "policy") && route.policyMac) {
+  if (
+    (route.module === "timeline" ||
+      route.module === "policy" ||
+      (route.module === "settings" && route.tab === "maintenance")) &&
+    route.policyMac
+  ) {
     params.set("mac", route.policyMac);
   }
   if (route.module === "plugins" && route.builtin) {

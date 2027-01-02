@@ -29,8 +29,6 @@ const pages = {
   overview: () => import("./components/v5/OverviewV5"),
   topology: () => import("./components/v5/TopologyV5"),
   speed: () => import("./features/speed/SpeedPage"),
-  diagnose: () => import("./features/diagnose/DiagnosePage"),
-  firewall: () => import("./features/firewall/FirewallPage"),
   policy: () => import("./features/policy/PolicyPage"),
   clients: () => import("./components/v5/ClientsV5"),
   hardware: () => import("./components/v5/HardwareV5"),
@@ -38,7 +36,6 @@ const pages = {
   proxy: () => import("./features/proxy/ProxyPage"),
   plugins: () => import("./features/plugins/PluginsView"),
   dns: () => import("./features/dns/DnsPage"),
-  tools: () => import("./features/zteplus/ZteplusToolsV5"),
   console: () => import("./components/v5/MobileConsoleV6"),
   settings: () => import("./components/v5/SettingsV5"),
 };
@@ -47,8 +44,6 @@ const OverviewV5 = lazy(() => pages.overview().then((m) => ({ default: m.Overvie
 const TopologyV5 = lazy(() => pages.topology().then((m) => ({ default: m.TopologyV5 })));
 const HomeFloorplan = lazy(() => import("./components/HomeFloorplan").then((m) => ({ default: m.HomeFloorplan })));
 const SpeedPage = lazy(() => pages.speed().then((m) => ({ default: m.SpeedPage })));
-const DiagnosePage = lazy(pages.diagnose);
-const FirewallPage = lazy(() => pages.firewall().then((m) => ({ default: m.FirewallPage })));
 const PolicyPage = lazy(pages.policy);
 const ClientsV5 = lazy(() => pages.clients().then((m) => ({ default: m.ClientsV5 })));
 const HardwareV5 = lazy(() => pages.hardware().then((m) => ({ default: m.HardwareV5 })));
@@ -56,7 +51,6 @@ const TimelineView = lazy(() => pages.timeline().then((m) => ({ default: m.Timel
 const ProxyPage = lazy(() => pages.proxy().then((m) => ({ default: m.ProxyPage })));
 const PluginsView = lazy(() => pages.plugins().then((m) => ({ default: m.PluginsView })));
 const DnsPage = lazy(() => pages.dns().then((m) => ({ default: m.DnsPage })));
-const ZteplusToolsV5 = lazy(() => pages.tools().then((m) => ({ default: m.ZteplusToolsV5 })));
 const MobileConsoleV6 = lazy(() => pages.console().then((m) => ({ default: m.MobileConsoleV6 })));
 const SettingsV5 = lazy(() => pages.settings().then((m) => ({ default: m.SettingsV5 })));
 
@@ -71,11 +65,10 @@ const MODULE_TABS: Record<V5Module, TopTabItem[]> = {
     { id: "floorplan", label: tr("户型图") },
   ],
   speed: [{ id: "main", label: tr("测速") }],
-  diagnose: [{ id: "main", label: tr("网络诊断") }],
-  firewall: [{ id: "main", label: tr("防火墙") }],
   policy: [
     { id: "device", label: tr("设备管控") },
     { id: "rules", label: tr("策略总表") },
+    { id: "firewall", label: tr("防火墙") },
   ],
   clients: [{ id: "list", label: tr("网络终端") }],
   timeline: [{ id: "main", label: tr("时光机") }],
@@ -90,9 +83,6 @@ const MODULE_TABS: Record<V5Module, TopTabItem[]> = {
     { id: "lists", label: tr("规则与名单") },
     { id: "resolver", label: tr("加密 DNS") },
     { id: "log", label: tr("查询记录") },
-  ],
-  tools: [
-    { id: "system", label: tr("存储与维护") },
   ],
   console: [{ id: "main", label: tr("控制台") }],
   settings: [{ id: "main", label: tr("面板设置") }],
@@ -150,10 +140,6 @@ const ActiveModuleView = memo(function ActiveModuleView({
       return route.tab === "floorplan" ? <HomeFloorplan onSelectTab={onSelectTab} /> : <TopologyV5 onSelectClient={onOpenClient} onSelectTab={onSelectTab} />;
     case "speed":
       return <SpeedPage onOpenProxy={() => onSelectModule("proxy")} />;
-    case "diagnose":
-      return <DiagnosePage key={route.policyMac} mac={route.policyMac} select={onSelectModule} open={onOpenClient} />;
-    case "firewall":
-      return <FirewallPage onOpenIPv6={() => onSelectModule("plugins", undefined, "ipv6")} />;
     case "policy":
       return (
         <PolicyPage
@@ -195,12 +181,21 @@ const ActiveModuleView = memo(function ActiveModuleView({
       return <PluginsView builtin={route.builtin} onSelectBuiltin={onSelectBuiltin} onSelectModule={onSelectModule} />;
     case "dns":
       return <DnsPage tab={route.tab} select={onSelectTab} open={onOpenClient} devices={() => onSelectModule("clients")} plugins={() => onSelectModule("plugins")} />;
-    case "tools":
-      return <ZteplusToolsV5 />;
     case "console":
       return <MobileConsoleV6 onNavigate={onSelectModule} />;
     case "settings":
-      return <SettingsV5 onOpenClient={onOpenClient} onOpenTimeline={onOpenTimeline} section={route.tab} setSection={onSelectTab} themePref={themePref} onChangeThemePref={onChangeThemePref} />;
+      return (
+        <SettingsV5
+          onOpenClient={onOpenClient}
+          onOpenTimeline={onOpenTimeline}
+          onSelectModule={onSelectModule}
+          diagnoseMac={route.policyMac}
+          section={route.tab}
+          setSection={onSelectTab}
+          themePref={themePref}
+          onChangeThemePref={onChangeThemePref}
+        />
+      );
   }
 });
 

@@ -4,17 +4,24 @@ import { Notifications } from "../../features/settings/Notifications";
 import { AddressPanel } from "../../features/settings/AddressPanel";
 import { WanPanel } from "../../features/settings/WanPanel";
 import { UpdatePanel } from "../../features/settings/update/UpdatePanel";
+import DiagnosePage from "../../features/diagnose/DiagnosePage";
+import { StorageMaintenanceSections } from "../../features/zteplus/ZteplusToolsV5";
+import { AIPanel } from "../../features/plugins/builtin/AIPanel";
+import { isUnsupported } from "../../features/plugins/builtin/api";
+import { DoctorPanel, VendorsPanel } from "../../features/plugins/builtin/InfoPanels";
+import { useAIStatus, useDoctorCheck, useVendorsStatus } from "../../features/plugins/builtin/useBuiltins";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LanguageSetting } from "../../features/settings/LanguageSetting";
-import { Section, SettingRow, Tile, useAction } from "../../features/zte/ui";
+import { Banner, Section, SettingRow, Tile, useAction } from "../../features/zte/ui";
 import { ZteError, zte } from "../../engine/zteApi.ts";
-import { baseDisplayVersion, baseUpstreamVersion, isTabSupported, useCapabilities } from "../../engine/capabilities";
+import { baseDisplayVersion, baseUpstreamVersion, isSupported, isTabSupported, useCapabilities } from "../../engine/capabilities";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
 import { useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import type { ThemePreference } from "../../utils/theme";
 import { Button } from "../ui/Primitives";
-import { IconBell, IconChevronLeft, IconChevronRight, IconDownload, IconGlobe, IconLock, IconNetwork, IconSearch, IconServer, IconSettings } from "./KubaiIcons";
+import { IconActivity, IconBell, IconChevronDown, IconChevronLeft, IconChevronRight, IconGlobe, IconLock, IconMessages, IconNetwork, IconSearch, IconServer, IconSettings } from "./KubaiIcons";
 import { KNetMark } from "./KNetMark";
+import type { V5Module } from "./ConsoleShell";
 import { CapsuleSeg, ConfirmDialog, MobileGlassHeader, OutlineSeg, fmtUptimeZh } from "./ConsolePrimitives";
 
 function ScrollableSectionTabs({
@@ -106,20 +113,89 @@ function ScrollableSectionTabs({
 
 const selectRouter = (s: TelemetryState) => s.snap.router;
 
-export function SettingsV5({ section, setSection, themePref, onChangeThemePref, onOpenClient, onOpenTimeline }: { onOpenClient: (id: string) => void; onOpenTimeline: (mac: string) => void; section: string; setSection: (id: string) => void; themePref: ThemePreference; onChangeThemePref: (pref: ThemePreference) => void }) {
+function AISettingsSection() {
+  const ai = useAIStatus();
+  return (
+    <Section flatFrom="md" title={tr("AI 助手接口")}>
+      <AIPanel b={{ ai }} showMasterToggle />
+    </Section>
+  );
+}
+
+function MaintenanceSettingsSection({
+  diagnoseMac,
+  onSelectModule,
+  onOpenClient,
+}: {
+  diagnoseMac: string;
+  onSelectModule: (mod: V5Module, tab?: string) => void;
+  onOpenClient: (id: string) => void;
+}) {
+  const caps = useCapabilities();
+  const diagnoseSupported = isSupported(caps, "diagnose");
+  const doctor = useDoctorCheck();
+  const vendors = useVendorsStatus();
+  return (
+    <>
+      {diagnoseSupported && (
+        <Section flatFrom="md" title={tr("网络诊断")}>
+          <DiagnosePage key={diagnoseMac} mac={diagnoseMac} select={onSelectModule} open={onOpenClient} embedded />
+        </Section>
+      )}
+      <Section flatFrom="md" title={tr("系统体检")}>
+        <DoctorPanel b={{ doctor }} />
+      </Section>
+      <StorageMaintenanceSections flatFrom="md" />
+      {!isUnsupported(vendors.data) && (
+        <Section flatFrom="md" title={tr("游戏加速共存")}>
+          {vendors.error && !vendors.data ? (
+            <Banner tone="bad">{tr("读取失败：{0}", vendors.error)}</Banner>
+          ) : !vendors.data ? (
+            <p className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取…")}</p>
+          ) : (
+            <VendorsPanel b={{ vendors }} open={(m) => onSelectModule(m)} />
+          )}
+        </Section>
+      )}
+    </>
+  );
+}
+
+export function SettingsV5({
+  section,
+  setSection,
+  themePref,
+  onChangeThemePref,
+  onOpenClient,
+  onOpenTimeline,
+  onSelectModule,
+  diagnoseMac = "",
+}: {
+  onOpenClient: (id: string) => void;
+  onOpenTimeline: (mac: string) => void;
+  onSelectModule: (mod: V5Module, tab?: string) => void;
+  diagnoseMac?: string;
+  section: string;
+  setSection: (id: string) => void;
+  themePref: ThemePreference;
+  onChangeThemePref: (pref: ThemePreference) => void;
+}) {
   const compact = useCompactLayout();
   const caps = useCapabilities();
   const [query, setQuery] = useState("");
+  const [licensesOpen, setLicensesOpen] = useState(false);
   const sections = [
     { id: "wan", label: tr("外网"), words: tr("宽带 断线 运营商 公网地址"), icon: IconGlobe },
     { id: "lan", label: tr("内网"), words: tr("DHCP 固定 IP 地址 租约"), icon: IconNetwork },
     { id: "general", label: tr("外观与语言"), words: tr("主题 深色 浅色 语言"), icon: IconSettings },
     { id: "login", label: tr("密码与登录"), words: tr("修改密码 退出登录"), icon: IconLock },
+    { id: "ai", label: tr("AI 助手"), words: tr("ai mcp 助手 claude codex cursor 密钥 token"), icon: IconMessages },
     { id: "notifications", label: tr("通知"), words: tr("推送 告警 渠道"), icon: IconBell },
-    { id: "update", label: tr("更新"), words: tr("版本 升级 渠道 测试版 基座 界面 备份 退回"), icon: IconDownload },
-    { id: "about", label: tr("关于"), words: tr("版本 固件 内核 型号 重启 维护"), icon: IconServer },
+    { id: "maintenance", label: tr("诊断与维护"), words: tr("网络诊断 排查 系统体检 存储 闪存 内存 快照 备份 游戏加速 uu 共存"), icon: IconActivity },
+    { id: "about", label: tr("关于"), words: tr("版本 升级 更新 渠道 测试版 基座 界面 备份 退回 许可 开源 固件 内核 型号 重启 维护"), icon: IconServer },
   ].filter((s) => isTabSupported(caps, "settings", s.id));
-  const activeSection = sections.some((s) => s.id === section) ? section : sections[0].id;
+  const normalizedSection = section === "update" ? "about" : section;
+  const activeSection = sections.some((s) => s.id === normalizedSection) ? normalizedSection : sections[0].id;
   const q = query.trim().toLowerCase();
   const shown = sections.filter((s) => !q || `${s.label} ${s.words}`.toLowerCase().includes(q));
   const router = useTelemetrySlice(selectRouter);
@@ -230,6 +306,7 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
                 <SettingRow label={tr("系统内核")}><span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">{router.kernelVersion || "—"}</span></SettingRow>
               </div>
             </Section>
+            <UpdatePanel />
             {(powerCaps.service_restart || powerCaps.system_reboot) && (
               <Section flatFrom="md" title={tr("重启与维护")} note={tr("重启前会自动保存当前状态与流量数据，避免异常断电导致丢数。")}>
                 <div className="flex flex-col">
@@ -262,25 +339,43 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
               }}
             />
             <Section flatFrom="md" title={tr("许可与来源")}>
-              <div className="flex flex-col">
-                {([
-                  ["HomeLab OS", tr("界面，MIT")],
-                  ["ZTEPlus", upstreamVersion ? tr("基座（基于 ZTEPlus {0}），GPL-3.0", upstreamVersion) : tr("基座，GPL-3.0")],
-                  ["ZTEClash", tr("代理插件，GPL-3.0")],
-                  ["React / React DOM", tr("前端框架，MIT")],
-                  ["Kubai Icons", tr("线性界面图标，MIT")],
-                  ["Liquid Glass UI", tr("玻璃拟态组件，MIT")],
-                  ["Natural Earth", tr("简化世界地图矢量轮廓，Public Domain")],
-                  [tr("品牌、运营商与设备配图"), tr("名称与商标归各自权利人所有，仅作识别用途")],
-                ] as const).map(([name, detail]) => (
-                  <SettingRow key={name} label={name}>
-                    <span className="text-right text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">{detail}</span>
-                  </SettingRow>
-                ))}
-              </div>
-              <p className="rounded-[var(--u5-r-sm)] bg-[var(--u5-subtle)] px-3.5 py-3 text-[length:var(--u5-fs-sm)] leading-relaxed text-[var(--u5-ink-2)]">
-                {tr("界面布局风格受 UniFi OS 启发。本项目与 Ubiquiti 没有任何关联，也未获其授权或认可。")}
-              </p>
+              <SettingRow
+                label={tr("开源许可与来源声明")}
+                note={tr("查看本项目所使用的开源组件、协议与版权致谢")}
+              >
+                <Button
+                  type="button"
+                  aria-expanded={licensesOpen}
+                  aria-controls="knet-license-details"
+                  onClick={() => setLicensesOpen((v) => !v)}
+                >
+                  <span>{licensesOpen ? tr("收起") : tr("查看详情")}</span>
+                  <IconChevronDown size={14} className={`transition-transform ${licensesOpen ? "rotate-180" : ""}`} />
+                </Button>
+              </SettingRow>
+              {licensesOpen && (
+                <div id="knet-license-details" className="mt-2 flex flex-col gap-3 border-t border-[var(--u5-hairline)] pt-2">
+                  <div className="flex flex-col">
+                    {([
+                      ["HomeLab OS", tr("界面，MIT")],
+                      ["ZTEPlus", upstreamVersion ? tr("基座（基于 ZTEPlus {0}），GPL-3.0", upstreamVersion) : tr("基座，GPL-3.0")],
+                      ["ZTEClash", tr("代理插件，GPL-3.0")],
+                      ["React / React DOM", tr("前端框架，MIT")],
+                      ["Kubai Icons", tr("线性界面图标，MIT")],
+                      ["Liquid Glass UI", tr("玻璃拟态组件，MIT")],
+                      ["Natural Earth", tr("简化世界地图矢量轮廓，Public Domain")],
+                      [tr("品牌、运营商与设备配图"), tr("名称与商标归各自权利人所有，仅作识别用途")],
+                    ] as const).map(([name, detail]) => (
+                      <SettingRow key={name} label={name}>
+                        <span className="text-right text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">{detail}</span>
+                      </SettingRow>
+                    ))}
+                  </div>
+                  <p className="rounded-[var(--u5-r-sm)] bg-[var(--u5-subtle)] px-3.5 py-3 text-[length:var(--u5-fs-sm)] leading-relaxed text-[var(--u5-ink-2)]">
+                    {tr("界面布局风格受 UniFi OS 启发。本项目与 Ubiquiti 没有任何关联，也未获其授权或认可。")}
+                  </p>
+                </div>
+              )}
             </Section>
           </>
         )}
@@ -320,8 +415,15 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
         </>}
         {activeSection === "wan" && <WanPanel />}
         {activeSection === "lan" && <AddressPanel />}
+        {activeSection === "ai" && <AISettingsSection />}
         {activeSection === "notifications" && <Notifications onOpenClient={onOpenClient} onOpenTimeline={onOpenTimeline} />}
-        {activeSection === "update" && <UpdatePanel />}
+        {activeSection === "maintenance" && (
+          <MaintenanceSettingsSection
+            diagnoseMac={diagnoseMac}
+            onSelectModule={onSelectModule}
+            onOpenClient={onOpenClient}
+          />
+        )}
         </div>
       </main>
     </div>

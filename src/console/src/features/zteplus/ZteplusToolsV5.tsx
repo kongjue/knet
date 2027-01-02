@@ -7,7 +7,7 @@ import { Banner, Empty, Section, Tile, ZtePage, useAction, useRouterData } from 
 export function ZteplusToolsV5() {
   return (
     <ZtePage title={tr("存储与维护")}>
-      <SystemTab />
+      <StorageMaintenanceSections />
     </ZtePage>
   );
 }
@@ -16,7 +16,7 @@ interface Snapshot { id: string; name: string; source: string; pinned: boolean; 
 const SOURCE: Record<string, string> = { manual: "手动", ai: "AI 操作前", auto: "自动" };
 const selectZte = (s: TelemetryState) => s.snap.zte;
 
-function SystemTab() {
+export function StorageMaintenanceSections({ flatFrom }: { flatFrom?: "md" } = {}) {
   const x = useTelemetrySlice(selectZte);
   const { data, error, refresh } = useRouterData(() => zte<{ snapshots: Snapshot[]; max_count?: number }>("system/snapshots"), 60_000);
   const { busy, run, notice } = useAction();
@@ -25,7 +25,7 @@ function SystemTab() {
   const fmt = (iso: string) => new Date(iso).toLocaleString(localeTag(), { hour12: false });
   return (
     <>
-      <Section first title={tr("存储空间")}>
+      <Section first={!flatFrom} flatFrom={flatFrom} title={tr("存储空间")}>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <Tile label={tr("闪存剩余")} value={fmtBytesShort(flash?.free)} sub={flash ? tr("共 {0}，已用 {1}%", fmtBytesShort(flash.total), used) : undefined} tone={flash && flash.free < 5 * 1048576 ? "bad" : undefined} />
           <Tile label={tr("运行目录剩余")} value={fmtBytesShort(x?.runtimeFree)} sub={tr("在内存里，重启后清空")} />
@@ -33,6 +33,7 @@ function SystemTab() {
         </div>
       </Section>
       <Section
+        flatFrom={flatFrom}
         title={tr("面板设置备份（快照）")}
         meta={data?.snapshots?.length ? (data.max_count ? tr("{0} / {1} 个", data.snapshots.length, data.max_count) : tr("{0} 个", data.snapshots.length)) : undefined}
         note={tr("保存面板的 DNS、过滤规则、设备别名等设置。恢复请在原版面板中操作。")}

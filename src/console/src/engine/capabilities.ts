@@ -435,7 +435,7 @@ export function isModuleSupported(snap: CapabilitiesSnapshot, mod: string): bool
     case "dns":
       return isAnySupported(snap, ["dns_filter", "dns_optimizer"]);
     case "policy":
-      return isAnySupported(snap, ["device_schedule", "device_quota", "device_rate", "device_filter"]);
+      return isAnySupported(snap, ["device_schedule", "device_quota", "device_rate", "device_filter", "firewall"]);
     case "firewall":
       return isSupported(snap, "firewall");
     case "speed":
@@ -451,11 +451,16 @@ export function isTabSupported(snap: CapabilitiesSnapshot, mod: string, tab: str
   if (!isModuleSupported(snap, mod)) return false;
   if (mod === "hardware" && tab === "radio") return hasWirelessTelemetry(snap);
   if (mod === "topology" && tab === "floorplan") return hasWirelessTelemetry(snap);
+  if (mod === "policy") {
+    if (tab === "firewall") return isSupported(snap, "firewall");
+    return isAnySupported(snap, ["device_schedule", "device_quota", "device_rate", "device_filter"]);
+  }
   if (mod === "dns") {
     if (tab === "filter" || tab === "lists") return isSupported(snap, "dns_filter");
     if (tab === "resolver") return isSupported(snap, "dns_optimizer");
   }
   if (mod === "settings" && tab === "notifications") return isSupported(snap, "home_alerts");
+  if (mod === "settings" && tab === "ai") return isSupported(snap, "ai_mcp");
   if (mod === "proxy") {
     const provider = activeProxyProvider(snap);
     if (provider?.installed && provider.adapter && provider.adapter !== "zteclash/1") {

@@ -143,7 +143,7 @@ export function ClientDetail({ client: c, tab: requestedTab, onSelectTab, apNode
               <button type="button" className="hover:underline" onClick={() => setEditing(!editing)}>{editing ? tr("收起") : tr("改名与图标")}</button>
               {dualWanSupported && <button type="button" className="hover:underline" onClick={() => setRules(true)}>{tr("宽带出口规则")}</button>}
               <LatencyTestButton client={c} carrier={carrier} className="hover:underline disabled:text-[var(--u5-ink-3)] disabled:no-underline">{tr("测试延迟")}</LatencyTestButton>
-              {diagnoseSupported && <a className="hover:underline" href={`/diagnose?mac=${encodeURIComponent(c.mac)}`}>{tr("诊断这台设备")}</a>}
+              {diagnoseSupported && <a className="hover:underline" href={`/settings?tab=maintenance&mac=${encodeURIComponent(c.mac)}`}>{tr("诊断这台设备")}</a>}
             </span>
           </div>
         </div>

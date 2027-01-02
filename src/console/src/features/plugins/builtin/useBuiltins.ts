@@ -28,7 +28,7 @@ function useOnce<T>(path: string) {
 }
 
 /** The last network check of this visit; runs only when asked. */
-function useDoctor() {
+export function useDoctorCheck() {
   const [report, setReport] = useState<DoctorReport | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -60,13 +60,31 @@ export const withoutKey = (v: Loaded<AIStatus>): Loaded<AIStatus> => {
   return rest;
 };
 
-export interface AdblockBrief {
-  enabled: boolean;
-  paused: boolean;
-  blocked_today?: number;
+export function useAIStatus() {
+  const caps = useCapabilities();
+  const fetcher = isBuiltinSupported(caps, "ai")
+    ? () => load<AIStatus>("ai").then(withoutKey)
+    : () => Promise.resolve<Loaded<AIStatus>>(UNSUPPORTED);
+  return useRouterData(fetcher, EVERY);
 }
 
-/** Everything the built-in rows and their details read. */
+export function useIPv6Rules() {
+  const caps = useCapabilities();
+  const fetcher = isBuiltinSupported(caps, "ipv6")
+    ? () => load<{ rules: IPv6Rule[] | null }>("ipv6")
+    : () => Promise.resolve<Loaded<{ rules: IPv6Rule[] | null }>>(UNSUPPORTED);
+  return useRouterData(fetcher, EVERY);
+}
+
+export function useSecurityStatus() {
+  return useOnce<Security>("security");
+}
+
+export function useVendorsStatus() {
+  return useRouterData(() => load<Vendors>("vendors"), EVERY);
+}
+
+/** Built-in extension tools shown on the Plugins page (SideStore, WOL, Home Assistant). */
 export function useBuiltins() {
   const caps = useCapabilities();
   const opt = <T,>(id: string, fn: () => Promise<Loaded<T>>) =>
@@ -74,13 +92,13 @@ export function useBuiltins() {
   return {
     sidestore: useRouterData(() => load<SideStore>("sidestore"), EVERY),
     wol: useRouterData(opt("wol", () => load<{ devices: WolDevice[] | null }>("wol")), EVERY),
-    ipv6: useRouterData(opt("ipv6", () => load<{ rules: IPv6Rule[] | null }>("ipv6")), EVERY),
     ha: useRouterData(() => load<HAToken>("system/ha-token"), EVERY),
-    vendors: useRouterData(() => load<Vendors>("vendors"), EVERY),
-    ai: useRouterData(opt("ai", () => load<AIStatus>("ai").then(withoutKey)), EVERY),
-    adblock: useRouterData(opt("dns", () => load<AdblockBrief>("adblock")), EVERY),
-    security: useOnce<Security>("security"),
-    doctor: useDoctor(),
   };
 }
+
 export type Builtins = ReturnType<typeof useBuiltins>;
+export type AIHost = { ai: ReturnType<typeof useAIStatus> };
+export type IPv6Host = { ipv6: ReturnType<typeof useIPv6Rules> };
+export type SecurityHost = { security: ReturnType<typeof useSecurityStatus> };
+export type VendorsHost = { vendors: ReturnType<typeof useVendorsStatus> };
+export type DoctorHost = { doctor: ReturnType<typeof useDoctorCheck> };

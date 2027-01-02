@@ -12,11 +12,8 @@ import {
   IconPause,
   IconPlay,
   IconSettings,
-  IconShield,
   IconShieldCheck,
-  IconHardDrive,
   IconSpeed,
-  IconActivity,
   IconTimeMachine,
   IconTopology,
   type UIIconProps,
@@ -38,10 +35,7 @@ export type V5Module =
   | "proxy"
   | "plugins"
   | "dns"
-  | "tools"
   | "speed"
-  | "diagnose"
-  | "firewall"
   | "policy"
   | "settings"
   | "console";
@@ -83,13 +77,10 @@ const RAIL_PRIMARY: Array<{ id: V5Module; label: string; icon: React.ComponentTy
 
 const RAIL_SERVICES: Array<{ id: V5Module; label: string; icon: React.ComponentType<UIIconProps> }> = [
   { id: "proxy", label: tr("代理"), icon: IconGlobe },
-  { id: "plugins", label: tr("插件管理"), icon: IconContainer },
   { id: "dns", label: tr("DNS 与过滤"), icon: IconShieldCheck },
   { id: "policy", label: tr("安全防护"), icon: IconLock },
-  { id: "firewall", label: tr("防火墙"), icon: IconShield },
   { id: "speed", label: tr("测速"), icon: IconSpeed },
-  { id: "diagnose", label: tr("网络诊断"), icon: IconActivity },
-  { id: "tools", label: tr("存储与维护"), icon: IconHardDrive },
+  { id: "plugins", label: tr("插件管理"), icon: IconContainer },
 ];
 
 // Mobile 5-Icon Floating Bottom Dock

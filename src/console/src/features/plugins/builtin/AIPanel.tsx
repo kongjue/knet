@@ -6,9 +6,9 @@ import { ConfirmDialog, ConsoleCheckbox } from "../../../components/v5/ConsolePr
 import { ToggleSwitch } from "../../../components/ui/Primitives";
 import { IconCheck, IconCopy, IconDownload, IconEye, IconEyeOff } from "../../../components/v5/KubaiIcons";
 import { Banner, SettingRow, Tile, useAction } from "../../zte/ui";
-import { valueOf, type AIStatus, type AITool } from "./api";
+import { isUnsupported, valueOf, type AIStatus, type AITool } from "./api";
 import { copyText, Note, SubTitle, when } from "./parts";
-import type { Builtins } from "./useBuiltins";
+import type { AIHost } from "./useBuiltins";
 
 type Grant = "allow_write" | "allow_stock_tuning" | "allow_stock_web" | "allow_update";
 const GRANT_TEXT: Record<Grant, [string, string]> = {
@@ -23,7 +23,7 @@ const CATEGORY: Record<string, string> = {
   stock_diagnostics: tr("原厂只读检查"), stock_tuning: tr("原厂底层调优"), stock_web: tr("原厂网页高级设置"),
 };
 
-export function AIPanel({ b }: { b: Builtins }) {
+export function AIPanel({ b, showMasterToggle = false }: { b: AIHost; showMasterToggle?: boolean }) {
   const caps = useCapabilities();
   const cap = capOf(caps, "ai_mcp");
   const a = valueOf(b.ai.data);
@@ -34,15 +34,27 @@ export function AIPanel({ b }: { b: Builtins }) {
       <button type="button" className="u5-btn u5-btn-secondary ml-2" onClick={() => void Promise.all([refreshCapabilities(), b.ai.refresh()])}>{tr("重试")}</button>
     </Banner>
   );
-  if (!a || cap.state === "unsupported") return null;
+  if (cap.state === "unsupported" || isUnsupported(b.ai.data)) {
+    return showMasterToggle ? <Banner tone="warn">{tr("此设备不支持这项功能。")}</Banner> : null;
+  }
+  if (!a) {
+    return showMasterToggle ? <p className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("正在读取…")}</p> : null;
+  }
   const canUpdate = caps.status === "ready" && cap.state === "available" &&
     a.enabled === true && a.configured === true && typeof a.allow_update === "boolean" &&
     (a.update_tools ?? 0) > 0 && a.tools?.some(t => t.update === true);
   // Drop pending confirmations and revealed keys when the authorization context changes.
-  return <AIControls key={[a.masked_token, a.enabled, a.configured, a.allow_write, a.allow_update, canUpdate].join(":")} b={b} canUpdate={canUpdate} />;
+  return (
+    <AIControls
+      key={[a.masked_token, a.enabled, a.configured, a.allow_write, a.allow_update, canUpdate].join(":")}
+      b={b}
+      canUpdate={canUpdate}
+      showMasterToggle={showMasterToggle}
+    />
+  );
 }
 
-function AIControls({ b, canUpdate }: { b: Builtins; canUpdate: boolean }) {
+function AIControls({ b, canUpdate, showMasterToggle }: { b: AIHost; canUpdate: boolean; showMasterToggle: boolean }) {
   const a = valueOf(b.ai.data);
   const { busy, run, notice } = useAction();
   /** The plain key after "show" or "copy"; only in memory while this dialog is open. */
@@ -115,6 +127,28 @@ function AIControls({ b, canUpdate }: { b: Builtins; canUpdate: boolean }) {
       </div>
 
       <div>
+        {showMasterToggle && (
+          <SettingRow
+            label={tr("启用 AI 助手接口")}
+            note={a.enabled ? tr("已开启，本地局域网内的 AI 助手可通过密钥接入") : tr("开启后自动生成 MCP 访问密钥，默认只读")}
+          >
+            <ToggleSwitch
+              checked={a.enabled}
+              disabled={!!busy}
+              ariaLabel={tr("开关 {0}", tr("AI 助手接口"))}
+              onChange={() =>
+                void write(
+                  "toggle-ai",
+                  async () => {
+                    await zte<AIStatus>("ai", "PATCH", { enabled: !a.enabled });
+                    await refreshCapabilities();
+                  },
+                  !a.enabled ? tr("{0} 已开启", tr("AI 助手接口")) : tr("{0} 已关闭", tr("AI 助手接口")),
+                )
+              }
+            />
+          </SettingRow>
+        )}
         <SettingRow label={GRANT_TEXT.allow_write[0]} note={a.allow_write ? tr("AI 可以查看和修改设置") : tr("现在只读：AI 只能查看")}>
           <ToggleSwitch checked={a.allow_write} disabled={!!busy} ariaLabel={GRANT_TEXT.allow_write[0]} onChange={() => grant("allow_write", !a.allow_write)} />
         </SettingRow>

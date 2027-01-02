@@ -151,7 +151,7 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
         id: `fwd-${row}`, kind: "forward", name: f.Alias || tr("转发到 {0}", nameOf(undefined, f.InternalClient)),
         target: `${nameOf(undefined, f.InternalClient)}:${f.InternalPort ?? ""}`,
         action: tr("外网 {0} {1} → {2}", proto, ext ?? "", f.InternalPort ?? ""), status: on ? tr("已启用") : tr("已停用"),
-        tone: on ? "warn" : "muted", go: () => select("firewall"),
+        tone: on ? "warn" : "muted", go: () => select("policy", "firewall"),
       });
     }
     for (const { row, fields: f } of fw?.ipv6_allow ?? []) {
@@ -159,14 +159,14 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
       out.push({
         id: `v6-${row}`, kind: "ipv6", name: f.Name || nameOf(f.Mac) || tr("IPv6 放行"), target: f.GuaAddr || f.Prefix || "—",
         action: `${f.Protocol ?? ""} ${f.PortScope ?? ""}`.trim(), status: on ? tr("对外开放") : tr("已停用"),
-        tone: on ? "warn" : "muted", go: () => select("firewall"),
+        tone: on ? "warn" : "muted", go: () => select("policy", "firewall"),
       });
     }
     for (const r of suffix) {
       out.push({
         id: `v6s-${r.id}`, kind: "ipv6", name: r.name || tr("后缀放行"), target: r.suffix,
         action: `${r.proto.toUpperCase()} ${r.ports.join(", ")}`, status: r.enabled ? tr("对外开放") : tr("已停用"),
-        tone: r.enabled ? "warn" : "muted", go: () => select("plugins", undefined, "ipv6"),
+        tone: r.enabled ? "warn" : "muted", go: () => select("policy", "firewall"),
       });
     }
     for (const { mac, until } of bypass) {

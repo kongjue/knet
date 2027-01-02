@@ -230,7 +230,7 @@ export function PluginsView({
     (id: string | null) => (onSelectBuiltin ? onSelectBuiltin(id) : setLocalBuiltin(id)),
     [onSelectBuiltin],
   );
-  const rows = builtinRows(builtins, data ? all : undefined, caps).filter((r) => isBuiltinSupported(caps, r.id));
+  const rows = builtinRows(builtins).filter((r) => isBuiltinSupported(caps, r.id));
   const q = query.trim().toLowerCase();
   const shownBuiltin = rows.filter(
     (r) =>
@@ -302,7 +302,7 @@ export function PluginsView({
     try {
       const res = await inspectUploadedPackage(file, "plugin", storageOverride);
       if ((res.kind !== "plugin" && res.kind !== "proxy_plugin") || !res.rpkg_report) {
-        setPageError(tr("这是系统基座或界面安装包，请前往「设置 → 系统更新」页安装。"));
+        setPageError(tr("这是系统基座或界面安装包，请前往「设置 → 关于」的系统更新区安装。"));
         return;
       }
       const existing = all.find((x) => x.id === res.rpkg_report!.manifest.id);
@@ -456,12 +456,12 @@ export function PluginsView({
       {data && !data.available && (
         <Banner tone="warn">{tr("插件服务不可用：{0}", data.reason || tr("原因未知"))}</Banner>
       )}
-      {!active && activeBuiltin?.id !== "proxy" && notice}
+      {!active && notice}
       {!activeBuiltin && bAct.notice}
 
       <div className="flex items-baseline gap-2.5">
-        <h2 className="u5-sec-title">{tr("内置功能")}</h2>
-        <span className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("随系统自带，不用安装")}</span>
+        <h2 className="u5-sec-title">{tr("内置扩展")}</h2>
+        <span className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("随系统自带的常用小工具与外部集成")}</span>
       </div>
       <BuiltinSection
         rows={shownBuiltin}
@@ -747,18 +747,10 @@ export function PluginsView({
             key={activeBuiltin.id}
             row={activeBuiltin}
             b={builtins}
-            plugins={data ? all : undefined}
             busy={bAct.busy}
             notice={bAct.notice}
             onToggle={toggleBuiltin}
             onClose={() => selectBuiltin(null)}
-            open={(m) => onSelectModule?.(m)}
-            pluginBusy={!!busy}
-            pluginArmed={armed}
-            pluginNotice={notice}
-            onPluginAction={act}
-            refreshPlugins={refresh}
-            onOpenMarket={() => setMarket(true)}
           />
         )}
       </CenteredModal>

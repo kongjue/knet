@@ -7,7 +7,7 @@ import { IconPencil, IconPlus, IconTrash } from "../../../components/v5/KubaiIco
 import { Banner, Empty, useAction } from "../../zte/ui";
 import { valueOf, type IPv6Rule } from "./api";
 import { Note, SubTitle } from "./parts";
-import type { Builtins } from "./useBuiltins";
+import type { IPv6Host } from "./useBuiltins";
 import { deviceName, useLanDevices } from "./WolPanel";
 
 type Draft = Omit<IPv6Rule, "id" | "enabled">;
@@ -30,7 +30,7 @@ export function suffixOf(addr: string): string {
 
 const portsText = (r: { ports: number[]; proto: IPv6Rule["proto"] }) => `${r.ports.join(", ")} · ${PROTO[r.proto] ?? r.proto}`;
 
-export function IPv6Panel({ b }: { b: Builtins }) {
+export function IPv6Panel({ b }: { b: IPv6Host }) {
   const rules = valueOf(b.ipv6.data)?.rules ?? [];
   const { busy, run, notice } = useAction();
   const [editing, setEditing] = useState<IPv6Rule | "new" | null>(null);

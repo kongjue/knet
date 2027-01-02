@@ -9,7 +9,7 @@ import { PluginConfig, PluginLogs } from "../PluginActions";
 import { valueOf, type DoctorCheck, type Security } from "./api";
 import { Badge, Facts, Note, SubTitle, when, type Tone } from "./parts";
 import { PLUGIN_STATE, pluginSince, type PluginBrief } from "./rows";
-import type { Builtins } from "./useBuiltins";
+import type { DoctorHost, SecurityHost, VendorsHost } from "./useBuiltins";
 
 function Check({ tone, title, text, extra }: { tone: Tone; title: string; text: string; extra?: React.ReactNode }) {
   const Icon = tone === "ok" ? IconCircleCheck : tone === "bad" ? IconCircleX : IconCircleAlert;
@@ -25,7 +25,7 @@ function Check({ tone, title, text, extra }: { tone: Tone; title: string; text: 
   );
 }
 
-export function VendorsPanel({ b, open }: { b: Builtins; open: (m: V5Module) => void }) {
+export function VendorsPanel({ b, open }: { b: VendorsHost; open: (m: V5Module) => void }) {
   const v = valueOf(b.vendors.data);
   if (!v) return null;
   const line = (on: { running: boolean; detected: boolean; ports?: number[] }) =>
@@ -63,7 +63,7 @@ function upgradeLines(s: Security["silent_upgrade"]): [Tone, string, string][] {
   ].filter((x): x is [Tone, string, string] => !!x);
 }
 
-export function SecurityPanel({ b }: { b: Builtins }) {
+export function SecurityPanel({ b }: { b: SecurityHost }) {
   const { refresh, busy, error } = b.security;
   const s = valueOf(b.security.data);
   if (!s) return null;
@@ -89,7 +89,7 @@ export function SecurityPanel({ b }: { b: Builtins }) {
 
 const STATUS_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", fail: "bad" };
 
-export function DoctorPanel({ b }: { b: Builtins }) {
+export function DoctorPanel({ b }: { b: DoctorHost }) {
   const d = b.doctor;
   return (
     <div className="flex flex-col gap-4">

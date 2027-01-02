@@ -71,9 +71,10 @@ interface Props {
   mac: string;
   select: (module: V5Module, tab?: string) => void;
   open: (id: string) => void;
+  embedded?: boolean;
 }
 
-export default function DiagnosePage({ mac, select, open }: Props) {
+export default function DiagnosePage({ mac, select, open, embedded = false }: Props) {
   const caps = useCapabilities();
   const diagCap = capOf(caps, "diagnose");
   const clients = useTelemetrySlice(clientsOf);
@@ -140,15 +141,21 @@ export default function DiagnosePage({ mac, select, open }: Props) {
   const tone = report ? tones[report.overall] : tones.running;
   const StatusIcon = tone.icon;
   const hint = active ? tr("最多需要 30 秒，随时可以取消。") : tr("选一台设备，填入打不开的网址。留空会检查 www.baidu.com。");
-  return <ZtePage title={tr("网络诊断")}>
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 text-[length:var(--u5-fs-base)] text-[var(--u5-ink)] md:mt-5 md:gap-5">
+  const content = (
+    <div className={embedded ? "flex w-full flex-col gap-4 text-[length:var(--u5-fs-base)] text-[var(--u5-ink)]" : "mx-auto flex w-full max-w-[880px] flex-col gap-4 text-[length:var(--u5-fs-base)] text-[var(--u5-ink)] md:mt-5 md:gap-5"}>
       <CapabilityNotice entry={diagCap} />
       <section aria-live="polite" className="flex items-start gap-3 px-1 md:px-0">
         <span className={`mt-0.5 shrink-0 ${active ? "motion-safe:animate-pulse" : ""}`} style={{ color: tone.color }}><StatusIcon size={24} /></span>
         <div className="min-w-0">
-          <h1 className="text-[length:var(--u5-fs-lg)] font-semibold tracking-tight">
-            {report ? tr(report.verdict.title) : active ? tr(active.summary) : tr("网页打不开？")}
-          </h1>
+          {embedded ? (
+            <h3 className="text-[length:var(--u5-fs-md)] font-semibold tracking-tight">
+              {report ? tr(report.verdict.title) : active ? tr(active.summary) : tr("网页打不开？")}
+            </h3>
+          ) : (
+            <h1 className="text-[length:var(--u5-fs-lg)] font-semibold tracking-tight">
+              {report ? tr(report.verdict.title) : active ? tr(active.summary) : tr("网页打不开？")}
+            </h1>
+          )}
           <p className="mt-1 leading-relaxed text-[var(--u5-ink-2)]">{report ? tr(report.verdict.detail) : hint}</p>
           {report && report.verdict.actions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
             {report.verdict.actions.map(a => <button key={a.route} className="u5-btn u5-btn-secondary" onClick={() => follow(a.route)}>
@@ -194,5 +201,6 @@ export default function DiagnosePage({ mac, select, open }: Props) {
         {checks.length > 0 && <Details checks={checks} />}
       </div>
     </div>
-  </ZtePage>;
+  );
+  return embedded ? content : <ZtePage title={tr("网络诊断")}>{content}</ZtePage>;
 }

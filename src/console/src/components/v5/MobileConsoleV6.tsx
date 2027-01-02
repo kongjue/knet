@@ -1,6 +1,6 @@
 import { tr } from "../../i18n/index.ts";
 import {
-  IconBell as Bell, IconChevronRight as ChevronRight, IconContainer, IconCpu, IconGlobe, IconHardDrive, IconRadio, IconSearch as Search, IconLock, IconSettings, IconShield,
+  IconBell as Bell, IconChevronRight as ChevronRight, IconContainer, IconCpu, IconGlobe, IconRadio, IconSearch as Search, IconLock, IconSettings, IconShield,
   IconShieldCheck, IconSpeed, IconTimeMachine, IconTopology, IconWifi, type UIIconProps,
   IconActivity, IconCircleCheck,
 } from "./KubaiIcons";
@@ -44,17 +44,16 @@ export function MobileConsoleV6({ onNavigate }: { onNavigate: (module: V5Module,
   const tiles = rawTiles.filter(allow);
   const rawGroups: Array<[string, Entry[]]> = [
     [tr("网络与安全"), [
-      { module: "diagnose", title: tr("网络诊断"), icon: IconActivity },
       { module: "topology", title: tr("网络拓扑"), icon: IconTopology },
       { module: "policy", title: tr("安全防护"), icon: IconLock },
-      { module: "firewall", title: tr("防火墙"), icon: IconShield },
+      { module: "policy", tab: "firewall", title: tr("防火墙"), icon: IconShield },
       { module: "dns", tab: "filter", title: tr("DNS 与过滤"), value: zte?.adblock ? tr("今日拦截 {0}", zte.adblock.blocked) : undefined, icon: IconShieldCheck },
       { module: "proxy", title: tr("代理"), icon: IconGlobe },
     ]],
     [tr("服务与系统"), [
       { module: "timeline", title: tr("时光机"), icon: IconTimeMachine },
       { module: "plugins", title: tr("插件管理"), value: zte?.plugins ? `${zte.plugins.running}/${zte.plugins.installed}` : undefined, icon: IconContainer },
-      { module: "tools", tab: "system", title: tr("存储与维护"), value: zte?.flash ? tr("剩余 {0}", fmtBytesShort(zte.flash.free)) : undefined, icon: IconHardDrive },
+      { module: "settings", tab: "maintenance", title: tr("诊断与维护"), value: zte?.flash ? tr("剩余 {0}", fmtBytesShort(zte.flash.free)) : undefined, icon: IconActivity },
       { module: "settings", title: tr("面板设置"), icon: IconSettings },
     ]],
   ];

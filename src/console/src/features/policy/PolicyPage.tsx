@@ -5,19 +5,21 @@ import { IconCheck, IconChevronDown, IconSearch } from "../../components/v5/Kuba
 import { OutlineSeg } from "../../components/v5/ConsolePrimitives";
 import type { V5Module } from "../../components/v5/ConsoleShell";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
-import { isAvailable, isSupported, useCapabilities } from "../../engine/capabilities";
+import { isAvailable, isSupported, isTabSupported, useCapabilities } from "../../engine/capabilities";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import type { ClientDevice } from "../../types/network";
 import { Banner, ZtePage } from "../zte/ui";
+import { FirewallPage } from "../firewall/FirewallPage";
 import { gb, policyStore, policySummary, sameMac, stateLabel, stateTone, toneClass, usePolicy, type PolicyDevice, type PolicyStatus } from "./api";
 import { PolicyEditor } from "./PolicyEditor";
 import { PolicyTable } from "./PolicyTable";
 import "./policy.css";
 
 const pickClients = (s: TelemetryState) => ({ clients: s.snap.clients });
-const tabs = [
+const ALL_TABS = [
   { id: "device", label: tr("设备管控") },
   { id: "rules", label: tr("策略总表") },
+  { id: "firewall", label: tr("防火墙") },
 ];
 
 interface Entry {
@@ -248,7 +250,12 @@ export default function PolicyPage({ tab, mac, onSelectTab, select, open, focus 
   focus: (mac: string) => void;
 }) {
   const compact = useCompactLayout();
-  const nav = compact ? <OutlineSeg className="dp-nav" ariaLabel={tr("安全防护")} value={tab} onChange={onSelectTab} options={tabs} /> : null;
+  const caps = useCapabilities();
+  const visibleTabs = ALL_TABS.filter((t) => isTabSupported(caps, "policy", t.id));
+  const nav = compact && visibleTabs.length > 1
+    ? <OutlineSeg className="dp-nav" ariaLabel={tr("安全防护")} value={tab} onChange={onSelectTab} options={visibleTabs} />
+    : null;
+  if (tab === "firewall") return <FirewallPage nav={nav} />;
   if (tab === "rules") return <PolicyTable compact={compact} nav={nav} select={select} open={open} focus={focus} />;
   return <DeviceTab mac={mac} select={select} compact={compact} nav={nav} />;
 }
