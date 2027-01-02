@@ -3319,4 +3319,5 @@ export const EN: Record<string, string> = {
   "查看与安装": "View & install",
   "正在下载校验并安装，请勿关闭页面…": "Downloading, verifying, and installing. Do not close this page…",
   "market 插件市场 商店 下载 安装 扩展 knet-plugin": "market plugin store download install extension knet-plugin",
+  "需要先安装代理插件（KNet Proxy，GPL-3.0）。安装后可让接管名单里的设备按规则分流，选择出口节点，查看实时连接和流量去向。": "Install the proxy plugin (KNet Proxy, GPL-3.0) first to route managed devices by rules, pick exit nodes, and inspect live flows.",
 };

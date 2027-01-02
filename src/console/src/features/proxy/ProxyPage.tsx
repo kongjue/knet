@@ -235,7 +235,7 @@ export function ProxyPage({ tab, onSelectTab, onSelectClient, onOpenPlugins }: P
                       ? tr("代理组件正在启动，请稍候刷新查看状态。")
                       : tr("代理组件当前未运行，可以在这里直接启动，或前往插件管理查看详情。"))
                   : proxyCap?.message ||
-                    tr("需要先安装代理组件（由 ZTEClash 提供，GPL-3.0）。安装后可让接管名单里的设备按规则分流，选择出口节点，查看实时连接和流量去向。")}
+                    tr("需要先安装代理插件（KNet Proxy，GPL-3.0）。安装后可让接管名单里的设备按规则分流，选择出口节点，查看实时连接和流量去向。")}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {installed && provider?.process !== "starting" && (

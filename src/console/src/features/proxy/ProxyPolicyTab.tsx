@@ -491,7 +491,7 @@ export function ProxyPolicyTab({ status, metrics, statusError, metricsError, sco
         </div>
         <div className="u5-mono flex items-center justify-between border-t border-[var(--u5-hairline)] pt-3 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
           <span>
-            {fullData.data?.version ? "v" + fullData.data.version : "ZTEClash"}
+            {fullData.data?.version ? "v" + fullData.data.version : "KNet Proxy"}
             {metrics ? ` / ${bytes(metrics.rss)}` : ""}
           </span>
           <span>{PRESETS[status.rules.preset]?.[0] ?? status.rules.preset}</span>

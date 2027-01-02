@@ -5,7 +5,6 @@ import {
   IconContainer,
   IconExternalLink,
   IconRefresh,
-  IconRoute,
   IconSearch,
 } from "../../components/v5/KubaiIcons";
 import {
@@ -373,8 +372,6 @@ export function PluginMarketTab({
             const official = isOfficialRepo(repo.full_name);
             const isProxy = repo.full_name.trim().toLowerCase() === KNET_PROXY_REPO;
             const local = matchInstalledPlugin(repo.full_name, installed);
-            const Mark = isProxy ? IconRoute : IconContainer;
-            const accent = isProxy ? "#d9467a" : "var(--u5-blue)";
             const updatedText = formatShortDate(repo.updated_at);
             const opening = busy === `release:${repo.full_name}`;
             return (
@@ -383,12 +380,14 @@ export function PluginMarketTab({
                 className="u5-m-card flex flex-col justify-between gap-3.5 p-4 transition hover:border-[var(--u5-border-strong)]"
               >
                 <div className="flex items-start gap-3">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--u5-r-ctrl)]"
-                    style={{ color: accent, background: `color-mix(in srgb, ${accent} 15%, transparent)` }}
-                  >
-                    <Mark size={20} variant="line-duo" />
-                  </span>
+                  {!isProxy && (
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--u5-r-ctrl)]"
+                      style={{ color: "var(--u5-blue)", background: "color-mix(in srgb, var(--u5-blue) 15%, transparent)" }}
+                    >
+                      <IconContainer size={20} variant="line-duo" />
+                    </span>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <h2 className="truncate text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">

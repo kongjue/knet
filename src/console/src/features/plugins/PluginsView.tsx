@@ -46,7 +46,12 @@ type Action = PluginAction;
 type Filter = "all" | "running" | "stopped";
 
 const FALLBACK_BOX_DEPENDENTS = new Set(["ddns", "home-dns", "net-capture"]);
-const nameOf = (p: Plugin) => (p.id === RUNTIME_BOX_ID ? tr("公共组件") : p.manifest.name || p.id);
+const nameOf = (p: Plugin) =>
+  p.id === RUNTIME_BOX_ID
+    ? tr("公共组件")
+    : p.id === PROXY_PLUGIN_ID && (!p.manifest.name || /^zteclash$/i.test(p.manifest.name))
+      ? "KNet Proxy"
+      : p.manifest.name || p.id;
 /** Why the panel offers no start or stop; empty when it does. */
 const fixedReason = (p: Plugin) =>
   p.id === BUILTIN_HIDDEN_ID
@@ -548,7 +553,7 @@ export function PluginsView({
                 onClick={() => setSelected(p.id)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--u5-hover)]"
               >
-                <PluginLogo plugin={p} size={32} />
+                {!isProxy && <PluginLogo plugin={p} size={32} />}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[length:var(--u5-fs-base)] font-semibold text-[var(--u5-ink)]">
@@ -612,7 +617,7 @@ export function PluginsView({
                   <tr key={p.id} onClick={() => setSelected(p.id)} className="cursor-pointer">
                     <td>
                       <div className="flex min-w-0 items-center gap-3">
-                        <PluginLogo plugin={p} size={30} />
+                        {!isProxy && <PluginLogo plugin={p} size={30} />}
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <button
@@ -926,7 +931,7 @@ function PluginDetail({
   return (
     <>
       <ModalHeader
-        icon={<PluginLogo plugin={p} size={34} />}
+        icon={!isProxy ? <PluginLogo plugin={p} size={34} /> : undefined}
         title={nameOf(p)}
         subtitle={<span className="block whitespace-normal [overflow-wrap:anywhere]">{fixed || p.manifest.description}</span>}
         badge={<span className={`u5-badge ${stateTone(p)}`}>{stateText(p)}</span>}
