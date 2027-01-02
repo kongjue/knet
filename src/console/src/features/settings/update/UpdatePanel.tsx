@@ -109,7 +109,7 @@ function fmtDate(iso?: string): string {
   });
 }
 
-export function UpdatePanel() {
+export function UpdatePanel({ showSnapshots = true }: { showSnapshots?: boolean } = {}) {
   const compact = useCompactLayout();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -1003,40 +1003,30 @@ export function UpdatePanel() {
             <Section
               flatFrom="md"
               title={tr("系统更新")}
-              note={tr("统一检查并更新系统基座与控制台界面，更新前自动备份设置。代理等插件请在「插件管理」页独立更新。")}
+              note={
+                activeChannel === "beta"
+                  ? tr("当前接收正式版与测试版（Beta）更新，需手动确认后安装；代理等插件请在「插件管理」页独立更新。")
+                  : tr("默认接收稳定版更新，切回稳定版不会自动降级或重启；代理等插件请在「插件管理」页独立更新。")
+              }
+              actions={
+                compact ? (
+                  <OutlineSeg
+                    ariaLabel={tr("更新渠道")}
+                    value={activeChannel}
+                    onChange={(v) => void handleChannelChange(v)}
+                    options={channelOptions}
+                  />
+                ) : (
+                  <CapsuleSeg
+                    ariaLabel={tr("更新渠道")}
+                    value={activeChannel}
+                    onChange={(v) => void handleChannelChange(v)}
+                    options={channelOptions}
+                  />
+                )
+              }
             >
-              <div className="flex flex-col gap-4 pt-1">
-                {/* Release Channel Selector */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--u5-hairline)] pb-3.5">
-                  <div className="min-w-0">
-                    <div className="text-[length:var(--u5-fs-base)] font-medium text-[var(--u5-ink)]">
-                      {tr("更新渠道")}
-                    </div>
-                    <div className="mt-0.5 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-                      {activeChannel === "beta"
-                        ? tr("当前接收正式版与测试版（Beta）提示，需手动确认才会安装。")
-                        : tr("默认仅接收正式稳定版；切回稳定版不会自动降级，也不会重启。")}
-                    </div>
-                  </div>
-                  <div className="shrink-0">
-                    {compact ? (
-                      <OutlineSeg
-                        ariaLabel={tr("更新渠道")}
-                        value={activeChannel}
-                        onChange={(v) => void handleChannelChange(v)}
-                        options={channelOptions}
-                      />
-                    ) : (
-                      <CapsuleSeg
-                        ariaLabel={tr("更新渠道")}
-                        value={activeChannel}
-                        onChange={(v) => void handleChannelChange(v)}
-                        options={channelOptions}
-                      />
-                    )}
-                  </div>
-                </div>
-
+              <div className="flex flex-col gap-3 pt-1">
                 {/* Channel fallback / ahead-of-stable honest hints */}
                 {plan.channel_fallback && (
                   <Banner tone="warn">
@@ -1304,6 +1294,21 @@ export function UpdatePanel() {
                             {sanitizeBaseText(plan.base.notes)}
                           </div>
                         )}
+
+                        {consoleUi !== null && (
+                          <div className="flex items-center justify-between gap-3 border-t border-[var(--u5-hairline)] pt-2.5">
+                            <span className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+                              {tr("界面异常或无法正常升级时，可使用内置救援页恢复。")}
+                            </span>
+                            <button
+                              type="button"
+                              className="shrink-0 text-[length:var(--u5-fs-xs)] font-medium text-[var(--u5-ink-2)] transition-colors hover:text-[var(--u5-ink)] hover:underline"
+                              onClick={() => setRescueConfirm(true)}
+                            >
+                              {tr("打开救援页")}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1312,7 +1317,7 @@ export function UpdatePanel() {
             </Section>
           )}
 
-          {snapshots !== null && (
+          {showSnapshots && snapshots !== null && (
             <Section
               flatFrom="md"
               title={tr("设置备份")}
@@ -1392,18 +1397,6 @@ export function UpdatePanel() {
                 </div>
               )}
             </Section>
-          )}
-
-          {consoleUi !== null && (
-            <div className="flex items-center justify-end px-1 pt-1 pb-4 md:pb-0">
-              <button
-                type="button"
-                className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)] transition-colors hover:text-[var(--u5-ink-2)] hover:underline"
-                onClick={() => setRescueConfirm(true)}
-              >
-                {tr("打开救援页")}
-              </button>
-            </div>
           )}
         </>
       )}

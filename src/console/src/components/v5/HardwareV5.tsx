@@ -131,7 +131,6 @@ function Ports() {
     ports[0]?.id.toLowerCase() ??
     "eth0";
   const [selected, setSelected] = useState("");
-  const [openPort, setOpenPort] = useState("");
   const [view, setView] = useState<Perspective>("rear");
   const [manual, setManual] = useState(false);
   const temps = past?.temps ?? [];
@@ -386,33 +385,6 @@ function Ports() {
                 </div>
               ) : null,
             )}
-          </div>
-          <div className="flex flex-col gap-2 pt-1">
-            <div className="hw-between"><span>{tr("网口设备分布")}</span></div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {rows.filter((r) => r.role !== "WAN1" && r.role !== "WAN2").map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  disabled={!r.devices.length}
-                  aria-expanded={openPort === r.id}
-                  onClick={() => setOpenPort(openPort === r.id ? "" : r.id)}
-                  className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[var(--u5-r-sm)] border px-2.5 py-2 text-left ${openPort === r.id ? "border-[var(--u5-blue)] bg-[var(--u5-selected)]" : "border-[var(--u5-hairline)] bg-[var(--u5-subtle)] enabled:hover:border-[var(--u5-border-strong)]"}`}
-                >
-                  <b className="shrink-0">{/^eth\d+$/i.test(r.id) ? r.id.replace(/^eth/i, "LAN") : r.id.toUpperCase()}</b>
-                  <span className="min-w-0 flex-1 truncate">{r.lead || tr("空闲")}</span>
-                  {!!r.devices.length && <span className="u5-mono shrink-0">{tr("{0} 台", r.devices.length)}</span>}
-                </button>
-              ))}
-            </div>
-            {rows.find((r) => r.id === openPort)?.devices.map((c) => (
-              <div className="hw-between border-b border-[var(--u5-hairline)] py-1.5 last:border-b-0" key={c.id}>
-                <DeviceIcon mac={c.mac} ip={c.ip} name={c.alias || c.name} size={20} />
-                <b className="flex-1 truncate">{c.alias || c.name}</b>
-                {c.kind === "container" && <span>{tr("容器##单个")}</span>}
-                <span className="u5-mono">{c.ip}</span>
-              </div>
-            ))}
           </div>
         </section>
       </div>

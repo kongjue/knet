@@ -242,7 +242,7 @@ export function ClientDetail({ client: c, tab: requestedTab, onSelectTab, apNode
             )}
             {policySupported && (
               <a className="flex min-h-10 items-center justify-end border-t border-[var(--u5-hairline)] text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-blue)] hover:underline"
-                href={`/policy?tab=device&mac=${encodeURIComponent(c.mac)}`}>{tr("完整管控 →")}</a>
+                href="/policy?tab=rules">{tr("查看策略总表 →")}</a>
             )}
           </div>
         </Panel>

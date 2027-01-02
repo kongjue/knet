@@ -46,7 +46,7 @@ const VALID_TABS: Record<V5Module, readonly string[]> = {
   plugins: ["main"],
   dns: ["filter", "lists", "resolver", "log"],
   speed: ["main"],
-  policy: ["device", "rules", "firewall"],
+  policy: ["rules", "firewall"],
   console: ["main"],
   settings: ["general", "wan", "lan", "login", "ai", "notifications", "maintenance", "about"],
 };
@@ -59,8 +59,9 @@ const DEFAULT_TABS = Object.fromEntries(
 const ROUTE_STORAGE_KEY = "hl-route-v6";
 
 export function normalizeTab(mod: V5Module, rawTab?: string | null): string {
-  // Update moved into About; preserve deep links to ?tab=update.
+  // Update moved into About; Policy merged Device Control into Rules Table.
   if (mod === "settings" && rawTab === "update") return "about";
+  if (mod === "policy" && rawTab === "device") return "rules";
   const allowed = VALID_TABS[mod];
   if (rawTab && allowed.includes(rawTab)) return rawTab;
   return DEFAULT_TABS[mod];

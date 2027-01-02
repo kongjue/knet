@@ -341,7 +341,7 @@ export function ClientListView({
   const sortControl = (
     <span className="relative inline-flex items-center text-[var(--u5-blue)]">
     <select aria-label={tr("终端排序")} value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)}
-      className="cursor-pointer !border-0 !bg-transparent !pl-0 !pr-4 !shadow-none text-[length:var(--u5-fs-sm)] font-medium !text-[var(--u5-blue)] [&>option]:bg-[var(--u5-surface)]">
+      className="cursor-pointer !border-0 !bg-transparent !bg-none !pl-0 !pr-4 !shadow-none text-[length:var(--u5-fs-sm)] font-medium !text-[var(--u5-blue)] [&>option]:bg-[var(--u5-surface)]">
       <option value="traffic">{tr("按今日流量")}</option>
       <option value="rate">{tr("按实时速率")}</option>
       <option value="name">{tr("按名称排序")}</option>

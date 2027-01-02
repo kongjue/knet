@@ -66,7 +66,6 @@ const MODULE_TABS: Record<V5Module, TopTabItem[]> = {
   ],
   speed: [{ id: "main", label: tr("测速") }],
   policy: [
-    { id: "device", label: tr("设备管控") },
     { id: "rules", label: tr("策略总表") },
     { id: "firewall", label: tr("防火墙") },
   ],
@@ -99,7 +98,6 @@ interface ActiveModuleViewProps {
   onSelectClientView: (view: ClientView) => void;
   onCloseClient: () => void;
   onOpenTimeline: (mac?: string) => void;
-  onOpenPolicy: (mac: string) => void;
 }
 
 async function saveAlias(id: string, alias: string): Promise<boolean> {
@@ -121,7 +119,6 @@ const ActiveModuleView = memo(function ActiveModuleView({
   onSelectClientView,
   onCloseClient,
   onOpenTimeline,
-  onOpenPolicy,
 }: ActiveModuleViewProps) {
   switch (route.module) {
     case "overview":
@@ -149,7 +146,6 @@ const ActiveModuleView = memo(function ActiveModuleView({
           onSelectTab={onSelectTab}
           select={onSelectModule}
           open={onOpenClient}
-          focus={onOpenPolicy}
         />
       );
     case "clients":
@@ -204,7 +200,6 @@ export function App() {
   const caps = useCapabilities();
   const [compatDismissed, setCompatDismissed] = useState(false);
   const { route, routeKey, navigate, selectModule, selectTab, openClient, selectClientView, closeClient, openTimeline } = useRouter();
-  const openPolicy = useCallback((mac: string) => navigate({ module: "policy", tab: "device", policyMac: mac }), [navigate]);
   const selectBuiltin = useCallback((id: string | null) => navigate({ module: "plugins", builtin: id ?? undefined }, { replace: true }), [navigate]);
   const { liveReady, liveOffline, live, pausedForSpeed, freshness } = useTelemetryControl();
 
@@ -421,7 +416,6 @@ export function App() {
                     onSelectClientView={selectClientView}
                     onCloseClient={closeClient}
                     onOpenTimeline={openTimeline}
-                    onOpenPolicy={openPolicy}
                   />
                 </div>
               </Suspense>

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { tr } from "../../i18n";
 import { zte } from "../../engine/zteApi";
-import { capOf, isSupported, useCapabilities } from "../../engine/capabilities";
+import { capOf, isAnySupported, isSupported, useCapabilities } from "../../engine/capabilities";
 import { Button } from "../../components/ui/Primitives";
-import { IconChevronRight, IconSearch } from "../../components/v5/KubaiIcons";
-import { CapsuleSeg } from "../../components/v5/ConsolePrimitives";
+import { IconChevronRight, IconPlus, IconSearch } from "../../components/v5/KubaiIcons";
+import { CapsuleSeg, CenteredModal, ModalHeader } from "../../components/v5/ConsolePrimitives";
 import type { V5Module } from "../../components/v5/ConsoleShell";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { Banner, Empty, ZtePage } from "../zte/ui";
 import { clock, gb, policyStore, sameMac, scheduleText, speed, toneClass, usePolicy } from "./api";
+import { PolicyEditor } from "./PolicyEditor";
 import "./policy.css";
 
 type Fields = Record<string, string | undefined>;
@@ -49,17 +50,19 @@ interface Row {
 
 const pickClients = (s: TelemetryState) => ({ clients: s.snap.clients });
 
-/** Read-only list of every rule that limits or opens something, each a link to where it is managed. */
-export function PolicyTable({ compact, nav, select, open, focus }: {
+/** Global summary of every active restriction or port-open rule, with quick modal to add device controls. */
+export function PolicyTable({ compact, nav, select, open, initialMac = "" }: {
   compact: boolean;
   nav: ReactNode;
   select: (mod: V5Module, tab?: string, builtin?: string) => void;
   open: (clientId: string) => void;
-  focus: (mac: string) => void;
+  initialMac?: string;
 }) {
   const caps = useCapabilities();
   const firewallSupported = isSupported(caps, "firewall");
   const filterSupported = isSupported(caps, "device_filter");
+  const alertsSupported = isSupported(caps, "home_alerts");
+  const devicePolicySupported = isAnySupported(caps, ["device_rate", "device_schedule", "device_quota"]);
   const rateCap = capOf(caps, "device_rate");
   const { clients } = useTelemetrySlice(pickClients, shallowEqual);
   const { status, failed, ratesBusy } = usePolicy();
@@ -68,6 +71,13 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
   const [bypass, setBypass] = useState<Array<{ mac: string; until?: number }>>([]);
   const [filter, setFilter] = useState<Kind | "all">("all");
   const [query, setQuery] = useState("");
+  const [editorMac, setEditorMac] = useState<string | null>(initialMac ? initialMac.toUpperCase() : null);
+  const controllableClients = useMemo(() => {
+    const hidden = new Set((status?.protected ?? []).map((m) => m.toLowerCase()));
+    return clients
+      .filter((c) => c.mac && !hidden.has(c.mac.toLowerCase()))
+      .sort((a, b) => Number(b.online) - Number(a.online) || (a.alias || a.name).localeCompare(b.alias || b.name, "zh-CN"));
+  }, [clients, status?.protected]);
   useEffect(() => {
     const ctl = new AbortController();
     if (firewallSupported) {
@@ -105,6 +115,7 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
     const openClient = (mac?: string, ip?: string) => () => {
       const c = client(mac, ip);
       if (c) open(c.id);
+      else if (mac) setEditorMac(mac.toUpperCase());
     };
     const out: Row[] = [];
     for (const d of status?.devices ?? []) {
@@ -115,7 +126,7 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
           id: `rate-${d.mac}`, kind: "rate", name: tr("{0} 限速", name), target,
           action: `↑ ${speed(d.rate.up_mbps)} / ↓ ${speed(d.rate.down_mbps)}`,
           status: d.rate.source === "stock" ? tr("原厂页面设置") : tr("生效中"), tone: d.rate.source === "stock" ? "muted" : "ok",
-          go: () => focus(d.mac),
+          go: openClient(d.mac),
         });
       }
       if (d.schedule?.enabled) {
@@ -123,7 +134,7 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
         out.push({
           id: `sched-${d.mac}`, kind: "schedule", name: tr("{0} 定时断网", name), target, action: scheduleText(d.schedule),
           status: !status?.clock_ok ? tr("时间未校准") : on ? tr("断网中") : d.state === "override" ? tr("放行中") : tr("已启用"),
-          tone: !status?.clock_ok ? "warn" : on ? "warn" : "ok", go: () => focus(d.mac),
+          tone: !status?.clock_ok ? "warn" : on ? "warn" : "ok", go: openClient(d.mac),
         });
       }
       if (d.quota_gb) {
@@ -132,7 +143,7 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
           id: `quota-${d.mac}`, kind: "quota", name: tr("{0} 流量配额", name), target,
           action: tr("每日 {0} GB，用完断网到次日 0 点", d.quota_gb),
           status: d.state === "quota" ? tr("已用完") : used, tone: d.state === "quota" ? "warn" : d.usage?.known ? "ok" : "muted",
-          go: () => focus(d.mac),
+          go: openClient(d.mac),
         });
       }
       if (d.paused || d.pause_until) {
@@ -177,7 +188,7 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
       });
     }
     return out;
-  }, [status, fw, suffix, bypass, clients, focus, open, select]);
+  }, [status, fw, suffix, bypass, clients, open, select]);
 
   const kinds = (Object.keys(KIND_LABEL) as Kind[]).filter((k) => rows.some((r) => r.kind === k));
   const q = query.trim().toLowerCase();
@@ -212,6 +223,16 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
             <IconSearch size={14} />
             <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("搜索策略、设备或地址")} aria-label={tr("搜索策略")} />
           </div>
+          {devicePolicySupported && controllableClients.length > 0 && (
+            <Button
+              variant="primary"
+              className={compact ? "w-full justify-center" : "ml-auto shrink-0"}
+              onClick={() => setEditorMac(controllableClients[0].mac.toUpperCase())}
+            >
+              <IconPlus size={14} />
+              <span>{tr("新增设备管控")}</span>
+            </Button>
+          )}
         </div>
         {ratesHint}
         {!shown.length ? (
@@ -261,7 +282,54 @@ export function PolicyTable({ compact, nav, select, open, focus }: {
             </table>
           </div>
         )}
+        {alertsSupported && (
+          <div className="pt-1">
+            <button
+              type="button"
+              className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)] hover:text-[var(--u5-blue)]"
+              onClick={() => select("settings", "notifications")}
+            >
+              {tr("新设备和私有地址提醒，去通知设置 →")}
+            </button>
+          </div>
+        )}
       </div>
+      <CenteredModal open={editorMac !== null} onClose={() => setEditorMac(null)} maxWidth={560}>
+        {editorMac !== null && (() => {
+          const picked = controllableClients.find((c) => sameMac(c.mac, editorMac)) ?? controllableClients[0];
+          const pickedMac = picked?.mac ?? editorMac;
+          const pickedName = picked ? picked.alias || picked.name : editorMac;
+          return (
+            <>
+              <ModalHeader
+                title={tr("设备管控")}
+                subtitle={tr("设置单台设备的上下行限速、定时断网与每日流量配额")}
+                onClose={() => setEditorMac(null)}
+              />
+              <div className="flex max-h-[min(640px,72vh)] flex-col gap-4 overflow-y-auto px-5 pb-5">
+                {controllableClients.length > 0 && (
+                  <label className="flex flex-col gap-1.5 text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink-2)]">
+                    <span>{tr("选择终端")}</span>
+                    <select
+                      aria-label={tr("选择管控终端")}
+                      className="u5-input"
+                      value={pickedMac.toUpperCase()}
+                      onChange={(e) => setEditorMac(e.target.value)}
+                    >
+                      {controllableClients.map((c) => (
+                        <option key={c.mac} value={c.mac.toUpperCase()}>
+                          {c.alias || c.name}{c.ip ? ` · ${c.ip}` : ""}{c.online ? "" : ` · ${tr("离线")}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <PolicyEditor key={pickedMac} mac={pickedMac} name={pickedName} />
+              </div>
+            </>
+          );
+        })()}
+      </CenteredModal>
     </ZtePage>
   );
 }

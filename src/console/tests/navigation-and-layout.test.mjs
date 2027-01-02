@@ -94,7 +94,7 @@ test("Settings hosts AI Assistant, Maintenance, About+Update, and collapsed Lice
   // Update merged into About; no standalone update section
   assert.doesNotMatch(settings, /id:\s*"update"/);
   assert.doesNotMatch(settings, /activeSection === "update"/);
-  assert.match(settings, /activeSection === "about"[\s\S]*<UpdatePanel \/>/);
+  assert.match(settings, /activeSection === "about"[\s\S]*<UpdatePanel\b/);
 
   // Licenses & Attributions collapsed by default
   assert.match(settings, /useState\(false\)/);
@@ -104,4 +104,18 @@ test("Settings hosts AI Assistant, Maintenance, About+Update, and collapsed Lice
   // FirewallPage embeds IPv6 suffix allow & Security check directly
   assert.match(firewall, /<IPv6Panel/);
   assert.match(firewall, /<SecurityPanel/);
+  assert.match(settings, /<UpdatePanel showSnapshots=\{false\} \/>/);
+});
+
+test("Hardware omits port device distribution, Clients sort has single chevron, and Policy has no duplicate device tab", () => {
+  const hardware = fs.readFileSync(path.join(ROOT, "src/components/v5/HardwareV5.tsx"), "utf8");
+  const clientsList = fs.readFileSync(path.join(ROOT, "src/features/clients/ClientListView.tsx"), "utf8");
+  const policyPage = fs.readFileSync(path.join(ROOT, "src/features/policy/PolicyPage.tsx"), "utf8");
+  const clientDetail = fs.readFileSync(path.join(ROOT, "src/features/clients/ClientDetail.tsx"), "utf8");
+
+  assert.doesNotMatch(hardware, /网口设备分布/);
+  assert.match(clientsList, /aria-label=\{tr\("终端排序"\)\}[\s\S]{0,220}!bg-none/);
+  assert.doesNotMatch(policyPage, /id:\s*"device"/);
+  assert.equal(normalizeTab("policy", "device"), "rules");
+  assert.match(clientDetail, /查看策略总表 →/);
 });

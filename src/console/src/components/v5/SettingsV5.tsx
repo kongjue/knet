@@ -12,7 +12,7 @@ import { DoctorPanel, VendorsPanel } from "../../features/plugins/builtin/InfoPa
 import { useAIStatus, useDoctorCheck, useVendorsStatus } from "../../features/plugins/builtin/useBuiltins";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LanguageSetting } from "../../features/settings/LanguageSetting";
-import { Banner, Section, SettingRow, Tile, useAction } from "../../features/zte/ui";
+import { Banner, Section, SettingRow, useAction } from "../../features/zte/ui";
 import { ZteError, zte } from "../../engine/zteApi.ts";
 import { baseDisplayVersion, baseUpstreamVersion, isSupported, isTabSupported, useCapabilities } from "../../engine/capabilities";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
@@ -290,25 +290,59 @@ export function SettingsV5({
         )}
         {activeSection === "about" && (
           <>
-            <Section flatFrom="md" title={tr("关于")}>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3">
-                <Tile label={tr("路由器")} value={<span className="font-sans">{router.model || "—"}</span>} />
-                <Tile label={tr("基座版本")} value={baseVersionLabel || "—"} />
-                <Tile label={tr("已运行")} value={router.uptimeSec ? fmtUptimeZh(router.uptimeSec) : "—"} />
+            <section className="rounded-[var(--u5-r-panel)] border border-[var(--u5-hairline)] bg-[var(--u5-subtle)]/45 p-4 md:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--u5-r-ctrl)] bg-[var(--u5-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none">
+                    <KNetMark size={22} decorative />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[length:var(--u5-fs-md)] font-semibold tracking-[-0.015em] text-[var(--u5-ink)]">
+                        {PRODUCT_NAME}
+                      </span>
+                      {baseVersion && (
+                        <span className="u5-mono u5-badge bg-[var(--u5-surface)] text-[var(--u5-ink-2)]">
+                          {baseVersion.startsWith("v") ? baseVersion : `v${baseVersion}`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+                      {router.model || tr("KNet 路由器")}
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="flex flex-col">
-                <SettingRow label={tr("控制台")}>
-                  <span className="inline-flex items-center gap-2 text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink)]">
-                    <KNetMark size={18} decorative />
-                    <span>{PRODUCT_NAME}</span>
-                  </span>
-                </SettingRow>
-                <SettingRow label={tr("系统内核")}><span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">{router.kernelVersion || "—"}</span></SettingRow>
-              </div>
-            </Section>
-            <UpdatePanel />
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-[var(--u5-hairline)] pt-3.5 sm:grid-cols-4">
+                <div className="min-w-0">
+                  <dt className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("路由器")}</dt>
+                  <dd className="mt-0.5 truncate text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink)]">
+                    {router.model || "—"}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("当前版本")}</dt>
+                  <dd className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink)]">
+                    {baseVersion || router.osVersion || "—"}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("连续运行")}</dt>
+                  <dd className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink)]">
+                    {router.uptimeSec ? fmtUptimeZh(router.uptimeSec) : "—"}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">{tr("系统内核")}</dt>
+                  <dd className="u5-mono mt-0.5 truncate text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-ink)]" title={router.kernelVersion || undefined}>
+                    {router.kernelVersion || "—"}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+            <UpdatePanel showSnapshots={false} />
             {(powerCaps.service_restart || powerCaps.system_reboot) && (
-              <Section flatFrom="md" title={tr("重启与维护")} note={tr("重启前会自动保存当前状态与流量数据，避免异常断电导致丢数。")}>
+              <Section flatFrom="md" title={tr("重启与电源")} note={tr("重启前会自动保存当前状态与流量数据，避免异常断电导致丢数。")}>
                 <div className="flex flex-col">
                   {powerCaps.service_restart && (
                     <SettingRow label={tr("重启面板服务")} note={tr("仅重载 KNet 后台服务，普通上网不断，约 2–5 秒恢复")}>
