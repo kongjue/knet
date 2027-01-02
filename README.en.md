@@ -198,11 +198,11 @@ Router stock firmware (kept intact)
 
 | Part | Repository | Role & requirement | Depends on & version | License |
 | --- | --- | --- | --- | --- |
-| **Base** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service & rescue page; installed via `companion/` toolbox | Nebula MAX; version **0.9.0-alpha.1** | GPL-3.0 |
-| **Console** | [src/console](src/console/README.en.md) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | Pairs with **KNet base 0.9.x**; version **0.9.0-alpha.1** | MIT |
-| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: managed inside KNet Console | Pairs with **KNet base** (ARM64, pending verification); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
+| **KNet System (Base + Built-in Console)** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service, pre-gzipped built-in console UI & `/ui/rescue` fallback; installed via `companion/` toolbox | Nebula MAX; current Beta **0.9.0-beta.2** (Stable `0.8.3`) | GPL-3.0 / MIT (`src/console`) |
+| **Console Source** | [src/console](src/console/README.en.md) | Merged into this monorepo and embedded into the single `zteplus.xz` image since `v0.9.0` | Versioned together with base: **0.9.0-beta.2** | MIT |
+| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: installed and updated independently on the Plugins page | Pairs with **KNet base** (ARM64); version **1.1.1** (package ID `zteclash`) | GPL-3.0-only |
 
-See [candidate builds](docs/MONOREPO.md) for independent component versions.
+See [release & single-binary guide](docs/RELEASE.md) and [monorepo notes](docs/MONOREPO.md).
 
 ---
 

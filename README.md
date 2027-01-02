@@ -198,11 +198,11 @@ KNet 装在路由器的扩展分区，可以卸载。安装前，工具箱会备
 
 | 部分 | 仓库 | 定位与必要性 | 依赖与配套版本 | 许可 |
 | --- | --- | --- | --- | --- |
-| **基座** | [kongjue/knet](https://github.com/kongjue/knet)（**当前仓库**） | **必需**：底层服务与救援页，用 `companion/` 工具箱安装 | 星云 MAX；版本 **0.9.0-alpha.1** | GPL-3.0 |
-| **控制台（面板）** | [src/console](src/console) | **配套必需（日常使用）**：不装则只有救援页，不能脱离基座单独安装 | 搭配 **KNet 基座 0.9.x**；版本 **0.9.0-alpha.1** | MIT |
-| **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：在控制台里管理规则与出口 | 搭配 **KNet 基座**（ARM64，待验证）；版本 **1.0.5**（包内编号 `zteclash`） | GPL-3.0-only |
+| **KNet 系统（基座 + 内置控制台）** | [kongjue/knet](https://github.com/kongjue/knet)（**当前仓库**） | **必需**：底层服务、预压缩内置管理面板与 `/ui/rescue` 救援页，用 `companion/` 工具箱安装 | 星云 MAX；当前测试版 **0.9.0-beta.2**（稳定版 `0.8.3`） | GPL-3.0 / MIT（`src/console`） |
+| **控制台源码目录** | [src/console](src/console) | 已随 `v0.9.0` 合并入本仓并预压缩内嵌进单一 `zteplus.xz`，安装即用 | 与基座同仓同版；版本 **0.9.0-beta.2** | MIT |
+| **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：在「插件管理」页独立安装与更新 | 搭配 **KNet 基座**（ARM64）；版本 **1.1.1**（包内编号 `zteclash`） | GPL-3.0-only |
 
-组件可独立更新，详见[候选构建与整合记录](docs/MONOREPO.md)。
+安装与单二进制构建详见[发布说明](docs/RELEASE.md)与[整合记录](docs/MONOREPO.md)。
 
 ---
 
