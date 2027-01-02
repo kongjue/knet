@@ -15,6 +15,7 @@ import (
 	"zteplus/internal/model"
 	"zteplus/internal/rpkg"
 	"zteplus/internal/rpkghost"
+	"zteplus/web"
 )
 
 type marketUpdater interface {
@@ -46,7 +47,17 @@ func recordPluginUpdateMeta(b marketUpdater, t rpkghost.UpdateTarget, meta rpkgh
 }
 
 func sortUpdateTargets(targets []rpkghost.UpdateTarget) []rpkghost.UpdateTarget {
-	out := append([]rpkghost.UpdateTarget(nil), targets...)
+	embedded := web.HasEmbeddedConsole()
+	out := make([]rpkghost.UpdateTarget, 0, len(targets))
+	for _, t := range targets {
+		if embedded {
+			id := strings.ToLower(strings.TrimSpace(t.ID))
+			if id == "knet-console" || id == "homelab-ui" {
+				continue
+			}
+		}
+		out = append(out, t)
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].IsRuntime != out[j].IsRuntime {
 			return out[i].IsRuntime

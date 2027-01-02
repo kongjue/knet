@@ -189,7 +189,7 @@ func (b *Backend) PreviewUpdate(_ context.Context, req server.UpdatePreviewReque
 		if len(req.Data) == 0 {
 			return server.UpdatePreview{}, errors.New("请选择非空的 zteplus.xz 升级包")
 		}
-		if len(req.Data) > 5<<20 {
+		if len(req.Data) > 8<<20 {
 			return server.UpdatePreview{}, errors.New("升级包超过 5 MiB 限制")
 		}
 		sha = util.SHA256Hex(req.Data)

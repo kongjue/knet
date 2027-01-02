@@ -264,13 +264,14 @@ export function UpdatePanel() {
     (o) => o.compatible && !o.confirmed,
   );
 
+  const isEmbeddedUi = Boolean(plan.ui.embedded || consoleUi?.embedded || consoleUi?.active?.embedded);
   const currentBaseVersion = plan.base.current_version || core?.product_version || core?.version || "";
   const currentUiVersion = trialUiOption
     ? trialUiOption.version
     : consoleUi?.active?.version || plan.ui.current_version || uiItem?.manifest.version || "";
 
   const coreHasSource = hasCoreUpdateSource(core);
-  const uiHasSource = hasPluginUpdateSource(uiItem);
+  const uiHasSource = !isEmbeddedUi && hasPluginUpdateSource(uiItem);
   const anySourceConfigured = coreHasSource || uiHasSource;
 
   const updatePlan = plan.update_plan;
@@ -1076,9 +1077,19 @@ export function UpdatePanel() {
                             : mainStatusText()}
                       </div>
                       <div className="u5-mono mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
-                        <span>{tr("基座 {0}", formatVersion(currentBaseVersion))}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{tr("界面 {0}", formatVersion(currentUiVersion))}</span>
+                        {isEmbeddedUi ? (
+                          <>
+                            <span>{tr("系统 {0}", formatVersion(currentBaseVersion))}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{tr("界面已内置")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{tr("基座 {0}", formatVersion(currentBaseVersion))}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{tr("界面 {0}", formatVersion(currentUiVersion))}</span>
+                          </>
+                        )}
                         {runningPrerelease && (
                           <span className="u5-badge bg-[var(--u5-warn-soft)] text-[var(--u5-warn)]">
                             {tr("测试版")}
@@ -1254,21 +1265,23 @@ export function UpdatePanel() {
                               </span>
                             </div>
                             <div className="mt-1 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">
-                              {plan.ui.has_update && plan.ui.latest_version
-                                ? tr(
-                                    "可更新至 {0}{1}",
-                                    formatVersion(plan.ui.latest_version),
-                                    plan.ui.latest_is_prerelease ? tr("（测试版）") : "",
-                                  )
-                                : plan.ui.latest_version && (plan.ui.comparison ?? 0) < 0
-                                  ? tr("当前高于渠道最新 {0}（不降级）", formatVersion(plan.ui.latest_version))
-                                  : uiItem?.update_status === "current"
-                                    ? tr("当前渠道最新")
-                                    : uiItem?.update_status === "no_release"
-                                      ? tr("当前渠道暂无发布")
-                                      : tr("未检查")}
+                              {isEmbeddedUi
+                                ? tr("已随系统内置，与基座同步更新与回退")
+                                : plan.ui.has_update && plan.ui.latest_version
+                                  ? tr(
+                                      "可更新至 {0}{1}",
+                                      formatVersion(plan.ui.latest_version),
+                                      plan.ui.latest_is_prerelease ? tr("（测试版）") : "",
+                                    )
+                                  : plan.ui.latest_version && (plan.ui.comparison ?? 0) < 0
+                                    ? tr("当前高于渠道最新 {0}（不降级）", formatVersion(plan.ui.latest_version))
+                                    : uiItem?.update_status === "current"
+                                      ? tr("当前渠道最新")
+                                      : uiItem?.update_status === "no_release"
+                                        ? tr("当前渠道暂无发布")
+                                        : tr("未检查")}
                             </div>
-                            {uiItem?.rollback_available && (
+                            {!isEmbeddedUi && uiItem?.rollback_available && (
                               <div className="mt-2">
                                 <button
                                   type="button"

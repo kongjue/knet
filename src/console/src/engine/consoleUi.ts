@@ -9,6 +9,7 @@ export interface ConsoleUiActive {
   id: string;
   version: string;
   revision: number;
+  embedded?: boolean;
 }
 
 export interface ConsoleUiOption {
@@ -47,6 +48,7 @@ export interface ConsoleUiFallback {
 }
 
 export interface ConsoleUiState {
+  embedded?: boolean;
   active: ConsoleUiActive | null;
   options: ConsoleUiOption[];
   trial?: ConsoleUiTrial;

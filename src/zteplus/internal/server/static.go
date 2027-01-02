@@ -45,27 +45,37 @@ func (s *Server) handleSPA(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if original && ok && p != "rescue.js" {
-		name, data, reason := s.consoleUI.file(b, w, r, p)
-		if reason == "not_modified" {
-			return
+	if original && p != "rescue.js" {
+		rescueRequested := false
+		if cookie, e := r.Cookie(rescueCookie); e == nil && cookie.Value == "1" {
+			rescueRequested = true
 		}
-		if reason == "unknown" {
-			http.NotFound(w, r)
-			return
-		}
-		if data != nil {
-			w.Header().Set("Content-Type", contentType(name))
-			switch {
-			case strings.HasPrefix(name, "assets/"):
-				w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-			case name == "index.html" || name == "sw.js":
-				w.Header().Set("Cache-Control", "no-store")
-			default:
-				w.Header().Set("Cache-Control", "no-cache")
+		if !safe && !rescueRequested && web.HasEmbeddedConsole() {
+			if web.ServeConsoleFile(w, r, p) {
+				return
 			}
-			http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
-			return
+		} else if ok {
+			name, data, reason := s.consoleUI.file(b, w, r, p)
+			if reason == "not_modified" {
+				return
+			}
+			if reason == "unknown" {
+				http.NotFound(w, r)
+				return
+			}
+			if data != nil {
+				w.Header().Set("Content-Type", contentType(name))
+				switch {
+				case strings.HasPrefix(name, "assets/"):
+					w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+				case name == "index.html" || name == "sw.js":
+					w.Header().Set("Cache-Control", "no-store")
+				default:
+					w.Header().Set("Cache-Control", "no-cache")
+				}
+				http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+				return
+			}
 		}
 	}
 	if original && p == "sw.js" {

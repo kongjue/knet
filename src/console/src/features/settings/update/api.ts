@@ -30,7 +30,7 @@ export {
 };
 
 /** Hard compressed upload ceiling enforced by internal/server/selfupdate.go. */
-export const MAX_CORE_PACKAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_CORE_PACKAGE_BYTES = 8 * 1024 * 1024;
 /** Internal flash upload ceiling enforced by internal/rpkg/manifest.go. */
 export const MAX_RPKG_INTERNAL_BYTES = 32 * 1024 * 1024;
 /** USB storage upload ceiling enforced by internal/rpkghost/types.go. */
@@ -360,6 +360,7 @@ export interface SystemUpdateTx {
 
 export interface SystemComponentStatus {
   installed: boolean;
+  embedded?: boolean;
   id?: string;
   current_version?: string;
   current_build?: string;
@@ -781,17 +782,22 @@ export function buildFallbackSystemPlan(
       channel_fallback: core?.channel_fallback,
     },
     ui: {
-      installed: Boolean(uiItem || consoleUi?.active),
+      installed: Boolean(consoleUi?.embedded || uiItem || consoleUi?.active),
+      embedded: Boolean(consoleUi?.embedded || consoleUi?.active?.embedded),
       id: uiItem?.id || consoleUi?.active?.id || "knet-console",
       current_version: uiCur,
       is_prerelease: isPrereleaseLabel(uiCur),
-      latest_version: uiItem?.latest_version,
-      latest_is_prerelease: uiItem?.latest_is_prerelease ?? isPrereleaseLabel(uiItem?.latest_version),
-      has_update: uiHasUpdate,
-      comparison: uiItem?.update_comparison ?? 0,
-      check_state: uiItem?.update_status,
-      backup_available: Boolean(uiItem?.rollback_available),
-      backup_version: uiItem?.previous_version,
+      latest_version: consoleUi?.embedded ? undefined : uiItem?.latest_version,
+      latest_is_prerelease: consoleUi?.embedded
+        ? false
+        : (uiItem?.latest_is_prerelease ?? isPrereleaseLabel(uiItem?.latest_version)),
+      has_update: consoleUi?.embedded ? false : uiHasUpdate,
+      comparison: consoleUi?.embedded ? 0 : (uiItem?.update_comparison ?? 0),
+      check_state: consoleUi?.embedded ? "embedded" : uiItem?.update_status,
+      backup_available: consoleUi?.embedded ? Boolean(core?.backup?.exists) : Boolean(uiItem?.rollback_available),
+      backup_version: consoleUi?.embedded
+        ? (core?.backup?.product_version || core?.backup?.version)
+        : uiItem?.previous_version,
       trial_active: Boolean(consoleUi?.trial),
       trial_expires_at: consoleUi?.trial?.expires_at,
       unconfirmed_version: consoleUi?.options?.find((o) => o.compatible && !o.confirmed)?.version,
@@ -1007,7 +1013,7 @@ export function validateLocalFile(target: "core" | "ui" | "proxy", file: File, u
       return tr("文件格式不对：基座安装包应为 .xz 文件。");
     }
     if (file.size > MAX_CORE_PACKAGE_BYTES) {
-      return tr("基座安装包超过 5 MB 限制（当前 {0}），请确认选对了文件。", fmtBytesShort(file.size));
+      return tr("基座安装包超过 8 MB 限制（当前 {0}），请确认选对了文件。", fmtBytesShort(file.size));
     }
     return null;
   }

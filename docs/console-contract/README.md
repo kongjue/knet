@@ -151,3 +151,10 @@
 ## 端口趋势的当前采样
 
 `GET /api/v1/metrics?history=1&open_bucket=1` 在每个端口的 history 末尾附加当前五分钟窗口的临时平均速率，示例见 [metrics.example.json](metrics.example.json)。时间为窗口首次采样时间，速率按累计字节和实际采样时长计算。没有有效增量或时长不足时省略。每次刷新替换序列，避免重复累加。仅传 history=1 仍只返回已结算点。旧基座可忽略新参数，WAN 历史不变。
+
+## 单二进制内置面板（`embed_console`）
+
+- 当基座以 `-tags embed_console` 构建时，管理面板经预 gzip 压缩（`src/zteplus/web/console_dist/*.gz`）直接随基座二进制内置；客户端支持 `Accept-Encoding: gzip` 时零拷贝直出压缩流，不支持时自动解压返回。
+- 首次启动访问 `/` 即直接进入完整 KNet 管理面板，无需再单独安装 `knet-console.kpkg`；访问 `/ui/rescue` 或进入安全模式时仍回退至内置 28 KiB 救援页，访问 `/ui/default` 返回完整面板。
+- `GET /api/v1/console-ui` 返回 `embedded: true` 与 `active.embedded: true`；`GET /api/v1/system/update/plan` 返回 `ui.embedded: true`，在线更新与「恢复上一版」均按单包 `zteplus.xz`（压缩上限 8 MiB）原子同步基座与内置界面。
+- `POST /api/v1/system/update/inspect-package?scope=system` 在内置模式下拒绝单独上传旧版 `knet-console.kpkg` 并提示直接上传 `zteplus.xz`；后台插件市场检查自动跳过遗留的 `knet-console` / `homelab-ui`，代理插件 `zteclash` 仍在插件页独立管理。

@@ -16,6 +16,7 @@ import (
 	"zteplus/internal/model"
 	"zteplus/internal/rpkg"
 	"zteplus/internal/rpkghost"
+	"zteplus/web"
 )
 
 var (
@@ -110,6 +111,7 @@ type SystemUpdateTxRequest struct {
 // SystemComponentStatus describes one system component (base or console_ui).
 type SystemComponentStatus struct {
 	Installed          bool   `json:"installed"`
+	Embedded           bool   `json:"embedded,omitempty"`
 	ID                 string `json:"id,omitempty"`
 	CurrentVersion     string `json:"current_version,omitempty"`
 	CurrentBuild       string `json:"current_build,omitempty"`
@@ -380,8 +382,23 @@ func (s *Server) buildSystemUpdatePlan(r *http.Request) SystemUpdatePlan {
 		ChannelFallback:    core.ChannelFallback,
 	}
 
+	embeddedMeta, embeddedConsole := web.EmbeddedConsoleMeta()
 	uiComp := SystemComponentStatus{Installed: uiItem != nil}
-	if uiItem != nil {
+	if embeddedConsole {
+		uiComp = SystemComponentStatus{
+			Installed:       true,
+			Embedded:        true,
+			ID:              embeddedMeta.ID,
+			CurrentVersion:  embeddedMeta.Version,
+			IsPrerelease:    rpkghost.IsPrereleaseVersion(embeddedMeta.Version),
+			HasUpdate:       false,
+			CheckState:      "embedded",
+			BackupAvailable: baseComp.BackupAvailable,
+			BackupVersion:   baseComp.BackupVersion,
+		}
+		trialActive = false
+		fallbackMsg = ""
+	} else if uiItem != nil {
 		curUI := activeUIVer
 		if curUI == "" {
 			curUI = uiItem.Manifest.Version
@@ -461,6 +478,27 @@ func (s *Server) buildSystemUpdatePlan(r *http.Request) SystemUpdatePlan {
 
 	// Build trusted rollback plan strictly from actual transaction + verified live backups.
 	rollback := SystemRollbackPlan{}
+	if embeddedConsole {
+		if baseComp.BackupAvailable {
+			rollback.Available = true
+			rollback.Components = []string{"base"}
+			rollback.RequiresRestart = true
+			rollback.BaseTargetVersion = baseComp.BackupVersion
+			rollback.Reason = "按上一版系统备份恢复（含基座与内置界面）"
+			rollback.RestartNotice = "恢复期间后台会重启，代理会停约 1 分钟，普通上网不断。"
+		}
+		return SystemUpdatePlan{
+			Channel:           channel,
+			AvailableChannels: availChannels,
+			ChannelFallback:   channelFallback,
+			ChannelMessage:    channelMsg,
+			Base:              baseComp,
+			UI:                uiComp,
+			UpdatePlan:        actionPlan,
+			RollbackPlan:      rollback,
+			Transaction:       tx,
+		}
+	}
 	applied := normalizeComponentList(tx.Applied)
 	var rbComps []string
 	if legacyBatch(tx) || tx.Phase == "unavailable" {
@@ -772,7 +810,7 @@ func (s *Server) handleSystemPackageInspect(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if pkgSize > MaxSelfUpdatePackageBytes {
-			writeError(w, http.StatusBadRequest, "invalid_package", "系统基座安装包超过 5 MiB 限制")
+			writeError(w, http.StatusBadRequest, "invalid_package", fmt.Sprintf("系统安装包超过 %d MiB 限制", MaxSelfUpdatePackageBytes>>20))
 			return
 		}
 		if _, err := tmp.Seek(0, io.SeekStart); err != nil {
@@ -802,10 +840,14 @@ func (s *Server) handleSystemPackageInspect(w http.ResponseWriter, r *http.Reque
 		if targetVer == "" {
 			targetVer = preview.Version
 		}
+		baseDisplayName := "系统基座"
+		if web.HasEmbeddedConsole() {
+			baseDisplayName = "KNet 系统安装包（含基座与内置界面）"
+		}
 		writeJSON(w, http.StatusOK, SystemPackageInspect{
 			Kind:             "base",
 			DetectedFormat:   "xz_elf",
-			DisplayName:      "系统基座",
+			DisplayName:      baseDisplayName,
 			PackageID:        "knet-base",
 			AlreadyInstalled: true,
 			CurrentVersion:   curVer,
@@ -868,6 +910,29 @@ func (s *Server) handleSystemPackageInspect(w http.ResponseWriter, r *http.Reque
 		if isSystemConsoleManifest(rep.Manifest) {
 			if scope == "plugin" {
 				writeError(w, http.StatusConflict, "wrong_target", "这是系统界面安装包，不能在插件页安装。请前往「设置 → 系统更新」页安装。")
+				return
+			}
+			if web.HasEmbeddedConsole() {
+				rep.Checks = append(rep.Checks, rpkg.Check{
+					ID:      "embedded_console",
+					Status:  "blocked",
+					Message: "当前系统已内置管理界面，请直接上传新版系统安装包（zteplus.xz）进行统一更新，无需单独安装界面包。",
+				})
+				writeJSON(w, http.StatusOK, SystemPackageInspect{
+					Kind:             "console_ui",
+					DetectedFormat:   "kpkg",
+					DisplayName:      displayName,
+					PackageID:        rep.Manifest.ID,
+					AlreadyInstalled: true,
+					CurrentVersion:   curVer,
+					TargetVersion:    rep.Manifest.Version,
+					StorageLocation:  storageLoc,
+					RequiresRestart:  false,
+					Compatible:       false,
+					Blocked:          true,
+					Checks:           rep.Checks,
+					RpkgReport:       rep,
+				})
 				return
 			}
 			compatible := true

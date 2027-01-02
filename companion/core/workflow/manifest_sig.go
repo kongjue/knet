@@ -106,7 +106,7 @@ func (m releaseManifest) canonicalPayload() ([]byte, error) {
 		// Do not mix this format with legacy multi-file or Lite manifests.
 		if !knetProduct.MatchString(m.ProductVersion) || !knetBuild.MatchString(m.ProductBuild) ||
 			!knetProduct.MatchString(m.Version) || m.Build != "" || len(m.Files) != 0 || m.hasV2Fields() ||
-			m.Size <= 0 || m.Size > 5<<20 || !isValidHTTPSAssetURL(m.URL) {
+			m.Size <= 0 || m.Size > 8<<20 || !isValidHTTPSAssetURL(m.URL) {
 			return nil, fmt.Errorf("%w: KNet 产品版本、构建号或安装包信息无效", ErrManifestSignature)
 		}
 		fmt.Fprintf(&b, "product_version=%s\nproduct_build=%s\n", m.ProductVersion, m.ProductBuild)

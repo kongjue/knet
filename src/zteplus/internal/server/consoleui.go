@@ -9,6 +9,7 @@ import (
 	"zteplus/internal/auth"
 	"zteplus/internal/rpkg"
 	"zteplus/internal/rpkghost"
+	"zteplus/web"
 )
 
 type consoleBackend interface {
@@ -228,6 +229,47 @@ func (c *consoleState) resolve(b consoleBackend, r *http.Request) (rpkghost.Cons
 func (s *Server) consoleAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	b, ok := s.be.(consoleBackend)
+	if meta, embedded := web.EmbeddedConsoleMeta(); embedded {
+		var safe bool
+		if ok {
+			_, safe = b.ConsoleHost()
+		}
+		switch r.URL.Path {
+		case consoleAPI:
+			res := map[string]any{
+				"embedded": true,
+				"active": map[string]any{
+					"id":       meta.ID,
+					"version":  meta.Version,
+					"revision": meta.Revision,
+					"embedded": true,
+				},
+				"options": []rpkghost.ConsolePage{},
+			}
+			if safe {
+				res["last_fallback"] = &consoleFallback{
+					ID:      meta.ID,
+					Reason:  "safe_mode",
+					Message: fallbackMessages["safe_mode"],
+					At:      s.consoleUI.clock().Unix(),
+				}
+			}
+			writeJSON(w, 200, res)
+			return
+		case consoleAPI + "/trial", consoleAPI + "/confirm":
+			writeError(w, 409, "embedded", "管理界面已随系统内置，无需单独试用或安装界面包")
+			return
+		case consoleAPI + "/reset":
+			if ok {
+				s.consoleUI.Lock()
+				_ = s.consoleUI.resetLocked(b)
+				s.consoleUI.Unlock()
+			}
+			http.SetCookie(w, &http.Cookie{Name: rescueCookie, Value: "1", Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
+			writeJSON(w, 200, map[string]any{"ok": true, "embedded": true})
+			return
+		}
+	}
 	if !ok {
 		http.NotFound(w, r)
 		return

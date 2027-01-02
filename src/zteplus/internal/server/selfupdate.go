@@ -16,8 +16,8 @@ import (
 )
 
 // MaxSelfUpdatePackageBytes is the hard compressed size ceiling for a
-// zteplus release archive.
-const MaxSelfUpdatePackageBytes int64 = 5 << 20
+// zteplus release archive (includes pre-gzipped embedded KNet Console).
+const MaxSelfUpdatePackageBytes int64 = 8 << 20
 
 // UpdateState is persisted in <BinDir>/update-state.json.  All fields are
 // always serialized by the daemon so the POSIX shutdown/startup scripts can
@@ -643,7 +643,7 @@ func (s *Server) handleUpdateCancel(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUpdatePreview(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data") {
-		r.Body = http.MaxBytesReader(w, r.Body, (5<<20)+(256<<10))
+		r.Body = http.MaxBytesReader(w, r.Body, MaxSelfUpdatePackageBytes+(256<<10))
 		if err := r.ParseMultipartForm(6 << 20); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_upload", err.Error())
 			return

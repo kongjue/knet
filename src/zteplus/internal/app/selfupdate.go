@@ -41,7 +41,7 @@ import (
 )
 
 const (
-	maxSelfUpdatePackage     = 5 << 20
+	maxSelfUpdatePackage     = 8 << 20
 	maxSelfUpdateBinary      = 24 << 20
 	maxUpdateManifestBytes   = 64 << 10
 	maxUpdateNotesRunes      = 4000

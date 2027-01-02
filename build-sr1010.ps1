@@ -16,7 +16,15 @@ if (-not $GoCmd) {
   exit 1
 }
 
-Write-Host "`n=== Cross-compiling zteplus for linux/arm64 (SR1010) ==="
+Write-Host "`n=== Building KNet Console & staging pre-gzipped assets ==="
+Push-Location (Join-Path $Root "src\console")
+corepack pnpm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "console build failed" }
+Pop-Location
+node (Join-Path $Root "scripts\stage-embedded-console.mjs")
+if ($LASTEXITCODE -ne 0) { throw "stage-embedded-console failed" }
+
+Write-Host "`n=== Cross-compiling unified zteplus (embed_console) for linux/arm64 (SR1010) ==="
 $OutDir = Join-Path $Root "dist-sr1010"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutBin = Join-Path $OutDir "zteplus"
@@ -30,7 +38,7 @@ $LdFlags = "-s -w -X main.buildVersion=$BaseVersion -X zteplus/internal/model.Pr
 $ReleaseKey = $env:HOMELAB_RELEASE_PUBKEY
 if (-not $ReleaseKey) { $ReleaseKey = (Get-Content (Join-Path $Root "release.pub") -Raw).Trim() }
 $LdFlags += " -X zteplus/internal/app.HomelabReleasePublicKey=$ReleaseKey"
-go build -trimpath -ldflags="$LdFlags" -o $OutBin .
+go build -tags embed_console -trimpath -ldflags="$LdFlags" -o $OutBin .
 $BuildExit = $LASTEXITCODE
 Pop-Location
 if ($BuildExit -ne 0) { throw "go build failed" }

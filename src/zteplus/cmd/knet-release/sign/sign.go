@@ -70,7 +70,7 @@ func Manifest(o Options) ([]byte, error) {
 	if !utf8.ValidString(o.Notes) || utf8.RuneCountInString(o.Notes) > 4000 {
 		return nil, errors.New("expected UTF-8 notes up to 4000 characters")
 	}
-	pkg, err := readLimited(o.Package, 5<<20)
+	pkg, err := readLimited(o.Package, 8<<20)
 	if err != nil {
 		return nil, err
 	}

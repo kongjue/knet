@@ -40,7 +40,7 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
 
 ### 校验和版本边界
 
-- `internal/app/selfupdate.go` 的清单上限 64 KiB，压缩包 5 MiB，解压 ELF 24 MiB，要求 CRC32 XZ 和符合目标架构的 ELF。非零 size 必须匹配，SHA-256 必须匹配。在线预览重新获取清单，自有版本拒绝直接给包 URL。
+- `internal/app/selfupdate.go` 的清单上限 64 KiB，压缩包 8 MiB（含预 gzip 内置管理面板），解压 ELF 24 MiB，要求 CRC32 XZ 和符合目标架构的 ELF。非零 size 必须匹配，SHA-256 必须匹配。在线预览重新获取清单，自有版本拒绝直接给包 URL。
 - `canonicalManifestPayload` 签入兼容 version、build（工具留空）、product_version、product_build、published_at、url、sha256、size 以及可选的排序文件项（工具不生成）。notes、core_version、包 signature 不在载荷中。篡改已签字段会失败，改说明、JSON 空白不一定失败。自有版本经 `homelab_update.go` 额外强制 manifest_signature，拒绝上游源及包地址。无需单独的包签名或校验文件，若另外携带包签名或 ELF 内嵌签名，按代码相应路径校验，错误不能靠清单补救。
 - `release.go` 和 `preflight.go` 先比较自有产品版本，再按无符号整数比较构建号，任一构建号解析失败则同版本视为相等。有产品版本者高于早期无产品版本的自有构建。兼容版本用于插件门槛及旧版比较。只在目标更高时报告新版。在线预览下载前核对签名清单，应用前再按暂存包内产品版本和构建号比较。相同或较旧版本均拒绝。线上包必须有产品标记并匹配清单产品版本，清单构建号非空时也必须匹配。手动上传旧包仍显示版本警告，可明确选择安装。退回上一版使用独立备份校验流程。
 
@@ -81,3 +81,9 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
   - 基座检查与交叉编译：在 `src/zteplus` 执行 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go vet ./...`、`go test ./...`，以及 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath ...` + `xz -9e --check=crc32 -k`。
   - 工具箱检查：在 `companion` 执行 `go vet ./... && go test ./... && node core/localui/testdata/knet_flow.js`。
   - 签名与正式 Release 仅由负责人在验收候选后使用独立父目录的离线签名密钥完成。
+
+## 单二进制内置面板构建（`-tags embed_console`）
+
+- 前端仍在 `src/console/dist/` 构建，随后运行 `node scripts/stage-embedded-console.mjs` 将全部静态资源按 gzip level 9 预压缩到 `src/zteplus/web/console_dist/`（已列入 `.gitignore`）并写入 `console-meta.json`。
+- 运行 `node scripts/candidate.mjs all` 或 `build-sr1010.ps1` 时自动传入 `-tags embed_console`，将预压缩面板与 28 KiB 救援页一并打入单一 `zteplus` ARM64 ELF，再经 `xz -9e --check=crc32` 压缩为唯一的 `zteplus.xz`（上限 8 MiB）。
+- 首次通过工具箱安装该 `zteplus.xz` 后，访问 `:9099` 即可直接进入完整管理面板，日常升级与「恢复上一版」均原子覆盖基座与界面，同时保留 `/ui/rescue` 兜底。
