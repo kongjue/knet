@@ -73,13 +73,13 @@ function AIControls({ b, canUpdate }: { b: Builtins; canUpdate: boolean }) {
     return next;
   };
   /** Reads the key only when asked; failures show next to the key. */
-  const withKey = async (use: (k: string) => Promise<void> | void) => {
+  const withKey = async (consume: (k: string) => Promise<void> | void) => {
     setKeyBusy(true);
     setKeyError("");
     try {
       const k = await plainKey();
       if (!k) throw new Error(tr("路由器没有返回密钥"));
-      await use(k);
+      await consume(k);
     } catch (err) {
       setKeyError(err instanceof Error ? err.message : tr("操作失败"));
     } finally {

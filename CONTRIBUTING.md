@@ -2,7 +2,7 @@
 
 > 使用 AI 编程助手参与开发？请先阅读 [AGENTS.md](AGENTS.md)。
 
-感谢你愿意一起改进 KNet！因为 KNet 把**底层基座、管理面板、代理插件**拆成了三个独立仓库，提交 Issue 或 PR 前请先用下面这张表确认目标仓库：
+感谢你愿意一起改进 KNet！因为 KNet 把**底层基座、管理面板、代理插件**分为两个仓库，提交 Issue 或 PR 前请先用下面这张表确认目标仓库：
 
 ## 改哪里，提哪边？（仓库分流速查表）
 
@@ -12,9 +12,9 @@
 | 内置救援页（`/ui/rescue`） | **[kongjue/knet](https://github.com/kongjue/knet)**（当前仓库） | `src/zteplus/web/rescue/` |
 | 安装工具箱（`KNet-Tool`、三步向导、`assist` / `install-mcp`） | **[kongjue/knet](https://github.com/kongjue/knet)**（当前仓库） | `companion/` |
 | **适配新的路由器型号/品牌**（探测、机型资料、脱敏测试样例） | **[kongjue/knet](https://github.com/kongjue/knet)**（当前仓库） | `src/zteplus/`、`companion/` |
-| 管理面板页面样式、布局、手机端适配、机身图/网口图、中英文翻译、演示数据 | **[kongjue/knet-console](https://github.com/kongjue/knet-console)** | `src/`、`mock/`、`demo/` |
+| 管理面板页面样式、布局、手机端适配、机身图/网口图、中英文翻译、演示数据 | **[src/console](src/console)** | `src/console/` |
 | 分流代理核心、订阅解析、节点测速、规则自动更新、转发性能 | **[kongjue/knet-proxy](https://github.com/kongjue/knet-proxy)** | `src/`、`geosite/` |
-| **跨仓库改动**（既加了新接口，又要改面板页面） | 先在 **`kongjue/knet`** 更新 `docs/console-contract/` 与后端实现，再到 **`kongjue/knet-console`** 提配套前端 PR 并互相贴上链接 | — |
+| 接口与面板联动 | 同一 PR 提交契约、后端与前端 | docs/console-contract/、src/ |
 | **拿不准该提哪边** | 直接在 **[kongjue/knet](https://github.com/kongjue/knet/issues)** 开 Issue 即可，维护者会帮你分流 | — |
 
 ---

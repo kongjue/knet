@@ -2,11 +2,11 @@
 
 # 安装说明
 
-> **KNet 0.8.1 仍为私有未发布版本。** 目前没有公开下载地址，源码尚未公开。下文中的新版工具箱三步向导与救援页在线安装入口属于下一版开发中的改动，目前仅在本机离线验证，尚未在真机测试新向导。
+> 当前 Alpha 为未签名本地候选，不能直接安装。真机验收使用经过验签的发行包。
 
 KNet 只在星云 MAX（ZXSLC SR1010）、固件 V1.0.0.2B7.8000 上开发和试用。其他机型先看 [适配说明](COMPATIBILITY.md)，想让 AI 协助适配新机型见 [AI 适配指引](ADAPT-WITH-AI.md)。想让 AI 助手协助安装，见 [用 AI 安装](INSTALL-WITH-AI.md)。
 
-安装顺序：[基座（knet）](https://github.com/kongjue/knet) → [控制台（knet-console）](https://github.com/kongjue/knet-console) → 可选的 [代理插件（knet-proxy）](https://github.com/kongjue/knet-proxy)。
+安装顺序：[基座（knet）](https://github.com/kongjue/knet) → [控制台（knet-console）](../src/console) → 可选的 [代理插件（knet-proxy）](https://github.com/kongjue/knet-proxy)。
 
 整个流程分三段：先用工具箱按三步向导（连接、备份、安装 KNet）开通访问并装上 KNet 基座，再在救援页装界面，最后按需装代理插件。
 
@@ -67,13 +67,13 @@ Windows 上把输出名改成 `knet-tool.exe`（Windows 下也可用 `companion/
 
 ## 5. 在救援页导入控制台并试用
 
-新版救援页增加了 **在线安装 KNet Console** 按钮（从 `kongjue/knet-console` 拉取并验签），但该入口**需已有公开发布才可用**。KNet 0.8.1 仍未公开发布，**当前仍需手动上传**；无论在线安装还是手动上传，安装后的**试用仍需你本人确认授权**。
+救援页在线安装依赖 kongjue/knet 已发布的签名面板。试用需要单独确认。
 
-1. 在救援页的“管理界面”一栏，选择保存在电脑上的 `knet-console-0.8.1.kpkg`，点 **上传并检查**，核对弹窗信息后确认写入内置存储。
+1. 在救援页的“管理界面”一栏，选择保存在电脑上的 `knet-console-<version>-any.kpkg`，点 **上传并检查**，核对弹窗信息后确认写入内置存储。
 2. 列表里会显示界面名称、发布者和签名状态（“签名已验证”或“警告：来源未经验证”）。
 3. 点 **试用并启用**（手动上传完成后也会直接弹出试用确认）。确认框会提醒：界面可读取管理数据和密码，仅在信任来源时继续。首次启用、发布者变化或来源未验证时，必须输入面板密码（KNet，9099 端口）授权。
 4. 试用前基座会先给当前设置拍一张快照。拍不成时会问你是否“不备份，继续”。
-5. 控制台的功能见 [knet-console 功能说明](https://github.com/kongjue/knet-console/blob/main/docs/FEATURES.md)。新界面加载成功后会自己确认。120 秒内没有确认，就退回原来的界面或救援页，退回原因是“新界面 2 分钟内没有确认正常”。
+5. 控制台的功能见 [knet-console 功能说明](../src/console/docs/FEATURES.md)。新界面加载成功后会自己确认。120 秒内没有确认，就退回原来的界面或救援页，退回原因是“新界面 2 分钟内没有确认正常”。
 
 ## 6. 可选：导入代理插件
 

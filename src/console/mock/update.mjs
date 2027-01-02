@@ -8,7 +8,7 @@
 const OFFICIAL_MANIFEST_URL = "https://github.com/MiohalationM/zteplus/releases/latest/download/manifest.json";
 const HOMELAB_MANIFEST_URL = "https://github.com/kongjue/knet/releases/latest/download/manifest.json";
 const HOMELAB_BETA_MANIFEST_URL = "https://github.com/kongjue/knet/releases/download/v0.8.4-beta.1/manifest.json";
-const HOMELAB_UI_REPO = "kongjue/knet-console";
+const HOMELAB_UI_REPO = "kongjue/knet";
 const HOMELAB_PROXY_REPO = "kongjue/knet-proxy";
 
 const dayMs = 86_400_000;

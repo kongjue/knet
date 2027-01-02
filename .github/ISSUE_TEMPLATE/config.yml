@@ -1,8 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: 🖥️ 管理面板界面、样式、手机适配或翻译问题 → kongjue/knet-console
-    url: https://github.com/kongjue/knet-console/issues/new
-    about: 仅涉及 KNet Console 网页界面、图表、机身图、深浅色主题或文案翻译请提往面板仓库。
   - name: 🔀 分流代理核心、订阅或规则更新问题 → kongjue/knet-proxy
     url: https://github.com/kongjue/knet-proxy/issues/new
     about: 涉及 KNet Proxy 代理转发、节点测速、规则集自动更新或流量统计请提往代理仓库。

@@ -4,7 +4,7 @@
 
 这份说明分两部分：KNet 自己在哪台机器上用过，以及工具箱机型档案里登记过哪些中兴机型。两者不要混在一起看。
 
-[控制台（knet-console）](https://github.com/kongjue/knet-console) 和 [代理插件（knet-proxy）](https://github.com/kongjue/knet-proxy) 跟着基座走，基座不支持的机型它们也不支持。安装步骤见 [安装说明](INSTALL.md)，用 AI 协助适配新机型见 [AI 适配指引](ADAPT-WITH-AI.md)。
+[控制台（knet-console）](../src/console) 和 [代理插件（knet-proxy）](https://github.com/kongjue/knet-proxy) 跟着基座走，基座不支持的机型它们也不支持。安装步骤见 [安装说明](INSTALL.md)，用 AI 协助适配新机型见 [AI 适配指引](ADAPT-WITH-AI.md)。
 
 ## KNet 自己的验证
 
@@ -80,7 +80,7 @@ KNet 按实际探测结果报告每项功能能不能用（能力接口，见 [�
 | 防火墙、端口转发 | 原厂命令接口 | 有 |
 | USB 存储 | 有 USB 口，并在 KNet 里绑定一个 U 盘 | 有 USB 3.0 |
 | [代理插件](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.md) | ARM64，插件只接管 IPv4 TCP | ARM64 |
-| [控制台](https://github.com/kongjue/knet-console/blob/main/docs/FEATURES.md)机身图 | 控制台目前只画了 SR1010 | 有 |
+| [控制台](../src/console/docs/FEATURES.md)机身图 | 控制台目前只画了 SR1010 | 有 |
 
 子路由的信号和频段：子路由自己的 `iw` 才知道这些数据。基座会用 Telnet 登录子路由，在它的内存里启动一个上报脚本，子路由断电后脚本消失，基座会再登录启动一次。这需要在基座的配置目录里手动放一个 `ap-login.json`，写上子路由的登录信息。目前没有界面，也没有在真机上验证。
 

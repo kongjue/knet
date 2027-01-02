@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "..");
-const REPO_ROOT = path.resolve(ROOT, "..");
+const REPO_ROOT = path.resolve(ROOT, "../..");
 
 const SCAN_DIRS = ["mock", "demo", "src", "public", "package", "scripts"];
 const EXTRA_DOCS = [path.join(REPO_ROOT, "docs", "界面差异清单.md")];

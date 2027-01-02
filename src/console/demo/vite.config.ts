@@ -11,8 +11,8 @@ export default mergeConfig(base, defineConfig({
     transformIndexHtml: {
       order: "pre",
       handler: (html: string) => html
-        .replace("<title>HomeLab</title>", '<title>HomeLab OS Demo</title>\n    <meta name="description" content="HomeLab OS live demo with made-up data" />')
-        .replace('<script type="module" src="/src/main.tsx">', '<script type="module" src="/demo/boot.ts"></script>\n    <script type="module" src="/src/main.tsx">'),
+        .replace("<title>KNet Console</title>", '<title>KNet Console Demo</title>\n    <meta name="description" content="KNet Console live demo with made-up data" />')
+        .replace('<script type="module" src="/src/main.tsx">', '<script type="module" src="/demo/boot.ts">'),
     },
   }],
 }));

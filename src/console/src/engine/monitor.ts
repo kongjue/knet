@@ -58,6 +58,8 @@ export function mergeRates(previous: RateSample[], incoming: RateSample[] = []) 
   if (valid.length === 0) return previous.length === 0 ? previous : [];
 
   const overlap = previous.findIndex((p) => p.at === valid[0].at);
+  // A delayed tail can overlap even at index zero. Only a disjoint tail can reset the clock.
+  if (overlap >= 0 && valid[valid.length - 1].at < previous[previous.length - 1].at) return previous;
   if (overlap <= 0) {
     const next = valid.slice(-rateCapacity);
     if (

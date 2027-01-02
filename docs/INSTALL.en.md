@@ -2,11 +2,11 @@
 
 # Installation
 
-> **KNet 0.8.1 is still a private, unreleased preview.** There is no public download and the source is not public yet. The new three-step toolbox wizard and the recovery-page online console installer described below are in development for the next version, verified offline locally and not yet tested on hardware.
+> This local alpha is unsigned and cannot be installed. Use a verified release for hardware testing.
 
 KNet is developed and used only on the Nebula MAX (ZXSLC SR1010) with firmware V1.0.0.2B7.8000. For other models read [Compatibility](COMPATIBILITY.en.md) first; to adapt a new model with AI, see [AI adaptation guide](ADAPT-WITH-AI.en.md). To have an AI assistant help with installation, see [Install with AI](INSTALL-WITH-AI.en.md).
 
-Install order: [base (knet)](https://github.com/kongjue/knet) → [console (knet-console)](https://github.com/kongjue/knet-console) → optional [proxy plugin (knet-proxy)](https://github.com/kongjue/knet-proxy).
+Install order: [base (knet)](https://github.com/kongjue/knet) → [console (knet-console)](../src/console) → optional [proxy plugin (knet-proxy)](https://github.com/kongjue/knet-proxy).
 
 The process has three parts: open access and install the KNet base through the toolbox's three-step wizard (Connect, Back up, Install KNet), install the interface from the recovery page, and add the proxy plugin if you want it.
 
@@ -69,13 +69,13 @@ When installation finishes, the completion screen shows the `:9099` URL and an o
 
 ## 5. Install the console from the recovery page and try it
 
-The newer development recovery page adds an **Install KNet Console online** (在线安装 KNet Console) button that fetches and verifies a release from `kongjue/knet-console`. However, **online installation works only once a public release exists**. Because KNet 0.8.1 has no public release yet, **manual upload is still required for now**, and **activating a trial still requires your explicit authorization**.
+Online installation requires a signed console release in kongjue/knet. Confirm the trial separately.
 
-1. Under "Interface", choose `knet-console-0.8.1.kpkg` from your computer, click **Upload and check**, and confirm writing it to internal storage.
+1. Under "Interface", choose `knet-console-<version>-any.kpkg` from your computer, click **Upload and check**, and confirm writing it to internal storage.
 2. The list shows the interface name, publisher and signature state ("Verified" or "Warning: unverified source").
 3. Click **Try and activate** (also prompted right after manual upload). The dialog warns that the interface can read passwords and settings and that you should continue only if you trust it. First activation, a publisher change, or an unverified signature requires entering the KNet panel password (port 9099).
 4. Before the trial the base takes a settings snapshot. If that fails it asks whether to continue without a backup.
-5. The console's features are described in [knet-console features](https://github.com/kongjue/knet-console/blob/main/docs/FEATURES.en.md). Once the new interface has loaded it confirms itself. If it is not confirmed within 120 seconds the router returns to the previous interface or the recovery page, with the reason "新界面 2 分钟内没有确认正常" (new interface not confirmed within 2 minutes).
+5. The console's features are described in [knet-console features](../src/console/docs/FEATURES.en.md). Once the new interface has loaded it confirms itself. If it is not confirmed within 120 seconds the router returns to the previous interface or the recovery page, with the reason "新界面 2 分钟内没有确认正常" (new interface not confirmed within 2 minutes).
 
 ## 6. Optional: add the proxy plugin
 

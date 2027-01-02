@@ -9,7 +9,7 @@ body:
       value: |
         > **适配前必读**：KNet 适配以**免刷机、保留原厂固件**为前提。提交前请先查看 [适配说明 (`docs/COMPATIBILITY.md`)](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md) 确认是否已有记录或属于硬件不支持机型，并参考 [AI 适配指引 (`docs/ADAPT-WITH-AI.md`)](https://github.com/kongjue/knet/blob/main/docs/ADAPT-WITH-AI.md) 整理最小脱敏信息。
         >
-        > **仓库分流与隐私提醒**：仅需新增面板机身图可同步参考 [kongjue/knet-console](https://github.com/kongjue/knet-console/issues/new)。**严禁**提交密码、宽带账号、密钥、订阅链接、MAC 地址、设备序列号、公网 IP 或原始配置文件（`config.bin`）；未确认项一律填写“未知”，不要猜测。
+        > **仓库分流与隐私提醒**：新增机身图请注明面板版本。**严禁**提交密码、宽带账号、密钥、订阅链接、MAC 地址、设备序列号、公网 IP 或原始配置文件（`config.bin`）；未确认项一律填写“未知”，不要猜测。
 
   - type: input
     id: brand_and_model

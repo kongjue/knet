@@ -4,7 +4,7 @@
 
 This page has two parts: where KNet itself has been used, and which ZTE models are registered in the toolbox profiles. Keep the two apart.
 
-The [console (knet-console)](https://github.com/kongjue/knet-console) and the [proxy plugin (knet-proxy)](https://github.com/kongjue/knet-proxy) follow the base: models the base does not support are not supported by them either. Install steps are in [Installation](INSTALL.en.md); to adapt a new model with AI, see [AI adaptation guide](ADAPT-WITH-AI.en.md).
+The [console (knet-console)](../src/console) and the [proxy plugin (knet-proxy)](https://github.com/kongjue/knet-proxy) follow the base: models the base does not support are not supported by them either. Install steps are in [Installation](INSTALL.en.md); to adapt a new model with AI, see [AI adaptation guide](ADAPT-WITH-AI.en.md).
 
 ## KNet's own testing
 
@@ -80,7 +80,7 @@ KNet reports what each feature can do from what it actually detects (the capabil
 | Firewall, port forwarding | Stock command interface | Present |
 | USB storage | A USB port and a drive bound in KNet | USB 3.0 |
 | [Proxy plugin](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.en.md) | ARM64; the plugin takes over IPv4 TCP only | ARM64 |
-| [Console](https://github.com/kongjue/knet-console/blob/main/docs/FEATURES.en.md) chassis picture | The console draws SR1010 only | Yes |
+| [Console](../src/console/docs/FEATURES.en.md) chassis picture | The console draws SR1010 only | Yes |
 
 Sub-router signal and band: only the sub-router's own `iw` knows them. The base signs in to the sub-router over Telnet and starts a report script in its RAM. The script is gone after a power cut, and the base starts it again. This needs an `ap-login.json` with the sub-router login, placed by hand in the base's config directory. There is no UI for it, and it has not been tested on hardware.
 

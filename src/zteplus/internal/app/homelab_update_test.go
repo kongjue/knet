@@ -354,14 +354,14 @@ func TestKNetReleaseMissing(t *testing.T) {
 			t.Fatalf("missing release %+v err=%v", check, err)
 		}
 	}
-	if st := a.UpdateStatus(); st.CheckState != "no_release" || st.LastCheckError != "" || st.CheckMessage != errNoRelease.Error() || calls.Load() != 1 {
+	if st := a.UpdateStatus(); st.CheckState != "no_release" || st.LastCheckError != "" || st.CheckMessage != errNoRelease.Error() || calls.Load() != 2 {
 		t.Fatalf("status=%+v calls=%d", st, calls.Load())
 	}
 	custom := "https://updates.example.com/manifest.json"
 	if _, err := a.UpdateSettings(t.Context(), server.UpdateSettingsPatch{ManifestURL: &custom}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.CheckUpdate(t.Context(), ""); err == nil || calls.Load() != 2 {
+	if _, err := a.CheckUpdate(t.Context(), ""); err == nil || calls.Load() != 3 {
 		t.Fatalf("custom source 404: %v", err)
 	}
 }

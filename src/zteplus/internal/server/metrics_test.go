@@ -106,3 +106,31 @@ func TestMetricsUnknownLineAddsNoOfflineSample(t *testing.T) {
 		t.Fatalf("confirmed down not counted: %+v", l)
 	}
 }
+
+func TestPortHistoryOpenBucket(t *testing.T) {
+	var m metrics
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	sample := func(seconds int, rx uint64) {
+		m.sample(map[string]socketCount{"eth1": {rx, rx * 2, 0}}, nil, start.Add(time.Duration(seconds)*time.Second))
+	}
+	sample(0, 0)
+	if len(m.portHistory("eth1", true)) != 0 {
+		t.Fatal("invented first sample")
+	}
+	sample(5, 1000)
+	for range 2 {
+		h := m.portHistory("eth1", true)
+		if len(h) != 1 || h[0].RxBps != 1600 || h[0].TxBps != 3200 || len(m.portHistory("eth1", false)) != 0 {
+			t.Fatalf("open: %+v", h)
+		}
+	}
+	sample(300, 1000)
+	if len(m.portHistory("eth1", true)) != 1 {
+		t.Fatal("duplicated closed bucket")
+	}
+	sample(305, 2000)
+	h := m.portHistory("eth1", true)
+	if len(h) != 2 || h[1].RxBps != 1600 || len(m.past["eth1"]) != 1 {
+		t.Fatalf("rollover: %+v", h)
+	}
+}

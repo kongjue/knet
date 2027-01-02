@@ -3296,6 +3296,16 @@ func effectiveMarketRepoChannel(repo, asked, systemChannel string) string {
 	return config.UpdateChannelStable
 }
 
+func isKNetConsoleRepo(repo string) bool {
+	return model.OwnBuild() && strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-console"))
+}
+
+func consoleTagVersion(tag string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(tag, "v"), "V")
+}
+
+// The monorepo can also contain installers, keys, base images and other
+// packages. Only advertise the one portable UI for the specific release.
 func buildMarketRelease(repo string, raw rawMarketRelease, channel string) (marketRelease, bool) {
 	if raw.Tag == "" || len(raw.Tag) > 128 {
 		return marketRelease{}, false
@@ -3316,9 +3326,19 @@ func buildMarketRelease(repo string, raw rawMarketRelease, channel string) (mark
 	if len(release.PublishedAt) > 64 {
 		release.PublishedAt = ""
 	}
+	console := isKNetConsoleRepo(repo)
+	version := consoleTagVersion(raw.Tag)
+	if console {
+		if _, ok := rpkghost.ComparePluginVersions(raw.Tag, "0.0.0"); !ok || !model.ValidProductVersion(version) {
+			return marketRelease{}, false
+		}
+	}
 	assets := []marketAsset{}
 	totalDownloads := 0
 	for _, ra := range raw.Assets {
+		if console && ra.Name != "knet-console-"+version+"-any.kpkg" && ra.Name != "knet-console-"+version+".kpkg" {
+			continue
+		}
 		if ra.State != "uploaded" || ra.ID < 1 || ra.Size <= 0 || len(ra.Name) > 200 {
 			continue
 		}
@@ -3340,6 +3360,9 @@ func buildMarketRelease(repo string, raw rawMarketRelease, channel string) (mark
 			continue
 		}
 		assets = append(assets, a)
+	}
+	if console && len(assets) != 1 {
+		return marketRelease{}, false
 	}
 	release.Assets = assets
 	release.TotalDownloads = totalDownloads
@@ -3368,6 +3391,35 @@ func fetchMarketReleaseWithBudget(ctx context.Context, c *http.Client, repo stri
 	return fetchMarketReleaseForChannelWithBudget(ctx, c, repo, config.UpdateChannelStable, obs, mirrorBudget)
 }
 
+func bestMarketRelease(repo, ch string, list []rawMarketRelease) (marketRelease, error) {
+	var best marketRelease
+	haveBest := false
+	for _, item := range list {
+		if item.Draft || ch == config.UpdateChannelStable && (item.Prerelease || rpkghost.IsPrereleaseVersion(item.Tag)) {
+			continue
+		}
+		rel, valid := buildMarketRelease(repo, item, ch)
+		if !valid || !marketReleaseHasHostPackage(rel) {
+			continue
+		}
+		if _, comparable := rpkghost.ComparePluginVersions(rel.Tag, "0.0.0"); !comparable {
+			continue
+		}
+		if !haveBest {
+			best = rel
+			haveBest = true
+			continue
+		}
+		if ord, comp := rpkghost.ComparePluginVersions(rel.Tag, best.Tag); comp && ord > 0 {
+			best = rel
+		}
+	}
+	if !haveBest {
+		return marketRelease{}, errMarketNotFound
+	}
+	return best, nil
+}
+
 func fetchMarketReleaseForChannelWithBudget(ctx context.Context, c *http.Client, repo, channel string, obs *marketObserver, mirrorBudget time.Duration) (marketRelease, error) {
 	ch, ok := config.NormalizeUpdateChannel(channel)
 	if !ok {
@@ -3379,32 +3431,7 @@ func fetchMarketReleaseForChannelWithBudget(ctx context.Context, c *http.Client,
 		var list []rawMarketRelease
 		err := marketJSONObservedWithBudget(ctx, c, base+"?per_page=20", &list, obs, mirrorBudget)
 		if err == nil {
-			var best marketRelease
-			haveBest := false
-			for _, item := range list {
-				if item.Draft {
-					continue
-				}
-				rel, valid := buildMarketRelease(repo, item, ch)
-				if !valid || !marketReleaseHasHostPackage(rel) {
-					continue
-				}
-				if _, comparable := rpkghost.ComparePluginVersions(rel.Tag, "0.0.0"); !comparable {
-					continue
-				}
-				if !haveBest {
-					best = rel
-					haveBest = true
-					continue
-				}
-				if ord, comp := rpkghost.ComparePluginVersions(rel.Tag, best.Tag); comp && ord > 0 {
-					best = rel
-				}
-			}
-			if !haveBest {
-				return marketRelease{}, errMarketNotFound
-			}
-			return best, nil
+			return bestMarketRelease(repo, ch, list)
 		}
 		if errors.Is(err, errMarketNotFound) || ctx.Err() != nil {
 			return marketRelease{}, err
@@ -3414,7 +3441,7 @@ func fetchMarketReleaseForChannelWithBudget(ctx context.Context, c *http.Client,
 		if fbErr := marketJSONObservedWithBudget(ctx, c, base+"/latest", &stableRaw, obs, mirrorBudget); fbErr != nil {
 			return marketRelease{}, err
 		}
-		if stableRaw.Draft {
+		if stableRaw.Draft || stableRaw.Prerelease || rpkghost.IsPrereleaseVersion(stableRaw.Tag) {
 			return marketRelease{}, errMarketNotFound
 		}
 		rel, valid := buildMarketRelease(repo, stableRaw, ch)
@@ -3436,6 +3463,14 @@ func fetchMarketReleaseForChannelWithBudget(ctx context.Context, c *http.Client,
 		return marketRelease{}, errMarketNotFound
 	}
 	release, valid := buildMarketRelease(repo, raw, config.UpdateChannelStable)
+	if !valid && isKNetConsoleRepo(repo) {
+		// Latest may be a base-only release. Keep looking for the latest stable console.
+		var list []rawMarketRelease
+		if err := marketJSONObservedWithBudget(ctx, c, base+"?per_page=20", &list, obs, mirrorBudget); err != nil {
+			return marketRelease{}, err
+		}
+		return bestMarketRelease(repo, ch, list)
+	}
 	if !valid {
 		return marketRelease{}, marketChanged
 	}
@@ -3561,6 +3596,12 @@ func annotateMarketRelease(raw marketRelease, host marketHostInfo) marketRelease
 	}
 	rel.SharedRuntimeMatched = hasMatchingSharedRuntime(host)
 	return rel
+}
+
+func verifiedConsoleAsset(rep *rpkg.Report, tag string) bool {
+	return rep != nil && rep.SignatureStatus == rpkg.SigVerified &&
+		rep.Manifest.ID == "knet-console" && rep.Manifest.Console != nil &&
+		rep.Manifest.Arch == rpkg.ArchAny && rep.Manifest.Version == consoleTagVersion(tag)
 }
 
 func matchMarketAssets(release marketRelease, pkgID, keyID int64) (pkg, key marketAsset, ok bool) {
@@ -3758,6 +3799,34 @@ func serveMarketWithBackend(ctx context.Context, w http.ResponseWriter, c *http.
 		return pubErr
 	}
 
+	if isKNetConsoleRepo(q.Repo) {
+		if rb == nil || useUSB || q.Key != 0 {
+			return marketChanged
+		}
+		chooser, ok := rb.(rpkgKeyChooser)
+		if !ok {
+			return marketChanged
+		}
+		pubKey = chooser.RPKGPackageKey(ctx, tmp, n, nil)
+		if len(pubKey) != ed25519.PublicKeySize {
+			return marketChanged
+		}
+		rep, err := rb.RPKGInspect(ctx, tmp, n, pubKey)
+		if err != nil {
+			return err
+		}
+		if !verifiedConsoleAsset(rep, release.Tag) {
+			return marketChanged
+		}
+		if !q.Install {
+			if obs != nil && obs.onComplete != nil {
+				obs.onComplete()
+			}
+			addPreflight(hostBe, rep, n, effectiveStorage)
+			writeJSON(w, http.StatusOK, rep)
+			return nil
+		}
+	}
 	if obs != nil && obs.beforeInstall != nil {
 		if err := obs.beforeInstall(pkg.Size); err != nil {
 			return err

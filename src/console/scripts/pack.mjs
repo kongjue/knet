@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "..");
-const REPO_ROOT = path.resolve(ROOT, "..");
+const REPO_ROOT = path.resolve(ROOT, "../..");
 const MANIFEST_PATH = path.join(ROOT, "package", "manifest.json");
 const DIST_DIR = path.join(ROOT, "dist");
 const RELEASE_DIR = path.join(ROOT, "release");
@@ -75,6 +75,7 @@ export function derivePublicKeyFromSeedFile(keyPath) {
 function parseArgs(argv) {
   const opts = {
     skipBuild: false,
+    stageOnly: false,
     key: "",
     pub: "",
     rpkg: "",
@@ -86,6 +87,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--skip-build") opts.skipBuild = true;
+    else if (a === "--stage-only") opts.stageOnly = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--key") opts.key = argv[++i] ?? "";
     else if (a === "--pub") opts.pub = argv[++i] ?? "";
@@ -97,7 +99,8 @@ function parseArgs(argv) {
       console.log(`Usage: node scripts/pack.mjs [options]
 
 Options:
-  --skip-build          Skip pnpm build and reuse web-homelab/dist
+  --skip-build          Skip pnpm build and reuse src/console/dist
+  --stage-only          Stage and lint only, without loading keys or producing an archive
   --key <path>          Ed25519 signing seed file (overrides RPKG_SIGNING_KEY)
   --pub <path>          Optional Ed25519 public key file (auto-derived if omitted)
   --rpkg <path>         Prebuilt rpkg executable (overrides RPKG_BIN)
@@ -292,10 +295,16 @@ export function pack(argv = process.argv.slice(2)) {
   fs.writeFileSync(path.join(stagedSiteDir, "index.html"), injectedHtml, "utf8");
 
   const { bin: rpkgBin, source: rpkgSource } = resolveRpkgBinary(opts);
-  const { keyPath, pubPath, keyMode } = ensureSigningKey(opts, rpkgBin);
 
   const lintOut = runCmd(rpkgBin, ["lint", "-format", opts.format, "-dir", STAGE_DIR], { capture: true }).stdout;
   const lintReport = JSON.parse(lintOut);
+  if (lintReport.valid !== true) throw new Error("rpkg lint failed");
+  if (opts.stageOnly) {
+    const result = { stageOnly: true, stageDir: STAGE_DIR, lintValid: true, signatureStatus: "not_checked" };
+    console.log(opts.json ? JSON.stringify(result) : "Staged and linted without signing: " + STAGE_DIR);
+    return result;
+  }
+  const { keyPath, pubPath, keyMode } = ensureSigningKey(opts, rpkgBin);
 
   fs.mkdirSync(path.dirname(outPkg), { recursive: true });
 

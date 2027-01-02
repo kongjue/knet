@@ -20,6 +20,10 @@ function main() {
   console.log(`PASS: personal data scan (${scannedFiles} files checked)`);
 
   const summary = pack(process.argv.slice(2));
+  if (summary.stageOnly && summary.lintValid) {
+    console.log("PASS: unsigned stage lint only. No archive created or signature verified.");
+    return;
+  }
   if (!summary.lintValid || summary.signatureStatus !== "verified") {
     throw new Error("Package lint or signature verification did not pass");
   }

@@ -1,4 +1,4 @@
-name: ✨ 功能建议（基座 / 工具箱 / 救援页）
+name: ✨ 功能建议（基座 / 面板 / 工具箱 / 救援页）
 description: 为 KNet 基座、能力接口、工具箱或内置救援页提出新功能或改进建议
 title: "[建议]: "
 labels:
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        > **仓库分流提醒**：仅涉及管理面板交互、视觉、机身图或翻译的建议，请前往 [kongjue/knet-console](https://github.com/kongjue/knet-console/issues/new)；涉及代理插件核心功能的建议，请前往 [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/issues/new)。
+        > **仓库分流提醒**：面板问题可在这里提交。涉及代理插件核心功能的建议，请前往 [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/issues/new)。
         >
         > **隐私脱敏提醒**：请勿在描述或附图中包含密码、私钥、订阅链接、公网 IP 或真实 `config.bin`。
 
@@ -32,11 +32,11 @@ body:
   - type: dropdown
     id: involves_console
     attributes:
-      label: 是否涉及配套管理面板（kongjue/knet-console）
-      description: 跨仓库需求将先在 knet 定义接口与能力约定，再到 knet-console 配套实现
+      label: 是否涉及配套管理面板（kongjue/knet）
+      description: 接口和面板可在同一 PR 中实现
       options:
-        - 否，仅涉及 KNet 基座 / 工具箱 / 救援页（kongjue/knet）
-        - 是，需要基座与管理面板（kongjue/knet-console）联动改动
+        - 否，仅涉及 KNet 基座 / 面板 / 工具箱 / 救援页（kongjue/knet）
+        - 是，需要基座与管理面板（kongjue/knet）联动改动
         - 涉及代理插件（kongjue/knet-proxy）联动
         - 不确定，请维护者协助判断
     validations:

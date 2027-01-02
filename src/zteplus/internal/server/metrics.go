@@ -243,6 +243,17 @@ func (m *metrics) sample(counts map[string]socketCount, ticks [][2]uint64, now t
 	m.rates, m.counts, m.at = rates, counts, now
 }
 
+// portHistory is called with mu held. Never append into the settled series.
+func (m *metrics) portHistory(name string, includeOpen bool) []portPoint {
+	past := m.past[name]
+	b, ok := m.sums[name]
+	secs := m.at.Sub(m.open).Seconds()
+	if !includeOpen || !ok || secs <= 0 || (len(past) > 0 && !m.open.After(past[len(past)-1].At)) {
+		return past
+	}
+	return append(past[:len(past):len(past)], portPoint{At: m.open, RxBps: int64(float64(b.RxBps) * 8 / secs), TxBps: int64(float64(b.TxBps) * 8 / secs)})
+}
+
 // addTemp reads the chip sensor once per bucket.
 func (m *metrics) addTemp(read func() float64, now time.Time) {
 	m.mu.Lock()
@@ -576,7 +587,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		p.RxBps, p.TxBps, p.Valid = rate.RxBps, rate.TxBps, ok
 		p.Errors = m.counts[p.Name].errs
 		if r.URL.Query().Get("history") == "1" {
-			p.History = m.past[p.Name]
+			p.History = m.portHistory(p.Name, r.URL.Query().Get("open_bucket") == "1")
 		}
 	}
 	lines := []*lineMetric{}

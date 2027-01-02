@@ -10,10 +10,10 @@
 <h3>A router dashboard for phones and computers</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.8.2-2563eb?style=flat-square" alt="Version 0.8.2">
+  <img src="https://img.shields.io/badge/version-0.9.0--alpha.1-2563eb?style=flat-square" alt="Version 0.9.0-alpha.1">
   <a href="https://github.com/kongjue/knet/blob/main/README.en.md"><img src="https://img.shields.io/badge/requires_base-kongjue%2Fknet-059669?style=flat-square" alt="Requires base kongjue/knet"></a>
   <img src="https://img.shields.io/badge/UI-desktop_%26_mobile_%C2%B7_light_%26_dark-475569?style=flat-square" alt="Desktop and mobile, light and dark">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-0f172a?style=flat-square" alt="MITNC-1.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f172a?style=flat-square" alt="MIT"></a>
 </p>
 
 <p>
@@ -55,9 +55,9 @@ Follow a connection from a WAN port to an individual device on the network map. 
 We’re starting with ZTE routers and have tested the Nebula MAX (ZXSLC SR1010). Help us support more models by checking port layouts, adding device icons or testing the interface on different screens—see the [AI adaptation guide](https://github.com/kongjue/knet/blob/main/docs/ADAPT-WITH-AI.en.md).
 
 > [!IMPORTANT]
-> **Requires the KNet base:** This repository is the everyday **web dashboard** and **must run on top of its companion [KNet base (kongjue/knet)](https://github.com/kongjue/knet/blob/main/README.en.md)**. It cannot be installed standalone or on stock firmware. The base provides the capabilities API and 120-second interface trial rollback—always install and update them as a matching pair (**base first, then console**).
+> **Install the KNet base first.** The console uses its APIs and falls back automatically if a trial is not confirmed within 120 seconds.
 >
-> **Released: [v0.8.2](https://github.com/kongjue/knet-console/releases/latest).** Hardware testing is currently limited to [one model and firmware version](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.en.md).
+> Get signed packages from [KNet releases](https://github.com/kongjue/knet/releases) and check [compatibility](../../docs/COMPATIBILITY.en.md).
 
 ---
 
@@ -190,17 +190,17 @@ The **KNet base** provides the router services and rescue safety net; **KNet Con
 ```text
 Router stock firmware (kept intact)
   └── KNet base (core service, device controls, dual WAN, DNS, API & rescue page)
-        ├── KNet Console (this repo: everyday web dashboard, requires KNet base)
+        ├── KNet Console (src/console: everyday web dashboard, requires KNet base)
         └── KNet Proxy   (optional proxy plugin: managed inside KNet Console)
 ```
 
 | Part | Repository | Role & requirement | Depends on & version | License |
 | --- | --- | --- | --- | --- |
-| **Base** | [kongjue/knet](https://github.com/kongjue/knet/blob/main/README.en.md) | **Required**: core service & rescue page; installed via knet's `companion/` toolbox | Nebula MAX; version **0.8.2** | GPL-3.0 |
-| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) (**this repository**) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | Pairs with **KNet base 0.8.x**; version **0.8.2** | MITNC-1.0 (source-available) |
-| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: rule-based proxy add-on | Pairs with **KNet base 0.8.x** (ARM64); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
+| **Base** | [knet](../../) | Management services and embedded rescue page | Install first | GPL-3.0 |
+| **Console** | [src/console](./) | Web dashboard | Requires a compatible base API | MIT |
+| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: rule-based proxy add-on | Pairs with **KNet base** (ARM64); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
 
-Install and update in the order **base → console → proxy plugin**. Match product versions as a batch: base `0.8.2`, console `0.8.2`, proxy plugin `1.0.5`. (Internal plugin compatibility versions inside package manifests are satisfied automatically by the base.)
+The base and console are signed and packaged independently. System Update checks compatibility. Update the optional proxy separately under Plugins.
 
 ---
 
@@ -210,11 +210,11 @@ Choose the right repository before opening an Issue or Pull Request:
 
 | What you are changing / reporting | Repository |
 | --- | --- |
-| UI styling, layouts, mobile responsiveness, chassis/port diagrams, translations, demo/mock data | [kongjue/knet-console](https://github.com/kongjue/knet-console) (**this repository**) |
+| UI styling, layouts, mobile responsiveness, chassis/port diagrams, translations, demo/mock data | [src/console](./) (**this repository**) |
 | Router backend service, capabilities API, dual-WAN engine, speed-limit/cut-off enforcement, DNS & ad blocking, plugin host, signed online updates, built-in rescue page (`/ui/rescue`), installer toolbox (`KNet-Tool`), new model adaptation | [kongjue/knet](https://github.com/kongjue/knet) |
 | Traffic-splitting proxy core and automatic rule updates | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) |
 
-- **Cross-repository changes:** Update `docs/console-contract/` and the backend implementation in [kongjue/knet](https://github.com/kongjue/knet) first, then open the matching frontend PR in [kongjue/knet-console](https://github.com/kongjue/knet-console) and cross-link both PRs.
+- **API changes** Include the [contract](../../docs/console-contract/README.md), base, console and tests in a single PR.
 - **Not sure where to file?** Open an Issue in [kongjue/knet](https://github.com/kongjue/knet/issues) first and maintainers will triage it. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ---
@@ -233,8 +233,8 @@ The console follows the base: models the base does not support are not supported
 ## Install
 
 1. Install the companion **[KNet base](https://github.com/kongjue/knet/blob/main/README.en.md)** first following [knet installation](https://github.com/kongjue/knet/blob/main/docs/INSTALL.en.md) (or [Install with AI](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.en.md)).
-2. On the base's recovery page, upload `knet-console-0.8.2-any.kpkg` and click "Try and activate". The interface confirms itself once loaded and falls back if not confirmed within 120 seconds.
-3. Future updates live under "Panel settings → Updates": **update the base first, then the console**.
+2. On the base's recovery page, upload `knet-console-<version>.kpkg` and click "Try and activate". The interface confirms itself once loaded and falls back if not confirmed within 120 seconds.
+3. Review versions and compatibility in System Update before confirming an update.
 
 ---
 
@@ -267,12 +267,13 @@ If the interface does not open, change the path to `/ui/rescue` for the base's b
 
 ## Build from source
 
-Requires Node.js and pnpm. For a standalone build, run `go build ./cmd/rpkg` in the base's `src/zteplus` and set `RPKG_BIN` to the absolute path of the tool. Development keys live in `.keys/` and packages go to `release/`.
+Run from the repository root with Node.js, pnpm and Go. The final step builds the in-tree rpkg tool and lints the staged files without accessing signing keys or creating a release archive.
 
 ```powershell
+cd src/console
 pnpm install --frozen-lockfile
 pnpm run build
-pnpm run pack
+node scripts/check-package.mjs --stage-only --skip-build
 ```
 
 Layout: `src/features/` holds the pages, `src/engine/` talks to the base, `mock/` and `demo/` hold demo data, and `package/` and `scripts/` do the packaging.
@@ -281,11 +282,11 @@ Layout: `src/features/` holds the pages, `src/engine/` talks to the base, `mock/
 
 ## Origins and changes
 
-The interface is based on [HomeLab OS](https://github.com/imetn/homelab-os) (commit `a8f4757`). KNet replaced the backend with the KNet base, wrote new pages for DNS & filtering, diagnosis, firewall, plugins and software updates, rewrote the proxy panel (for ZTEClash), device control and dual WAN, and added the SR1010 chassis and `.kpkg` trials. HomeLab OS's own interface framework, topology, floor plan and time machine are not counted. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream) and section 2 of the [NOTICE](NOTICE.md).
+The interface is based on [HomeLab OS](https://github.com/imetn/homelab-os) (initial import `a8f4757`, selective sync against MIT revision `e0ee0992`). KNet replaced the backend with the KNet base, wrote new pages for DNS & filtering, diagnosis, firewall, plugins and software updates, rewrote the proxy panel (for ZTEClash), device control and dual WAN, and added the SR1010 chassis and `.kpkg` trials. HomeLab OS's own interface framework, topology, floor plan and time machine are not counted. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream) and section 2 of the [NOTICE](NOTICE.md).
 
 ## Acknowledgements
 
-- [HomeLab OS](https://github.com/imetn/homelab-os) by Ethan Zhao and contributors, MITNC-1.0. The console's interface, interactions and most page frameworks come from it.
+- [HomeLab OS](https://github.com/imetn/homelab-os) by Ethan Zhao and contributors, MIT. The console's interface, interactions and most page frameworks come from it.
 - ZTEPlus 2.3.7 by MiohalationM and contributors, GPL-3.0. The KNet base the console talks to is a modified version of it; see [knet's acknowledgements](https://github.com/kongjue/knet/blob/main/README.en.md#acknowledgements).
 - [Kubai Icons](https://github.com/kubai087/kubai-icons), MIT, interface icons.
 - [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) by Bilal Abdullah Gürşen, MIT, the glass effect component.
@@ -296,14 +297,7 @@ The layout style is inspired by UniFi OS. This project has no connection with Ub
 
 ## License
 
-This project is released under [MITNC-1.0](LICENSE), inherited from HomeLab OS.
-
-- It is a source-available license, not a general open source license approved by the OSI.
-- Its terms are largely those of MIT: you may use, modify and distribute.
-- Section 2 excludes Anthropic, PBC and its affiliates, including their automated systems, and grants them no rights.
-- Any redistribution or modification must keep the full license text, including section 2.
-
-This is a summary, not legal advice. The [LICENSE](LICENSE) text governs. Third-party sources and licenses are in the [NOTICE](NOTICE.md).
+The console in this directory uses [MIT](LICENSE). Retain the copyright and license text. See [NOTICE](NOTICE.md) for provenance and third-party terms. The [root license](../../LICENSE) covers the base.
 
 ## Disclaimer
 

@@ -111,3 +111,10 @@ export function useMetrics(history = false): Metrics | null {
 export function useHistoryMetrics(): MetricsStoreState {
   return useSyncExternalStore(past.subscribe, past.get, past.get);
 }
+
+// Poll only on the hardware tab. WAN charts intentionally use closed five-minute buckets.
+const portHistory = poller("/api/v1/metrics?history=1&open_bucket=1", 30_000);
+
+export function usePortHistory(): Metrics | null {
+  return useSyncExternalStore(portHistory.subscribe, portHistory.get, portHistory.get).data;
+}

@@ -146,7 +146,7 @@ let installingConsole=false
 async function installConsole(){
   if(installingConsole)return
   installingConsole=true
-  const repo='kongjue/knet-console'
+  const repo='kongjue/knet'
   try{
     notice(t('正在检查 KNet Console 发布版本…','Checking KNet Console releases…'))
     const release=await api('rpkg/market',{repo})

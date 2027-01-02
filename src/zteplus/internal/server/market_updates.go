@@ -326,7 +326,7 @@ func (s *Server) checkReleaseMetaWithSeq(ctx context.Context, c *http.Client, b 
 		return baseMeta
 	}
 	// Never auto-install prerelease/beta versions.
-	if !allowAutoInstall || !t.Auto || !t.Verified || channel == config.UpdateChannelBeta || rel.Prerelease {
+	if isKNetConsoleRepo(t.Repo) || !allowAutoInstall || !t.Auto || !t.Verified || channel == config.UpdateChannelBeta || rel.Prerelease {
 		baseMeta.Status = "available"
 		return baseMeta
 	}

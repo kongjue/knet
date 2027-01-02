@@ -2,7 +2,7 @@
 
 # Install with AI
 
-> **KNet 0.8.1 is still a private, unreleased preview.** There is no public download and the source is not public yet. The new three-step toolbox wizard, `knet-tool assist`, and the standalone installer MCP (`knet-tool install-mcp`) described below are in development for the next version, verified offline locally and not yet tested on hardware.
+> This local alpha is unsigned and cannot be installed. Use a verified release for hardware testing.
 
 This guide explains how an AI assistant can walk you through [Installation](INSTALL.en.md). The AI reads the docs, runs read-only checks, verifies files, opens the local installer window and reminds you of the next step. Entering passwords, verifying backups and confirming every write to the router are still clicked by you in the toolbox and the browser. To adapt another untested model with AI, see [AI adaptation guide](ADAPT-WITH-AI.en.md).
 

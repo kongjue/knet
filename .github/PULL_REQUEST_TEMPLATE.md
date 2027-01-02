@@ -1,7 +1,7 @@
 <!--
 仓库确认提示：
 - 本仓库（kongjue/knet）负责：路由器基座服务（src/zteplus）、内置救援页、安装工具箱（companion）、接口契约（docs/console-contract）与新机型适配。
-- 仅改管理面板页面样式/布局/组件/翻译？请提交到 https://github.com/kongjue/knet-console
+- 管理面板位于 src/console/。
 - 仅改分流代理核心与规则更新？请提交到 https://github.com/kongjue/knet-proxy
 -->
 
@@ -9,9 +9,9 @@
 
 - 做了什么改动、解决什么问题：
 
-## 关联 PR（跨仓库改动时填写）
+## 接口联动
 
-- 配套面板 PR（`kongjue/knet-console`）：无 / 贴链接
+- 是否同步修改了 src/console/：是 / 否 / 无需修改
 - 是否同步更新了 `docs/console-contract/` 契约与示例：是 / 否（不涉及接口变化）
 
 ## 验证情况（请严格区分模拟与真机）

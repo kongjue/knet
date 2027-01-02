@@ -10,7 +10,7 @@
 <h3>A better router dashboard without reflashing</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.8.2-2563eb?style=flat-square" alt="Version 0.8.2">
+  <img src="https://img.shields.io/badge/version-0.9.0-alpha.1-2563eb?style=flat-square" alt="Version 0.9.0-alpha.1">
   <img src="https://img.shields.io/badge/install-no_reflash_%C2%B7_stock_firmware_kept-059669?style=flat-square" alt="No reflash, stock firmware kept">
   <img src="https://img.shields.io/badge/arch-ARM64_%C2%B7_starting_with_ZTE-475569?style=flat-square" alt="ARM64, starting with ZTE">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0"></a>
@@ -26,7 +26,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/kongjue/knet-console/blob/main/README.en.md">Companion Dashboard (KNet Console)</a> ·
+  <a href="src/console/README.en.md">Companion Dashboard (KNet Console)</a> ·
   <a href="docs/FEATURES.en.md">Features</a> ·
   <a href="docs/COMPATIBILITY.en.md">Supported models</a> ·
   <a href="docs/INSTALL.en.md">Installation</a> ·
@@ -42,7 +42,7 @@
   <img src="docs/assets/overview-light.png" width="880" alt="KNet Console network overview, port status, live throughput and DNS filtering">
 </picture>
 <br>
-<sub>Network overview, port status, live throughput and DNS filtering via companion dashboard <a href="https://github.com/kongjue/knet-console/blob/main/README.en.md">KNet Console</a> (auto light/dark theme, demo data)</sub>
+<sub>Network overview, port status, live throughput and DNS filtering via companion dashboard <a href="src/console/README.en.md">KNet Console</a> (auto light/dark theme, demo data)</sub>
 
 </div>
 
@@ -57,9 +57,9 @@ KNet runs on the router’s extension partition. You can uninstall it or update 
 **We’re starting with ZTE routers.** We’ve tested the ZTE Nebula MAX (ZXSLC SR1010). Developers are welcome to bring KNet to more models and brands—starting with a hardware profile or a verified port map in the [AI adaptation guide](docs/ADAPT-WITH-AI.en.md).
 
 > [!IMPORTANT]
-> **Base + Console work together as a pair:** This repository is the **KNet base** (the core router service, capabilities API and built-in rescue page). The everyday web dashboard lives in its companion repository, **[KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md)**. Without the console you only have the rescue page—install and update them as a matching pair (**base first, then console**).
+> **Local integration candidate.** Base and console share this repository. Install the base first, then upload the signed console package from the rescue page.
 >
-> **Released: [v0.8.2](https://github.com/kongjue/knet/releases/latest).** Hardware testing is currently limited to [one model and firmware version](docs/COMPATIBILITY.en.md).
+> See [published builds](https://github.com/kongjue/knet/releases) and [compatibility](docs/COMPATIBILITY.en.md).
 
 ---
 
@@ -99,7 +99,7 @@ KNet runs on the router’s extension partition. You can uninstall it or update 
 - **3-part independent online updates & USB archiving:** Update base, console, and proxy separately with Ed25519 signature verification, anti-downgrade protection, and CN mirror fallback; attach USB storage for config backups and log archiving.
 - **Native LAN AI (MCP):** Built-in LAN MCP interface for read-only diagnostics and tiered network tuning.
 
-See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the companion dashboard and optional proxy.
+See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](src/console/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the companion dashboard and optional proxy.
 
 ---
 
@@ -187,7 +187,7 @@ See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](htt
 
 ## How the base, console and proxy fit together
 
-KNet splits the router service, web dashboard and proxy into three repositories, with **the base and console tightly paired for everyday use**:
+The base and console share this repository. The optional proxy has its own repository.
 
 ```text
 Router stock firmware (kept intact)
@@ -198,11 +198,11 @@ Router stock firmware (kept intact)
 
 | Part | Repository | Role & requirement | Depends on & version | License |
 | --- | --- | --- | --- | --- |
-| **Base** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service & rescue page; installed via `companion/` toolbox | Nebula MAX; version **0.8.2** | GPL-3.0 |
-| **Console** | [kongjue/knet-console](https://github.com/kongjue/knet-console/blob/main/README.en.md) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | Pairs with **KNet base 0.8.x**; version **0.8.2** | MITNC-1.0 (source-available) |
-| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: managed inside KNet Console | Pairs with **KNet base 0.8.x** (ARM64); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
+| **Base** | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) | **Required**: core service & rescue page; installed via `companion/` toolbox | Nebula MAX; version **0.9.0-alpha.1** | GPL-3.0 |
+| **Console** | [src/console](src/console/README.en.md) | **Required for daily UI**: without it you only have the rescue page; cannot run standalone | Pairs with **KNet base 0.9.x**; version **0.9.0-alpha.1** | MIT |
+| **Proxy plugin** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) | **Optional**: managed inside KNet Console | Pairs with **KNet base** (ARM64, pending verification); version **1.0.5** (package ID `zteclash`) | GPL-3.0-only |
 
-Install and update in the order **base → console → proxy plugin**. Match product versions as a batch: base `0.8.2`, console `0.8.2`, proxy plugin `1.0.5`. (Internal plugin compatibility versions inside package manifests are satisfied automatically by the base.)
+See [candidate builds](docs/MONOREPO.md) for independent component versions.
 
 ---
 
@@ -212,11 +212,11 @@ Choose the right repository before opening an Issue or Pull Request:
 
 | What you are changing / reporting | Repository |
 | --- | --- |
-| UI styling, layouts, mobile responsiveness, chassis/port diagrams, translations, demo/mock data | [kongjue/knet-console](https://github.com/kongjue/knet-console) |
+| UI styling, layouts, mobile responsiveness, chassis/port diagrams, translations, demo/mock data | [src/console](src/console) |
 | Router backend service, capabilities API, dual-WAN engine, speed-limit/cut-off enforcement, DNS & ad blocking, plugin host, signed online updates, built-in rescue page (`/ui/rescue`), installer toolbox (`KNet-Tool`), new model adaptation | [kongjue/knet](https://github.com/kongjue/knet) (**this repository**) |
 | Traffic-splitting proxy core and automatic rule updates | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) |
 
-- **Cross-repository changes:** Update `docs/console-contract/` and the backend implementation in [kongjue/knet](https://github.com/kongjue/knet) first, then open the matching frontend PR in [kongjue/knet-console](https://github.com/kongjue/knet-console) and cross-link both PRs.
+- Submit API contracts, backend and console changes in one PR.
 - **Not sure where to file?** Open an Issue in [kongjue/knet](https://github.com/kongjue/knet/issues) first and maintainers will triage it. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ---
@@ -262,7 +262,7 @@ Full steps are in [Install](docs/INSTALL.en.md). Overview:
 1. Check the model and firmware, write down your broadband account, and connect the computer with a cable.
 2. Use the toolbox built from this repository's `companion/` (`KNet-Tool`, from Releases or built from `companion/`) to enable access. The toolbox backs up the stock configuration first.
 3. In the “安装 KNet” step, select the local base package and check the signature, version and SHA-256 before you confirm.
-4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.8.2-any.kpkg` from the companion [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md) and click "试用并启用".
+4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.9.0-alpha.1-any.kpkg` from the companion [KNet Console](src/console/README.en.md) and click "试用并启用".
 5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) in the console under "面板设置 → 更新".
 
 ---
@@ -298,7 +298,7 @@ When the interface will not open, change the address path to `/ui/rescue`. Only 
 
 ## FAQ
 
-**Can I use the base without the console?**　You will only have the built-in rescue page. For everyday network management, pair it with [KNet Console](https://github.com/kongjue/knet-console/blob/main/README.en.md).
+**Can I use the base without the console?**　You will only have the built-in rescue page. For everyday network management, pair it with [KNet Console](src/console/README.en.md).
 
 **Can I install it on other models?**　Not on Lite models or toolbox-only models. Other full models have not been tested. See [Compatibility](docs/COMPATIBILITY.en.md).
 
@@ -340,7 +340,7 @@ KNet stands on these projects:
 
 - **ZTEPlus**, by MiohalationM and contributors, GPL-3.0. The KNet base, toolbox and model support all come from ZTEPlus 2.3.7. Without its groundwork and hardware acceptance tests on each model there would be no KNet.
 - [Dual WAN manager](https://github.com/kongjue/zteplus-plugin-dualwan-ipv6) (kongjue/zteplus-plugin-dualwan-ipv6), GPL-3.0. The dual WAN engine in the base comes from this plugin.
-- [HomeLab OS](https://github.com/imetn/homelab-os), by Ethan Zhao and contributors, MITNC-1.0. The [console](https://github.com/kongjue/knet-console) interface comes from it.
+- [HomeLab OS](https://github.com/imetn/homelab-os), by Ethan Zhao and contributors, MIT. The [console](src/console) interface comes from it.
 - [ZTEClash](https://github.com/longwudf/zteplus-plugin-zteclash), by longwudf, GPL-3.0. The [proxy plugin](https://github.com/kongjue/knet-proxy) comes from it.
 - [Dropbear](https://github.com/mkj/dropbear) (Matt Johnston and others, MIT-style), [musl](https://musl.libc.org/) (MIT) and the [Go](https://go.dev/) extension libraries (BSD-3-Clause), used by the toolbox.
 
@@ -348,7 +348,7 @@ The acknowledgements for the interface and the proxy are in their own repositori
 
 ## License
 
-The KNet base is released under [GPL-3.0](LICENSE). It is a modified version of ZTEPlus 2.3.7 and keeps the original copyright notices. See [SOURCE-OFFER.md](SOURCE-OFFER.md) for corresponding source. The console and the proxy plugin are separate packages; see their repositories for their licenses.
+The KNet base is released under [GPL-3.0](LICENSE). It is a modified version of ZTEPlus 2.3.7 and keeps the original copyright notices. See [SOURCE-OFFER.md](SOURCE-OFFER.md) for corresponding source. The console and the proxy plugin are separate packages; see [console notices](src/console/NOTICE.md) and the proxy repository.
 
 ## Disclaimer
 

@@ -1,0 +1,10 @@
+{
+  "ports": [{
+    "name": "eth1", "link": true, "rx_bps": 1600, "tx_bps": 9600,
+    "rates_valid": true, "errors": 0,
+    "history": [
+      {"at": "2026-01-01T00:00:00Z", "rx_bps": 800, "tx_bps": 2400},
+      {"at": "2026-01-01T00:05:00Z", "rx_bps": 1600, "tx_bps": 9600}
+    ]
+  }]
+}

@@ -4858,7 +4858,7 @@ func TestKNetMarketDirectOnly(t *testing.T) {
 	old := model.ProductVersion
 	t.Cleanup(func() { model.ProductVersion = old })
 	model.ProductVersion = "0.8.1"
-	if _, ok := marketAPIMirrorURL("/repos/kongjue/knet-console/releases/latest"); ok {
+	if _, ok := marketAPIMirrorURL("/repos/kongjue/knet/releases/latest"); ok {
 		t.Fatal("upstream API mirror enabled")
 	}
 	if _, _, _, ok := officialMarketAssetCDN("https://github.com/MiohalationM/zteplus-plugin-ddns/releases/download/v1.2.0/ddns.rpkg"); ok {
@@ -4871,9 +4871,9 @@ func TestKNetMarketDirectOnly(t *testing.T) {
 			if req.URL.Host != "api.github.com" {
 				t.Fatalf("unexpected host %s", req.URL.Host)
 			}
-			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v1.2.3","assets":[]}`)), Header: make(http.Header)}, nil
+			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"tag_name":"v1.2.3","assets":[{"id":1,"name":"knet-console-1.2.3-any.kpkg","size":4096,"state":"uploaded"}]}`)), Header: make(http.Header)}, nil
 		})}
-		rel, err := fetchMarketReleaseWithBudget(t.Context(), client, "kongjue/knet-console", nil, time.Second)
+		rel, err := fetchMarketReleaseWithBudget(t.Context(), client, "kongjue/knet", nil, time.Second)
 		if calls != 1 || (status == 200) != (err == nil) || status == 200 && rel.Tag != "v1.2.3" {
 			t.Fatalf("status=%d calls=%d err=%v", status, calls, err)
 		}

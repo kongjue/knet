@@ -4,8 +4,7 @@ import test from "node:test";
 import { Window } from "happy-dom";
 
 // The base's built-in recovery page, loaded the way the router serves it.
-const RESCUE = new URL("../../src/zteplus/web/rescue/", import.meta.url);
-const HAS_RESCUE = fs.existsSync(new URL("index.html", RESCUE));
+const RESCUE = new URL("../../zteplus/web/rescue/", import.meta.url);
 
 const replies = {
   "auth/state": { authenticated: true, csrf_token: "t", model: "Test router" },
@@ -42,7 +41,7 @@ async function openRescue(guided = false) {
 
 const texts = (doc, sel) => [...doc.querySelectorAll(sel)].filter((b) => !b.hidden).map((b) => b.textContent.trim());
 
-test("online console install requires consent and a verified, matching publisher", { skip: !HAS_RESCUE && "standalone checkout without sibling base rescue page" }, async () => {
+test("online console install requires consent and a verified, matching publisher", async () => {
   const w = await openRescue(true);
   try {
     const d = w.document;
@@ -59,7 +58,7 @@ test("online console install requires consent and a verified, matching publisher
       if (path === "rpkg/market") {
         assert.equal(init.headers["X-CSRF-Token"], "t");
         const body = JSON.parse(init.body);
-        assert.equal(body.repo, "kongjue/knet-console");
+        assert.equal(body.repo, "kongjue/knet");
         if (body.install) writes.push(body);
         result = body.install ? installed : release;
       }
@@ -88,7 +87,7 @@ test("online console install requires consent and a verified, matching publisher
     pending = w.__install();
     await answer("ok");
     await assert.rejects(pending);
-    assert.deepEqual(writes, [{repo:"kongjue/knet-console",package:42,key:0,install:true,storage:"internal"}]);
+    assert.deepEqual(writes, [{repo:"kongjue/knet",package:42,key:0,install:true,storage:"internal"}]);
     option.publisher = installed.publisher;
     installed.signature_status = "unsigned";
     pending = w.__install();
@@ -106,7 +105,7 @@ test("online console install requires consent and a verified, matching publisher
   }
 });
 
-test("rescue page: overlapping refreshes draw each section once", { skip: !HAS_RESCUE && "standalone checkout without sibling base rescue page" }, async () => {
+test("rescue page: overlapping refreshes draw each section once", async () => {
   const window = await openRescue();
   const doc = window.document;
   try {

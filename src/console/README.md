@@ -10,10 +10,10 @@
 <h3>手机和电脑都好用的路由器管理面板</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.8.2-2563eb?style=flat-square" alt="版本 0.8.2">
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-0.9.0--alpha.1-2563eb?style=flat-square" alt="版本 0.9.0-alpha.1">
   <a href="https://github.com/kongjue/knet"><img src="https://img.shields.io/badge/%E9%85%8D%E5%A5%97%E5%9F%BA%E5%BA%A7-kongjue%2Fknet-059669?style=flat-square" alt="配套基座 kongjue/knet"></a>
   <img src="https://img.shields.io/badge/%E9%80%82%E9%85%8D-%E6%A1%8C%E9%9D%A2_%26_%E6%89%8B%E6%9C%BA_%C2%B7_%E6%B7%B1%E6%B5%85%E4%B8%BB%E9%A2%98-475569?style=flat-square" alt="桌面与手机深浅主题">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MITNC--1.0-0f172a?style=flat-square" alt="MITNC-1.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-MIT-0f172a?style=flat-square" alt="MIT"></a>
 </p>
 
 <p>
@@ -55,9 +55,9 @@
 我们从中兴路由器开始，目前已在星云 MAX（SR1010）上实测。欢迎开发者一起适配更多机型，补充网口布局、设备图标和不同屏幕下的显示效果，详见 [AI 适配指引](https://github.com/kongjue/knet/blob/main/docs/ADAPT-WITH-AI.md)。
 
 > [!IMPORTANT]
-> **必须搭配 KNet 基座使用：** 本仓库是日常使用的 **Web 管理面板**，**必须安装在配套的 [KNet 基座（kongjue/knet）](https://github.com/kongjue/knet) 上运行**，不能单独安装，也不支持原厂固件或其他系统。基座提供底层能力接口与 120 秒界面试用保护，日常请成套安装与升级：**先装/升基座，再装/升面板**。
+> **需要先安装 KNet 基座。** 面板通过基座接口管理设备，试用期间如未在 120 秒内确认会自动退回。
 >
-> **已公开发布 [v0.8.2](https://github.com/kongjue/knet-console/releases/latest)。** 安装前请先核对 [机型和固件版本](https://github.com/kongjue/knet/blob/main/docs/COMPATIBILITY.md)。
+> 从 [KNet 发布页](https://github.com/kongjue/knet/releases) 获取已发布的签名包，并核对[机型与固件](../../docs/COMPATIBILITY.md)。
 
 ---
 
@@ -190,17 +190,17 @@
 ```text
 路由器原厂固件（保留）
   └── KNet 基座（底层服务、设备管控、双宽带、DNS、能力接口与救援页）
-        ├── KNet Console（本仓库：日常管理面板，必需搭配基座）
+        ├── KNet Console（src/console：日常管理面板，必需搭配基座）
         └── KNet Proxy  （可选代理插件：按域名/IP 分流，在面板里管理）
 ```
 
 | 部分 | 仓库 | 定位与必要性 | 依赖与配套版本 | 许可 |
 | --- | --- | --- | --- | --- |
-| **基座** | [kongjue/knet](https://github.com/kongjue/knet) | **必需**：底层服务与救援页，用 knet 仓库 `companion/` 工具箱安装 | 星云 MAX；版本 **0.8.2** | GPL-3.0 |
-| **控制台（面板）** | [kongjue/knet-console](https://github.com/kongjue/knet-console)（**当前仓库**） | **配套必需（日常使用）**：不装只有救援页，不能脱离基座单独安装 | 搭配 **KNet 基座 0.8.x**；版本 **0.8.2** | MITNC-1.0（源码可见） |
-| **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：按需扩展分流代理 | 搭配 **KNet 基座 0.8.x**（ARM64）；版本 **1.0.5**（包内编号 `zteclash`） | GPL-3.0-only |
+| **基座** | [knet](../../) | 提供管理服务及内置救援页 | 先安装基座 | GPL-3.0 |
+| **控制台** | [src/console](./) | 日常管理界面 | 依赖基座接口契约 | MIT |
+| **代理插件** | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) | **可选**：按需扩展分流代理 | 搭配 **KNet 基座**（ARM64）；版本 **1.0.5**（包内编号 `zteclash`） | GPL-3.0-only |
 
-按 **基座 → 控制台 → 代理插件** 的顺序安装，更新也按这个顺序。日常只需按产品版本成套搭配：基座 `0.8.2`、控制台 `0.8.2`、代理插件 `1.0.5`。（安装包清单里的内部兼容协议版本由基座自动提供，无需用户关心。）
+基座与面板各自验签、独立打包。系统更新按兼容性确定更新内容，代理插件在「插件」中单独更新。
 
 ---
 
@@ -210,11 +210,11 @@
 
 | 改动内容 / 问题类型 | 目标仓库 |
 | --- | --- |
-| 页面样式、布局、手机适配、机身/网口图、翻译、模拟数据 | [kongjue/knet-console](https://github.com/kongjue/knet-console)（**当前仓库**） |
+| 页面样式、布局、手机适配、机身/网口图、翻译、模拟数据 | [src/console](./)（**当前仓库**） |
 | 路由器后端服务、能力接口、双宽带、限速/断网执行、DNS/去广告、插件宿主、在线更新验签、内置救援页（`/ui/rescue`）、安装工具箱（`KNet-Tool`）、新机型适配 | [kongjue/knet](https://github.com/kongjue/knet) |
 | 分流代理核心与规则自动更新 | [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy) |
 
-- **跨仓库改动：** 请先在 [kongjue/knet](https://github.com/kongjue/knet) 更新 `docs/console-contract/` 与后端实现，再到 [kongjue/knet-console](https://github.com/kongjue/knet-console) 提交配套前端 PR 并互贴链接。
+- **接口变更** 请在同一个 PR 中更新[契约](../../docs/console-contract/README.md)、基座、面板和测试。
 - **不确定提哪边：** 统一先在 [kongjue/knet](https://github.com/kongjue/knet/issues) 开 Issue，由维护者协助分流。完整开发约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ---
@@ -233,8 +233,8 @@
 ## 安装
 
 1. 先按 [knet 安装说明](https://github.com/kongjue/knet/blob/main/docs/INSTALL.md) 装好配套的 **[KNet 基座](https://github.com/kongjue/knet)**（想让 AI 助手陪你装，见 [AI 安装](https://github.com/kongjue/knet/blob/main/docs/INSTALL-WITH-AI.md)）。
-2. 在基座内置的救援页上传 `knet-console-0.8.2-any.kpkg`，点“试用并启用”。界面加载成功后自动确认，120 秒内没确认会自动退回。
-3. 后续更新在控制台“面板设置 → 更新”里进行，**先升级基座，再更新面板**。
+2. 在基座内置的救援页上传 `knet-console-<version>.kpkg`，点“试用并启用”。界面加载成功后自动确认，120 秒内没确认会自动退回。
+3. 后续在「系统更新」中查看版本和兼容性提示，确认后再更新。
 
 ---
 
@@ -267,12 +267,13 @@
 
 ## 从源码构建
 
-需要 Node.js 和 pnpm。独立打包时，先在基座的 `src/zteplus` 下运行 `go build ./cmd/rpkg`，把环境变量 `RPKG_BIN` 设为生成的工具的绝对路径。开发密钥放在 `.keys/`，包输出到 `release/`。
+从仓库根目录运行以下命令。需要 Node.js、pnpm 和 Go。最后一步使用同一仓库的 rpkg 工具检查暂存目录，不读取签名密钥、不生成发行包。
 
 ```powershell
+cd src/console
 pnpm install --frozen-lockfile
 pnpm run build
-pnpm run pack
+node scripts/check-package.mjs --stage-only --skip-build
 ```
 
 源码目录：`src/features/` 是各功能页面，`src/engine/` 对接基座，`mock/` 和 `demo/` 是演示数据，`package/` 和 `scripts/` 用于打包。
@@ -281,11 +282,11 @@ pnpm run pack
 
 ## 来源与改动
 
-界面基于 [HomeLab OS](https://github.com/imetn/homelab-os)（提交 `a8f4757`）。KNet 把后端换成了 KNet 基座，新写了 DNS 与过滤、网络诊断、防火墙、插件管理、软件更新等页面，重写了代理面板（对接 ZTEClash）、设备管控和双宽带，加了 SR1010 机身图和 `.kpkg` 试用。HomeLab OS 原有的界面框架、拓扑、户型图、时光机等不算在内。清单见 [功能说明](docs/FEATURES.md#和上游相比knet-新增或改了什么)，改动说明见 [NOTICE](NOTICE.md) 第 2 节。
+界面基于 [HomeLab OS](https://github.com/imetn/homelab-os)（最初引入 `a8f4757`，本轮以 MIT 版 `e0ee0992` 为同步依据）。KNet 把后端换成了 KNet 基座，新写了 DNS 与过滤、网络诊断、防火墙、插件管理、软件更新等页面，重写了代理面板（对接 ZTEClash）、设备管控和双宽带，加了 SR1010 机身图和 `.kpkg` 试用。HomeLab OS 原有的界面框架、拓扑、户型图、时光机等不算在内。清单见 [功能说明](docs/FEATURES.md#和上游相比knet-新增或改了什么)，改动说明见 [NOTICE](NOTICE.md) 第 2 节。
 
 ## 致谢
 
-- [HomeLab OS](https://github.com/imetn/homelab-os)，Ethan Zhao 及贡献者，MITNC-1.0。控制台的界面、交互和大部分页面框架来自它。
+- [HomeLab OS](https://github.com/imetn/homelab-os)，Ethan Zhao 及贡献者，MIT。控制台的界面、交互和大部分页面框架来自它。
 - ZTEPlus 2.3.7，MiohalationM 及贡献者，GPL-3.0。控制台对接的 KNet 基座是它的修改版，见 [knet 的致谢](https://github.com/kongjue/knet#致谢)。
 - [Kubai Icons](https://github.com/kubai087/kubai-icons)，MIT，界面图标。
 - [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass)，Bilal Abdullah Gürşen，MIT，玻璃效果组件。
@@ -296,14 +297,7 @@ pnpm run pack
 
 ## 许可
 
-本项目按 [MITNC-1.0](LICENSE) 发布，这是从 HomeLab OS 继承的许可。
-
-- 它属于“源码可见”许可，不是 OSI 认可的通用开源许可。
-- 条款大体和 MIT 相同，可以使用、修改和分发。
-- 第 2 节把 Anthropic, PBC 及其关联方（包括它们的自动化系统）排除在外，不向它们授予任何权利。
-- 再分发或修改时，必须完整保留许可全文，包括第 2 节。
-
-以上是概括，不是法律意见，以 [LICENSE](LICENSE) 原文为准。第三方来源和许可见 [NOTICE](NOTICE.md)。
+本目录的面板代码遵循 [MIT](LICENSE)。分发时请保留版权及许可全文。上游来源、历史版本说明和第三方声明见 [NOTICE](NOTICE.md)。基座遵循[根目录许可](../../LICENSE)。
 
 ## 免责
 

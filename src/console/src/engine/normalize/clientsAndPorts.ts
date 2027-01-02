@@ -314,8 +314,10 @@ export function normalizeClients(
     const rxMbps = finiteNum(c.rxMbps);
     const txMbps = finiteNum(c.txMbps);
     const uptimeSec = finiteNum(c.uptimeSec);
-    // Totals come from the AP. The gateway sends 0 for a wired device: not measured, not zero.
-    const apTotals = c.band !== "wired" || Boolean(c.totalRxGb || c.totalTxGb);
+    // Wired counters may both be placeholders while the router has no estimates.
+    const rxGb = finiteNum(c.totalRxGb);
+    const txGb = finiteNum(c.totalTxGb);
+    const missingWiredCounters = c.band === "wired" && !rxGb && !txGb;
 
     nextClients.push({
       id,
@@ -342,8 +344,8 @@ export function normalizeClients(
       uptimeSec: uptimeSec !== undefined && uptimeSec > 0 ? uptimeSec : undefined,
       rxMbps,
       txMbps,
-      totalRxGb: apTotals ? finiteNum(c.totalRxGb) : undefined,
-      totalTxGb: apTotals ? finiteNum(c.totalTxGb) : undefined,
+      totalRxGb: missingWiredCounters ? undefined : rxGb,
+      totalTxGb: missingWiredCounters ? undefined : txGb,
       historyRx: nextRateHistory(online, rxMbps, sameSample, previous?.online, previous?.historyRx, c.historyRx),
       historyTx: nextRateHistory(online, txMbps, sameSample, previous?.online, previous?.historyTx, c.historyTx),
       policy: "rule",

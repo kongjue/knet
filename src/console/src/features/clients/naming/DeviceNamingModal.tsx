@@ -115,7 +115,6 @@ export function DeviceNamingModal({
       dialogRef.current?.focus();
     });
     // Only reset when transitioning from closed to open
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // Stable order: online first, then IP/MAC so live telemetry never makes rows jump while typing.

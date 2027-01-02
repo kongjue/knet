@@ -3083,7 +3083,7 @@ export const EN: Record<string, string> = {
   "公共组件状态异常：{0}，可能影响 {1}。": "Shared component issue: {0}. This may affect {1}.",
   "基座版本": "Base version",
   "许可与来源": "Licenses & attributions",
-  "界面，MITNC-1.0（源码可见）": "Interface, MITNC-1.0 (Source-Available)",
+  "界面，MIT": "Interface, MIT",
   "基座，GPL-3.0": "Base daemon, GPL-3.0",
   "代理插件，GPL-3.0": "Proxy plugin, GPL-3.0",
   "前端框架，MIT": "UI framework, MIT",

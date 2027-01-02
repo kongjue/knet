@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import { tr } from "../../i18n";
-import { useMetrics, type PortMetrics } from "../../hooks/useMetrics";
+import { useMetrics, usePortHistory, type PortMetrics } from "../../hooks/useMetrics";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { fmtBytesShort, zte } from "../../engine/zteApi";
 import {
@@ -122,7 +122,7 @@ function Ports() {
   const sr1010 = isSr1010Chassis(caps);
   const usbSupported = isSupported(caps, "usb_storage");
   const live = useMetrics(),
-    past = useMetrics(true);
+    past = usePortHistory();
   const { data } = useRouterData(() => zte<Info>("system/info"), 300000);
   const hw = data?.hardware;
   const defaultPort =

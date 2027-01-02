@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -322,7 +323,7 @@ func TestSingleComponentPlanAndInterruptedBatch(t *testing.T) {
 			{
 				ID:                "knet-console",
 				Manifest:          rpkg.Manifest{ID: "knet-console", Name: "KNet Console", Version: "0.8.3", Kind: rpkg.KindPage, Console: &rpkg.ConsoleSpec{ContractMajor: 1, MinMinor: 0}},
-				MarketRepo:        "kongjue/knet-console",
+				MarketRepo:        "kongjue/knet",
 				UpdateStatus:      "available",
 				LatestVersion:     "0.8.4-beta.2",
 				UpdateComparison:  1,
@@ -407,7 +408,7 @@ func TestMarketChannelIsolationAndNoBetaAutoInstall(t *testing.T) {
 	client := &http.Client{Transport: marketTransport(func(req *http.Request) (*http.Response, error) {
 		requestedPaths = append(requestedPaths, req.URL.RequestURI())
 		switch req.URL.RequestURI() {
-		case "/repos/kongjue/knet-console/releases?per_page=20":
+		case "/repos/kongjue/knet/releases?per_page=20":
 			body := `[
 				{"tag_name":"v0.8.4-beta.2","draft":false,"prerelease":true,"assets":[{"state":"uploaded","id":99,"name":"knet-console-0.8.4-beta.2-any.kpkg","size":4096}]},
 				{"tag_name":"v0.8.3","draft":false,"prerelease":false,"assets":[{"state":"uploaded","id":98,"name":"knet-console-0.8.3-any.kpkg","size":4096}]}
@@ -426,7 +427,7 @@ func TestMarketChannelIsolationAndNoBetaAutoInstall(t *testing.T) {
 	s := &Server{be: be}
 
 	// 1. Console UI on beta channel discovers v0.8.4-beta.2, MUST NOT auto-install even with Auto=true, Verified=true!
-	uiTarget := rpkghost.UpdateTarget{ID: "knet-console", Repo: "kongjue/knet-console", Version: "0.8.3", AssetID: 1, Auto: true, Verified: true}
+	uiTarget := rpkghost.UpdateTarget{ID: "knet-console", Repo: "kongjue/knet", Version: "0.8.3", AssetID: 1, Auto: true, Verified: true}
 	meta := s.checkReleaseMetaWithSeq(t.Context(), client, be, uiTarget, true, 1)
 	if meta.Status != "available" || meta.LatestVersion != "v0.8.4-beta.2" || !meta.LatestIsPrerelease || meta.Channel != config.UpdateChannelBeta {
 		t.Fatalf("console beta check meta=%+v", meta)
@@ -437,5 +438,94 @@ func TestMarketChannelIsolationAndNoBetaAutoInstall(t *testing.T) {
 	pMeta := s.checkReleaseMetaWithSeq(t.Context(), client, be, proxyTarget, false, 2)
 	if pMeta.Status != "available" || pMeta.Channel != config.UpdateChannelStable || pMeta.LatestVersion != "v1.0.6" {
 		t.Fatalf("proxy must stay on stable by default: %+v", pMeta)
+	}
+}
+
+func TestUnifiedConsoleReleaseFilter(t *testing.T) {
+	old := model.ProductVersion
+	t.Cleanup(func() { model.ProductVersion = old })
+	model.ProductVersion = "0.9.0"
+	const repo = "kongjue/knet"
+	var calls int
+	client := &http.Client{Transport: marketTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		var body string
+		switch req.URL.RequestURI() {
+		case "/repos/kongjue/knet/releases/latest":
+			body = `{"tag_name":"v0.9.3","assets":[{"state":"uploaded","id":1,"name":"manifest.json","size":200}]}`
+		case "/repos/kongjue/knet/releases?per_page=20":
+			body = `[
+   {"tag_name":"v0.9.4-beta.1","assets":[{"state":"uploaded","id":2,"name":"knet-console-0.9.4-beta.1-any.kpkg","size":200}]},
+   {"tag_name":"v0.9.3","assets":[{"state":"uploaded","id":3,"name":"knet-proxy-0.9.3-arm64.kpkg","size":200}]},
+   {"tag_name":"v0.9.2","assets":[{"state":"uploaded","id":4,"name":"knet-console-0.9.1-any.kpkg","size":200}]},
+   {"tag_name":"v0.9.1","assets":[{"state":"uploaded","id":5,"name":"knet-console-0.9.1-any.kpkg","size":200},{"state":"uploaded","id":6,"name":"knet-console-0.9.1.kpkg","size":200}]},
+   {"tag_name":"v0.9.0","assets":[{"state":"uploaded","id":7,"name":"knet-console-0.9.0-any.kpkg","size":200},{"state":"uploaded","id":8,"name":"zteplus.xz","size":200},{"state":"uploaded","id":9,"name":"foreign.kpkg","size":200},{"state":"uploaded","id":10,"name":"foreign.pub","size":32}]}
+  ]`
+		default:
+			t.Errorf("unexpected request %v", req.URL)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+	})}
+	rel, err := fetchMarketRelease(t.Context(), client, repo, nil)
+	if err != nil || calls != 2 || rel.Tag != "v0.9.0" || len(rel.Assets) != 1 || rel.Assets[0].ID != 7 {
+		t.Fatalf("calls=%d rel=%+v err=%v", calls, rel, err)
+	}
+	rep := &rpkg.Report{Manifest: rpkg.Manifest{ID: "knet-console", Version: "0.9.0", Arch: rpkg.ArchAny, Console: &rpkg.ConsoleSpec{ContractMajor: 1}}, SignatureStatus: rpkg.SigVerified}
+	if !verifiedConsoleAsset(rep, rel.Tag) || verifiedConsoleAsset(rep, "v0.9.1") {
+		t.Fatal("version check")
+	}
+	rep.SignatureStatus = ""
+	if verifiedConsoleAsset(rep, rel.Tag) {
+		t.Fatal("unsigned accepted")
+	}
+	s := &Server{}
+	meta := s.checkReleaseMetaWithSeq(t.Context(), client, &systemUpdateTestBackend{}, rpkghost.UpdateTarget{Repo: repo, ID: "knet-console", Version: "0.8.3", Verified: true, Auto: true}, true, 1)
+	if meta.Status != "available" || meta.LatestVersion != "v0.9.0" {
+		t.Fatalf("auto-installed or missed update: %+v", meta)
+	}
+}
+
+func TestUnifiedMarketSignedConsole(t *testing.T) {
+	old := model.ProductVersion
+	t.Cleanup(func() { model.ProductVersion = old })
+	model.ProductVersion = "0.9.0"
+	pub, priv, _ := rpkg.GenerateKeypair()
+	_, other, _ := rpkg.GenerateKeypair()
+	be := &systemUpdateTestBackend{releaseKey: pub}
+	for _, tc := range []struct {
+		name, version string
+		key           ed25519.PrivateKey
+		valid         bool
+	}{
+		{"valid", "0.9.0", priv, true},
+		{"version mismatch", "0.9.1", priv, false},
+		{"foreign publisher", "0.9.0", other, false},
+		{"unsigned", "0.9.0", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pkg := makeTestKPKG(t, rpkg.Manifest{
+				ID: "knet-console", Name: "KNet Console", Version: tc.version, Kind: rpkg.KindPage,
+				Console: &rpkg.ConsoleSpec{ContractMajor: model.ContractMajor},
+				WebUI:   &rpkg.WebUISpec{StaticDir: "site", Path: "/", Mount: "standalone", Title: "KNet Console"},
+			}, tc.key)
+			client := &http.Client{Transport: marketTransport(func(req *http.Request) (*http.Response, error) {
+				var body []byte
+				switch req.URL.Path {
+				case "/repos/kongjue/knet/releases/latest":
+					body = []byte(fmt.Sprintf(`{"tag_name":"v0.9.0","assets":[{"state":"uploaded","id":5,"name":"knet-console-0.9.0-any.kpkg","size":%d}]}`, len(pkg)))
+				case "/repos/kongjue/knet/releases/assets/5":
+					body = pkg
+				default:
+					t.Errorf("unexpected request %v", req.URL)
+				}
+				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body)), Request: req}, nil
+			})}
+			for _, install := range []bool{false, true} {
+				err := serveMarket(t.Context(), httptest.NewRecorder(), client, marketQuery{Repo: "kongjue/knet", Package: 5, Install: install}, be)
+				if (err == nil) != tc.valid {
+					t.Fatalf("install=%v err=%v", install, err)
+				}
+			}
+		})
 	}
 }

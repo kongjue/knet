@@ -1,8 +1,10 @@
+import versions from "../../../versions.json";
+import demoCaps from "../../../docs/console-contract/capabilities.example.json";
 import * as analytics from "./analytics.ts";
 import { toast } from "./badge.ts";
 import * as floorplan from "./floorplan.ts";
 import * as history from "./history.ts";
-import { APS, OPERATOR, byMac, devices, online, setMode, state, type Policy } from "./home.ts";
+import { APS, OPERATOR, byMac, devices, online, wan, setMode, state, type Policy } from "./home.ts";
 import { LANES, closeFlows, leafOf, measure, proxies, regionName, select } from "./proxy.ts";
 import { addSpeedRun, clearSpeedRuns, lastSpeedRun, speedRuns } from "./speed.ts";
 import { containers, fan, fanState, radioRows, telemetry } from "./telemetry.ts";
@@ -403,7 +405,34 @@ function demoTokensSnapshot(): Record<string, unknown> {
   };
 }
 
+function demoMetrics(q: URLSearchParams) {
+  const now = Date.now();
+  const step = 300_000;
+  const end = Math.floor(now / step) * step;
+  const count = q.get("open_bucket") === "1" ? 289 : 288;
+  const ports = demoCaps.device.ports.map(({ name, max_speed_mbps }, i) => {
+    const rates = (at: number) => {
+      const { up, down } = wan(at);
+      const rx = i === 0 ? down * .72 : i === 1 ? down * .28 : up / 3;
+      const tx = i === 0 ? up * .65 : i === 1 ? up * .35 : down / 3;
+      return { rx_bps: Math.round(rx * 8), tx_bps: Math.round(tx * 8) };
+    };
+    const history = q.get("history") === "1" ? Array.from({ length: count }, (_, n) => {
+      const at = end + (n - 288) * step;
+      return { at: new Date(at).toISOString(), ...rates(at) };
+    }) : undefined;
+    return { name, link: true, speed_mbps: max_speed_mbps, rates_valid: true, errors: 0, ...rates(now), history };
+  });
+  return { since: new Date(now - DAY).toISOString(), ports, cores: [12, 18, 25, 14], load: [.3, .4, .2], lines: [] };
+}
+
 const GET: Record<string, Handler> = {
+  capabilities: () => ({ ...demoCaps, base: { ...demoCaps.base, product_version: versions.base } }),
+  "system/info": () => ({ hardware: { cpu_name: "Demo ARM64", cpu_cores: 4, ram_mb: 512 } }),
+  metrics: ({ q }) => demoMetrics(q),
+  "dualwan/state": () => ({ config: { manager: { failover: true } }, sync: { ok: true } }),
+  "ap-report": () => ({ aps: [] }),
+  "console-ui": () => ({ active: { id: "knet-console", version: versions.console }, options: [] }),
   "auth/status": () => ({ ok: true, authEnabled: true, authenticated: true, label: OPERATOR.name, method: "whitelist" }),
   telemetry: ({ q }) => telemetry(q),
   "analytics/traffic": ({ q }) => analytics.traffic(q),

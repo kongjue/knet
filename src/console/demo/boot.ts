@@ -85,3 +85,9 @@ window.open = (url, ...rest) => {
 Object.defineProperty(navigator, "serviceWorker", { value: { register: () => Promise.resolve() }, configurable: true });
 
 showBadge();
+
+// The demo supplies the app-level API directly. The production router bridge
+// would translate these requests a second time and break synthetic auth.
+import "../src/index.css";
+import { bootLang } from "../src/i18n/boot";
+void bootLang().then(() => import("../src/render"));

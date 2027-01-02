@@ -7,7 +7,7 @@
 <main><header><img src="icon.svg" alt="">KNet 安装器</header><section><small>0.8.0 · 离线检查</small><h1>检查安装文件</h1><p>对照发布清单核对两个文件。检查只在本机进行，不会连接路由器。</p>
 <article><b>基座</b><span>待检查</span><button hidden>选择文件</button><input type=file accept=".xz"></article>
 <article><b>KNet Console</b><span>待检查</span><button hidden>选择文件</button><input type=file accept=".kpkg,.rpkg"></article>
-<aside id="notice" role="status">正在读取发布清单…</aside></section><details><summary>许可与来源</summary>本工具基于 ZTEPlus 项目，按 GPL-3.0 发布。独立的 KNet Console 界面包适用 MITNC-1.0。SHA256 仅用于核对文件完整性，请使用可信来源的清单。</details></main>
+<aside id="notice" role="status">正在读取发布清单…</aside></section><details><summary>许可与来源</summary>本工具基于 ZTEPlus 项目，按 GPL-3.0 发布。KNet Console 的上游 HomeLab OS 采用 MIT 许可。SHA256 仅用于核对文件完整性，请使用可信来源的清单。</details></main>
 <script>
 const token=location.hash.slice(1);history.replaceState(null,'',location.pathname)
 async function init(){

@@ -1,19 +1,19 @@
-# AGENTS.md — KNet 基座与工具箱（`kongjue/knet`）
+# AGENTS.md — KNet 基座、面板与工具箱（`kongjue/knet`）
 
 本文件面向 AI 编程助手（Claude Code、Codex、Cursor、Windsurf、Antigravity 等）。修改代码或撰写文档前，请先确认仓库归属、目录边界与硬性红线。
 
 ## 1. 先核对仓库归属（别进错仓库）
 
-KNet 按职责拆分为三个仓库，动手前先核对目标是否在当前仓库：
+KNet 按职责拆分为两个仓库，动手前先核对目标是否在当前仓库：
 
 | 仓库 | 职责范围 | 常见目录 |
 | --- | --- | --- |
 | **`kongjue/knet`（当前仓库）** | 路由器基座、内置救援页（`/ui/rescue`）、安装工具箱（`KNet-Tool`）、接口契约、新机型适配 | `src/zteplus/`、`src/zteplus/web/rescue/`、`companion/`、`docs/console-contract/` |
-| `kongjue/knet-console` | 管理面板 Web 界面（桌面与手机）、机身/网口图、中英文翻译、模拟演示数据 | `src/`、`mock/`、`demo/` |
+| `kongjue/knet` | 管理面板 Web 界面（桌面与手机）、机身/网口图、中英文翻译、模拟演示数据 | `src/console/` |
 | `kongjue/knet-proxy` | 可选分流代理插件（透明转发、订阅与规则更新、插件自带页） | `src/`、`geosite/`、`assets/` |
 
 **跨仓库规则：**
-- 涉及接口或能力字段变更时，必须先在 `kongjue/knet` 更新 [`docs/console-contract/`](docs/console-contract/README.md) 与后端实现，再到 `kongjue/knet-console` 提交配套前端 PR 并互贴链接；两端不得私自扩展契约。
+- 接口或能力变更在同一 PR 更新 docs/console-contract/、后端、src/console/ 与对应测试。
 - 拿不准归属时，优先建议在 `kongjue/knet` 开 Issue 分流。
 
 ## 2. 本仓库目录地图
@@ -80,3 +80,5 @@ node core/localui/testdata/knet_flow.js
 
 - **叙事与署名**：文档标题与简介讲 KNet 自身定位与功能；上游来源署名、改动对比与致谢统一放在文末“来源与改动”与“致谢”部分。
 - **发版说明**：按 **新功能 / 体验优化 / 问题修复** 分组（仅保留有内容的组），使用面向用户的人话短句，不堆砌内部实现细节；清单内说明不超过 4000 字符。
+
+面板开发先阅读 [src/console/AGENTS.md](src/console/AGENTS.md)。版本与离线构建见 [整合记录](docs/MONOREPO.md)。本地候选只执行无签名暂存检查。

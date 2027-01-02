@@ -8,6 +8,6 @@ KNet 基座是 ZTEPlus 2.3.7（作者 MiohalationM 及贡献者，GPL-3.0）的�
 - 构建脚本只输出未压缩的可执行文件。安装包要用 CRC32 校验压缩，例如 `xz -T0 -9e --check=crc32 -k dist-sr1010/zteplus`。请记录实际使用的压缩参数。
 - 双宽带引擎 `src/zteplus/internal/dualwan/` 源自 [双WAN管理](https://github.com/kongjue/zteplus-plugin-dualwan-ipv6) 插件（GPL-3.0）。
 - 构建和安装见 [README](README.md) 和 [安装说明](docs/INSTALL.md)。
-- 若分发工具箱，需同时核对 `companion/`、嵌入资源和 [第三方声明](THIRD_PARTY_NOTICES.md)。控制台和代理插件独立打包，各有自己的许可和源码说明。
+- 若分发工具箱，需同时核对 `companion/`、嵌入资源和 [第三方声明](THIRD_PARTY_NOTICES.md)。面板源码及许可位于 src/console，代理插件独立维护。
 
 完整许可见 [LICENSE](LICENSE)。

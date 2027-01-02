@@ -1,3 +1,5 @@
+import { buildDualChartBars } from "./chartBars.ts";
+export { buildDualChartBars } from "./chartBars.ts";
 import { tr } from "../../../i18n/index.ts";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WIFI_EXCELLENT_DBM, WIFI_FAIR_DBM, WIFI_GOOD_DBM } from "../../../lib/signalTone";
@@ -60,41 +62,6 @@ export function rateSpanLabel(samples: { at: number }[]) {
   const seconds = Math.round((samples[samples.length - 1].at - samples[0].at) / 1000);
   if (!Number.isFinite(seconds) || seconds <= 0) return "";
   return seconds < 60 ? tr("近 {0} 秒", seconds) : tr("近 {0} 分钟", Math.round(seconds / 60));
-}
-
-interface DualChartBar {
-  x: number;
-  down: number;
-  up: number;
-  measured: boolean;
-}
-
-export function buildDualChartBars(allDown: number[], allUp: number[], measuredW: number, stretch: boolean, live: boolean, exact = false) {
-  // Live: one fixed-width bar per sample, the newest at the right edge.
-  const room = live ? Math.max(12, Math.floor((measuredW + 1) / 3)) : Infinity;
-  const cut = exact ? 0 : Math.max(0, Math.max(allDown.length, allUp.length) - room);
-  const safeDown = allDown.slice(cut);
-  const safeUp = allUp.slice(cut);
-  const seriesLen = Math.max(safeDown.length, safeUp.length);
-  const fill = (stretch || (exact && seriesLen >= room)) && seriesLen > 0;
-  // Bars need 3 px each; exact mode keeps 1:1 slots for fixed-window histories so holes stay aligned.
-  const slotCount = exact && fill ? seriesLen : fill ? Math.min(seriesLen, Math.max(12, Math.floor(measuredW / 3))) : Math.max(12, Math.floor((measuredW + 1) / 3));
-  const pitch = fill ? measuredW / slotCount : 3;
-  const barW = exact && fill && pitch < 3
-    ? (pitch < 1.8 ? Math.min(1, pitch) : Math.round(pitch * 0.65 * 10) / 10)
-    : fill ? Math.max(2, Math.min(10, Math.floor(pitch * 0.68))) : 2;
-  const bars: DualChartBar[] = Array.from({ length: slotCount }, (_, i) => {
-    const start = seriesLen < slotCount ? i - (slotCount - seriesLen) : Math.floor((i * seriesLen) / slotCount);
-    const end = seriesLen < slotCount ? start + 1 : Math.floor(((i + 1) * seriesLen) / slotCount);
-    let down = -1;
-    let up = -1;
-    for (let k = Math.max(0, start); k < end; k++) {
-      down = Math.max(down, safeDown[k] ?? -1);
-      up = Math.max(up, safeUp[k] ?? -1);
-    }
-    return { x: fill ? Math.round((i + 0.5) * pitch * 10) / 10 : i * pitch + 1, down, up, measured: down >= 0 || up >= 0 };
-  });
-  return { pitch, barW, slotCount, bars };
 }
 
 // Omit upSeries for scalar sensors. An empty rate series is still directional.
@@ -218,7 +185,7 @@ export function DualAreaChart({
     : live
       ? activeBar && hoverIdx !== null ? liveTime(slotCount - 1 - hoverIdx) : undefined
       : activeBar && hoverIdx !== null && timeLabels?.length
-        ? timeLabels[Math.min(timeLabels.length - 1, Math.floor(((hoverIdx + 0.5) / slotCount) * timeLabels.length))]
+        ? timeLabels[activeBar.labelIndex]
         : undefined;
 
   const handlePointer = (e: React.PointerEvent<SVGSVGElement>) => {

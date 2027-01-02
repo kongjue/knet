@@ -1,6 +1,6 @@
 # KNet Console 版本渠道、统一系统更新与 Mac 开发/测试/回滚指南
 
-本文档面向参与 `kongjue/knet-console` 与 `kongjue/knet` 联动开发的维护者，说明版本渠道策略、统一系统更新交互、插件管理职责划分，以及在 macOS 上的开发、离线测试、构建与回滚验证步骤。
+本文档面向参与 `kongjue/knet` 基座和面板开发的维护者，说明版本渠道策略、统一系统更新交互、插件管理职责划分，以及在 macOS 上的开发、离线测试、构建与回滚验证步骤。
 
 ## 1. 功能与职责边界
 
@@ -28,7 +28,7 @@
 - **真实代理插件独立管理**：`ZTEClash`（`zteclash` / `provides: proxy`）在已安装插件列表中清晰展示，支持独立检查更新、一键更新、查看日志、进入独立代理配置页与安全退回上一版（不暴露危险卸载入口）；代理插件默认跟踪稳定版，不因切换系统更新渠道而自动升级。
 - **通用「选择安装包」本地安装/更新**：复用后端 `inspect-package?scope=plugin` + `installRpkgFile` + `PluginPackagePreviewModal`，按包内 ID 自动识别新装或更新、支持闪存/外接 U 盘选择与预检阻断，并拒绝误选的系统基座/界面包。
 
-## 2. 跨仓接口契约对照
+## 2. 基座与面板接口契约对照
 
 详见基座仓库 [`docs/console-contract/README.md`](../knet/docs/console-contract/README.md)（契约 1.2）：
 - `GET / PATCH /api/v1/system/update`、`POST /api/v1/system/update/check`
@@ -42,6 +42,7 @@
 在独立工作树中操作，避免全局污染与触碰签名密钥：
 
 ```sh
+cd src/console
 # 1. 准备依赖（使用 Corepack 管理的 pnpm，按 pnpm-lock.yaml 严格锁定）
 corepack pnpm --config.strict-dep-builds=false install --frozen-lockfile
 
@@ -51,9 +52,8 @@ corepack pnpm run build
 corepack pnpm run check:privacy
 corepack pnpm run demo:build
 
-# 3. 验证 .kpkg 打包与校验（仅使用临时开发密钥，严禁读取生产私钥）
-# 先从 knet 仓库编译 rpkg 工具：go build -o /tmp/rpkg ./cmd/rpkg
-node scripts/check-package.mjs --skip-build --rpkg /tmp/rpkg --out /tmp/knet-console-candidate.kpkg
+# 3. 编译同仓 rpkg 并检查暂存目录，不签名、不生成 .kpkg
+node scripts/check-package.mjs --stage-only --skip-build
 ```
 
 ## 4. 回滚验证清单

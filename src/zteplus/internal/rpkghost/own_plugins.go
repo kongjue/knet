@@ -29,7 +29,7 @@ func ownPlugin(m rpkg.Manifest) bool {
 func KNetPluginRepo(id string) string {
 	switch id {
 	case "knet-console":
-		return "kongjue/knet-console"
+		return "kongjue/knet"
 	case "zteclash":
 		return "kongjue/knet-proxy"
 	}

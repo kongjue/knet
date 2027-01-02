@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +11,7 @@ import { scanPersonalData } from "../scripts/scan-personal-data.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
-test("vite.config.ts builds to local web-homelab/dist and never writes to ../src/zteplus/web/dist", () => {
+test("vite.config.ts builds to local src/console/dist and never writes to ../src/zteplus/web/dist", () => {
   const cfg = fs.readFileSync(path.join(ROOT, "vite.config.ts"), "utf8");
   assert.doesNotMatch(cfg, /src\/zteplus\/web\/dist/);
   assert.match(cfg, /outDir:\s*["']dist["']/);
@@ -20,7 +22,7 @@ test("package/manifest.json conforms to console-contract 1.0 page plugin spec", 
   assert.equal(manifest.format, 1);
   assert.equal(manifest.id, "knet-console");
   assert.equal(manifest.name, "KNet Console");
-  assert.equal(manifest.version, "0.8.4-beta.2");
+  assert.equal(manifest.version, JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version);
   assert.equal(manifest.revision, 1);
   assert.equal(manifest.kind, "page");
   assert.equal(manifest.arch, "any");
@@ -29,16 +31,21 @@ test("package/manifest.json conforms to console-contract 1.0 page plugin spec", 
   assert.equal(manifest.web_ui.title, "KNet Console");
 });
 
-test("LICENSE and NOTICE.md exist and state source-available terms accurately", () => {
-  const license = fs.readFileSync(path.join(ROOT, "LICENSE"), "utf8");
-  assert.match(license, /MIT \+ NO CLAUDE License \(MITNC-1\.0\)/);
-  assert.match(license, /NO CLAUDE EXCLUSION/);
-
+test("packaged notices preserve the upstream MIT license and runtime attributions", () => {
+  const license = fs.readFileSync(path.join(ROOT, "LICENSE"));
+  assert.equal(createHash("sha256").update(license).digest("hex"),
+    "10a4dfbb85f4e6ccd1a020a51f4ca196a8a1169c523d032a1f4b636015e1e593");
   const notice = fs.readFileSync(path.join(ROOT, "NOTICE.md"), "utf8");
-  assert.match(notice, /源码可见/);
-  assert.doesNotMatch(notice, /开源/);
   assert.match(notice, /a8f47577803451fc0c06c89adb47c60551927747/);
-  assert.match(notice, /待核实/);
+  assert.match(notice, /e0ee0992efc6865684d2b0898bb89e41a5b47949/);
+  const require = createRequire(import.meta.url);
+  for (const [name, from] of [["react"], ["react-dom"], ["kubai-icons-react"],
+    ["scheduler", "react-dom"], ["kubai-icons", "kubai-icons-react"]]) {
+    const resolve = from ? createRequire(require.resolve(from + "/package.json")) : require;
+    const dir = path.dirname(resolve.resolve(name + "/package.json"));
+    assert.ok(notice.includes(fs.readFileSync(path.join(dir, "LICENSE"), "utf8").trim()), name);
+  }
+  assert.ok(notice.includes(fs.readFileSync(path.join(ROOT, "vendor/liquid-glass/LICENSE"), "utf8").trim()));
 });
 
 test("injectConsoleMeta writes console-ui meta tag cleanly and verifyRootAssetPaths enforces root /assets/", () => {

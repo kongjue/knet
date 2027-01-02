@@ -102,7 +102,7 @@
 
 ## 和上游相比，KNet 新增或改了什么
 
-对比依据：本地 KNet 分支里的 `web-homelab` 相对 HomeLab OS 提交 `a8f4757` 的文件差异，以及 [NOTICE.md](../NOTICE.md) 第 2 节。
+对比依据：本地 KNet 分支里的 `src/console` 相对 HomeLab OS 提交 `a8f4757` 的文件差异，以及 [NOTICE.md](../NOTICE.md) 第 2 节。
 
 | 改动 | 说明 |
 | --- | --- |

@@ -40,7 +40,7 @@ async function callMock(method, apiPath, body) {
 test("semantic plugin filter hides knet-console and legacy system UI, keeps proxy and third-party page plugins", () => {
   const src = fs.readFileSync(path.join(ROOT, "src/features/plugins/pluginFilter.ts"), "utf8");
   assert.match(src, /KNOWN_SYSTEM_CONSOLE_IDS\s*=\s*new Set\(\["knet-console", "homelab-ui"\]\)/);
-  assert.match(src, /KNOWN_SYSTEM_CONSOLE_REPOS\s*=\s*new Set\(\["kongjue\/knet-console"\]\)/);
+  assert.match(src, /KNOWN_SYSTEM_CONSOLE_REPOS\s*=\s*new Set\(\["kongjue\/knet", "kongjue\/knet-console"\]\)/);
   // Ensure PROXY_PLUGIN_ID is NOT filtered out of installed plugins
   assert.doesNotMatch(src, /if \(p\.id === PROXY_PLUGIN_ID\) return false/);
 

@@ -2,7 +2,7 @@
 
 # Features
 
-This page covers the KNet base, the service that runs on the router. Day-to-day use is in [KNet Console](https://github.com/kongjue/knet-console/blob/main/docs/FEATURES.en.md), the proxy in [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.en.md).
+This page covers the KNet base, the service that runs on the router. Day-to-day use is in [KNet Console](../src/console/docs/FEATURES.en.md), the proxy in [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.en.md).
 
 ## Status labels
 
@@ -26,7 +26,7 @@ Upstream ZTEPlus compiles its web panel into the program, so a new panel means a
 After "Try and activate" on the recovery page, the new interface applies to this browser only. It confirms itself once it has loaded. If it is not confirmed within 120 seconds the router returns to the previous interface or the recovery page and records why. The first activation, a change of publisher or an unverified source asks for the KNet panel password (port 9099).
 
 **Built-in recovery page** · Local tests
-The recovery page is compiled into the base and appears when the interface package is broken, disabled or incompatible. `/ui/rescue` sends only this browser to it and `/ui/default` leaves it. On first visit to port 9099, the user sets the panel password. From the recovery page you can upload an interface, restore an older interface, restore a settings snapshot, disable or re-enable all plugins, roll back the base and leave safe mode; the next-version recovery page also adds an online KNet Console install button from `kongjue/knet-console` (requires an existing public release, so manual upload is still required for now, and trial activation still requires authorization).
+The recovery page is compiled into the base and appears when the interface package is broken, disabled or incompatible. `/ui/rescue` sends only this browser to it and `/ui/default` leaves it. On first visit to port 9099, the user sets the panel password. From the recovery page you can upload an interface, restore an older interface, restore a settings snapshot, disable or re-enable all plugins, roll back the base and leave safe mode; the next-version recovery page also adds an online KNet Console install button from `kongjue/knet` (requires an existing public release, so manual upload is still required for now, and trial activation still requires authorization).
 
 **Snapshot before risky changes** · Local tests
 Before a base update, a plugin install or upgrade, or a change of default interface, the base takes a settings snapshot. Each of the three kinds has its own quota. If the snapshot fails the change does not just go ahead; you are asked whether to skip the backup.

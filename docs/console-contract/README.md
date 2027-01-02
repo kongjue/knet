@@ -123,7 +123,7 @@
   - `GET /api/v1/system/update`：`channel`、`available_channels`、`is_prerelease`、`channel_fallback`、`channel_message`。
   - `POST /api/v1/system/update/check`：`channel`、`latest_is_prerelease`、`channel_fallback`、`channel_message`。
   - `GET /api/v1/rpkg` 与 `POST /api/v1/rpkg/check-updates`：`update_channel`、`update_comparison`、`latest_is_prerelease`、`channel_fallback`；即使状态为 `current`，也会保留 `latest_version` 以便前端在运行测试版切回稳定版时（`comparison < 0`）展示真实版本提示而不降级。
-  - `POST /api/v1/rpkg/market`：请求可带 `channel`，响应可带 `channel`、`prerelease`、`channel_fallback`。仅官方固定仓库允许 `beta`，且系统渠道切换仅作用于基座（`kongjue/knet`）与系统界面（`kongjue/knet-console`）；代理插件（`kongjue/knet-proxy`）默认保持 `stable` 独立管理，第三方插件始终为 `stable`。测试版与预发布版本永不自动后台安装。
+  - `POST /api/v1/rpkg/market`：请求可带 `channel`，响应可带 `channel`、`prerelease`、`channel_fallback`。仅官方固定仓库允许 `beta`，且系统渠道切换仅作用于基座（`kongjue/knet`）与系统界面（`kongjue/knet`）；代理插件（`kongjue/knet-proxy`）默认保持 `stable` 独立管理，第三方插件始终为 `stable`。测试版与预发布版本永不自动后台安装。
 - 缓存按渠道独立隔离（基座内存按 `channel` 分桶，市场按 `repo@channel` 分桶）。当 `beta` 渠道列表接口暂时不可用时，回退检查官方稳定版并上报 `channel_fallback: true` 与中文 `channel_message`。
 
 ### 统一系统更新与服务端安装包识别（1.2 新增）
@@ -147,3 +147,7 @@
 - 界面继续兼容 1.0。仅在能力可用、接口已开启、密钥已配置、授权状态明确且存在对应工具时展示更新开关。不要按版本号推测授权。
 - 缺少能力或不支持时隐藏入口。暂时读不到状态时显示提示并允许重试，不能用缓存确认授权。授权上下文变化时取消尚未提交的确认。
 - 修改 `allow_update` 使用现有的会话和 CSRF 保护的 `PATCH /api/v1/ai`。仅开启这一项不授予安装、试用或回退权限。安装、试用和回退还需要 `allow_write`，单项禁用仍然生效。撤销密钥后清除更新授权。
+
+## 端口趋势的当前采样
+
+`GET /api/v1/metrics?history=1&open_bucket=1` 在每个端口的 history 末尾附加当前五分钟窗口的临时平均速率，示例见 [metrics.example.json](metrics.example.json)。时间为窗口首次采样时间，速率按累计字节和实际采样时长计算。没有有效增量或时长不足时省略。每次刷新替换序列，避免重复累加。仅传 history=1 仍只返回已结算点。旧基座可忽略新参数，WAN 历史不变。

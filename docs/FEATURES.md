@@ -2,7 +2,7 @@
 
 # 功能说明
 
-这里写 KNet 基座（路由器上运行的服务）的功能。日常操作在 [KNet Console](https://github.com/kongjue/knet-console/blob/main/docs/FEATURES.md) 里，代理在 [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.md) 里。
+这里写 KNet 基座（路由器上运行的服务）的功能。日常操作在 [KNet Console](../src/console/docs/FEATURES.md) 里，代理在 [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/docs/FEATURES.md) 里。
 
 ## 状态怎么看
 
@@ -26,7 +26,7 @@ KNet 0.8.1 仍私有未发布。下文中新版工具箱三步向导（`knet-too
 在救援页点“试用并启用”后，新界面只对当前浏览器生效。界面加载成功会自己确认；120 秒内没确认，就退回原来的界面或救援页，并记下原因。第一次启用界面、发布者变了或来源未验证时，试用需要输入面板密码（KNet，9099 端口）。
 
 **内置救援页**　本地测试
-救援页编译在基座里，界面包坏了、被停用或不兼容时自动显示。访问 `/ui/rescue` 只让当前浏览器进入救援页，`/ui/default` 退出。首次打开 9099 端口时由用户自己设置面板密码。救援页能上传界面包、退回界面、恢复设置快照、停用或重新启用全部插件、退回上一版基座、退出安全模式；下一版开发中的救援页另增加了从 `kongjue/knet-console` 在线安装 KNet Console 的入口（需已有公开发布才可用，当前仍需手动上传，且试用仍需授权）。
+救援页编译在基座里，界面包坏了、被停用或不兼容时自动显示。访问 `/ui/rescue` 只让当前浏览器进入救援页，`/ui/default` 退出。首次打开 9099 端口时由用户自己设置面板密码。救援页能上传界面包、退回界面、恢复设置快照、停用或重新启用全部插件、退回上一版基座、退出安全模式；下一版开发中的救援页另增加了从 `kongjue/knet` 在线安装 KNet Console 的入口（需已有公开发布才可用，当前仍需手动上传，且试用仍需授权）。
 
 **改动前自动快照**　本地测试
 升级基座、安装或升级插件、切换默认界面之前，基座先给当前设置拍一张快照，三类各有独立名额，互不挤占。拍不成时不会直接继续，会先问你是否跳过备份。

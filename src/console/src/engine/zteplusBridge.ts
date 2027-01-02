@@ -8,7 +8,6 @@ import { getCapabilitiesSnapshot, isSupported, refreshCapabilitiesIfOlder } from
 import { historyEntry, type HistoryPage } from "./historyEvents";
 import { zteMessage, type ZteExtras, type ZteWan } from "./zteApi.ts";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = Record<string, any>;
 
 let installed = false;

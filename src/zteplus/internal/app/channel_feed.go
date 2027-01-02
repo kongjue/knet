@@ -12,6 +12,7 @@ import (
 
 	"zteplus/internal/config"
 	"zteplus/internal/model"
+	"zteplus/internal/rpkghost"
 	"zteplus/internal/server"
 )
 
@@ -22,7 +23,7 @@ const (
 )
 
 // homelabReleasesAPI points to the official KNet GitHub Releases list API for
-// beta channel discovery. Overridable only in package-internal unit tests.
+// per-component discovery. Overridable only in package-internal unit tests.
 var homelabReleasesAPI = "https://api.github.com/repos/kongjue/knet/releases?per_page=20"
 
 type githubReleaseAsset struct {
@@ -75,10 +76,9 @@ func homelabTagManifestURL(tag string) (string, bool) {
 	return u, true
 }
 
-// discoverHomelabBetaManifestURL queries the official kongjue/knet GitHub
-// Releases API and selects the highest SemVer non-draft release (including both
-// stable and prerelease/beta tags) that contains an uploaded manifest.json asset.
-func (a *App) discoverHomelabBetaManifestURL(ctx context.Context) (string, error) {
+// A release may contain only the UI. Select the highest eligible base
+// release with an uploaded manifest; verify its signature separately.
+func (a *App) discoverHomelabManifestURL(ctx context.Context, includeBeta bool) (string, error) {
 	reqCtx, cancel := context.WithTimeout(ctx, updateManifestDirectTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, homelabReleasesAPI, nil)
@@ -117,17 +117,17 @@ func (a *App) discoverHomelabBetaManifestURL(ctx context.Context) (string, error
 	}
 	var bestTag, bestVer, bestURL string
 	for _, rel := range releases {
-		if rel.Draft {
+		if rel.Draft || !includeBeta && (rel.Prerelease || rpkghost.IsPrereleaseVersion(rel.TagName)) {
 			continue
 		}
 		tag := strings.TrimSpace(rel.TagName)
 		ver := strings.TrimPrefix(strings.TrimPrefix(tag, "v"), "V")
-		if !model.ValidProductVersion(ver) {
+		if _, valid := rpkghost.ComparePluginVersions(tag, "0.0.0"); !valid || !model.ValidProductVersion(ver) {
 			continue
 		}
 		hasManifest := false
 		for _, asset := range rel.Assets {
-			if strings.EqualFold(strings.TrimSpace(asset.Name), "manifest.json") &&
+			if asset.Name == "manifest.json" &&
 				asset.State == "uploaded" && asset.ID > 0 && asset.Size > 0 && asset.Size <= maxUpdateManifestBytes {
 				hasManifest = true
 				break
@@ -174,7 +174,7 @@ func (a *App) resolveAndFetchHomelabManifest(
 	keyPath := a.onlineUpdateKey(cfg)
 
 	if usingOfficialDefault && ch == config.UpdateChannelBeta {
-		betaURL, discoverErr := a.discoverHomelabBetaManifestURL(ctx)
+		betaURL, discoverErr := a.discoverHomelabManifestURL(ctx, true)
 		if discoverErr == nil {
 			man, usedMirror, err = a.fetchVerifiedUpdateManifest(ctx, betaURL, keyPath)
 			if err == nil {
@@ -197,10 +197,22 @@ func (a *App) resolveAndFetchHomelabManifest(
 		if err != nil {
 			return server.UpdateManifest{}, homelabManifestURL, "", true, homelabBetaFallbackMessage, err
 		}
+		if isPrereleaseVersion(man.ProductVersion) {
+			return server.UpdateManifest{}, homelabManifestURL, "", true, homelabBetaFallbackMessage, errPrereleaseOnStable
+		}
 		return man, homelabManifestURL, usedMirror, true, homelabBetaFallbackMessage, nil
 	}
 
 	man, usedMirror, err = a.fetchVerifiedUpdateManifest(ctx, rawURL, keyPath)
+	if usingOfficialDefault && ch == config.UpdateChannelStable && errors.Is(err, errNoRelease) {
+		// Latest may be console-only. Never fall back on verification errors.
+		found, discoveryErr := a.discoverHomelabManifestURL(ctx, false)
+		if discoveryErr != nil {
+			return server.UpdateManifest{}, rawURL, "", false, "", discoveryErr
+		}
+		rawURL = found
+		man, usedMirror, err = a.fetchVerifiedUpdateManifest(ctx, rawURL, keyPath)
+	}
 	if err != nil {
 		return server.UpdateManifest{}, rawURL, "", false, "", err
 	}

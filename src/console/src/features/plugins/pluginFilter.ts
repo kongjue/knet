@@ -7,7 +7,7 @@ export const RUNTIME_BOX_ID = "zteplus-box";
 export const KNOWN_SYSTEM_CONSOLE_IDS = new Set(["knet-console", "homelab-ui"]);
 
 /** Known system console UI repositories excluded from ordinary plugin market browsing. */
-export const KNOWN_SYSTEM_CONSOLE_REPOS = new Set(["kongjue/knet-console"]);
+export const KNOWN_SYSTEM_CONSOLE_REPOS = new Set(["kongjue/knet", "kongjue/knet-console"]);
 
 export interface PluginLike {
   id: string;

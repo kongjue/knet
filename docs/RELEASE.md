@@ -1,10 +1,16 @@
 # KNet 在线发布与回退
 
-基座、面板和代理插件独立发布，未变更的组件无需重发。下文设为 Latest 的操作只适用于正式版。测试版须标为 prerelease 并保持原稳定版 Latest，先执行 [MCP 面板候选发布门槛与恢复演练](console-contract/MCP-TRIAL-ACCEPTANCE.md#发布者最小演练)。公开发行资源须允许客户端匿名读取。插件市场还依赖 GitHub API，单独给它一个静态下载地址无效。不要把令牌放进清单或镜像 URL。
+基座与面板共用 kongjue/knet 的发行页，代理插件独立发布，未变更的组件无需重发。下文设为 Latest 的操作只适用于正式版。测试版须标为 prerelease 并保持原稳定版 Latest，先执行 [MCP 面板候选发布门槛与恢复演练](console-contract/MCP-TRIAL-ACCEPTANCE.md#发布者最小演练)。公开发行资源须允许客户端匿名读取。插件市场还依赖 GitHub API，单独给它一个静态下载地址无效。不要把令牌放进清单或镜像 URL。
+
+## 本地候选与版本
+
+依赖与验收见 [整合记录](MONOREPO.md)。暂存归档不可直接安装。
+
+同一标签 v<product> 下只发布改动的组件，发布组件版本必须与标签一致。基座提供 manifest.json、zteplus.xz，面板仅提供一个 knet-console-<版本>-any.kpkg。稳定渠道最新发行缺少目标组件时回查最近 20 条，测试渠道也在最近 20 条内选择。连续单组件发行应留意此窗口。代理不进入系统发行。旧面板源不做自动迁移，首次切换使用手动验签安装。
 
 ## 基座 · kongjue/knet
 
-1. 在仓库根目录核对 `build-sr1010.ps1` 的产品版本和兼容版本。发布公钥取自 `HOMELAB_RELEASE_PUBKEY` 或根目录 `release.pub`，内容是 32 字节 Ed25519 公钥的标准 Base64。旧设备也必须已内置同一把自有公钥。缺失、无效或与上游公钥相同都会禁用在线更新。先在离线环境保留上一版包、配置和救援入口。
+1. 在仓库根目录核对 `versions.json` 的组件版本和兼容版本。发布公钥取自 `HOMELAB_RELEASE_PUBKEY` 或根目录 `release.pub`，内容是 32 字节 Ed25519 公钥的标准 Base64。旧设备也必须已内置同一把自有公钥。缺失、无效或与上游公钥相同都会禁用在线更新。先在离线环境保留上一版包、配置和救援入口。
 2. 用独立 PowerShell 进程构建，避免把交叉编译环境带到签名命令。构建只输出 ELF，另用 xz 压缩。先把以前的产物移入独立归档目录，确保本次输出路径空闲。每次构建记录控制台打印的 UTC 分钟构建号，同一分钟不要重复发布同一产品版本。
 
 ```powershell
@@ -42,16 +48,16 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
 
 | 仓库 | 正式标签示例 | Release 资产示例 |
 | --- | --- | --- |
-| kongjue/knet-console | v0.8.2 | knet-console-0.8.2-any.kpkg |
+| kongjue/knet | v0.8.2 | knet-console-0.8.2-any.kpkg |
 | kongjue/knet-proxy | v1.2.3 | knet-proxy-1.2.3-arm64.kpkg |
 
 版本仅示例。按实际架构填名，纯界面可用 any。仓库名不要求上游前缀。包内 ID 保持不变，标签与包内 manifest.version 对齐。用递增 SemVer，可带 v，单改 +build 不算升级。无法比较的标签可能提示可用，但不会自动安装。单个 Release 最好只放一个匹配目标的包。市场按扩展名识别 .kpkg 或 .rpkg，按点、横线、下划线分词识别架构与 shared 等变体。资产须已上传、ID 为正、大小非零、名称不超过 200 字节。内置存储上限 32 MiB，USB 128 MiB，另受空间预算和解包限制。
 
 - 按组件构建脚本准备目录，从 `src/zteplus` 使用 `go run ./cmd/rpkg pack -dir <目录> -key <种子路径> -out <包路径>` 签包，再用 `go run ./cmd/rpkg verify -in <包路径> -pub <rpkg公钥路径>` 离线验包。发布包应带文件摘要、发布者指纹和包内 signature.sig。使用与基座内置公钥对应的种子，`app/own_packages.go` 在未指定公钥且识别出自家发布者时自动选用内置公钥。选钥探测支持 USB 上限，实际安装仍按存储位置限制。
 - **无需随 Release 附带 .pub、.sha256 或独立 .sig**。更新页传 key=0，不会下载旁边的公钥。市场可显式选择不超过 256 字节的 .pub，格式为 64 位十六进制公钥，可带 `rpkg-v1-public ` 前缀，与基座 Base64 文件不同。镜像所需摘要来自 GitHub 资产 digest，不读取旁挂校验文件。
-- `web-homelab/src/features/settings/update/{UpdatePanel.tsx,api.ts}` 根据 market_repo 判断是否有源。检查调用 `POST /api/v1/rpkg/check-updates`，只检查。点击升级先 POST 到 `rpkg/market` 取仓库 Latest，再选首个架构和内置空间匹配的包，传 repo、package 资产 ID、key=0、install=true 再次 POST。此路径没有明确选择 USB 或消除多变体歧义。界面更新后按页面提示试用、确认，代理更新后检查服务。保留上一版签名包与配置快照，失败时恢复旧包及必要配置。
+- 系统更新使用统一预览和分阶段执行，代理仅在插件页操作。面板试用保留 120 秒确认期限。
 - `internal/server/market_updates.go` 经 `/repos/{owner}/{repo}/releases/latest` 比较标签与已装版本，已装资产 ID 相同不更新。服务启动约两分钟后开始后台检查，每轮结束后再等 24 小时。自动安装还要求开启 AutoUpdate、可信市场记录、匹配架构和依赖变体、空间充足、选包无歧义、快照成功。用已保存发布者公钥验包，要求 ID、发布者、已装状态匹配、有文件摘要、包内版本严格升高。自有构建的手动市场升级也要求包内版本严格升高，无法比较或相同均拒绝。手动上传旧包仍可恢复。
-- **存量包迁移**。基座固定 `knet-console → kongjue/knet-console` 和 `zteclash → kongjue/knet-proxy`。已安装包的验签状态、保存的发布者公钥及指纹均匹配内置公钥后，更新页的 market_repo 和后台检查目标才会提供对应来源。此时资产 ID 仍为 0，自动安装不可用。首次点击在线升级时，市场下载真实资产，核对仓库、正数资产 ID、包内 ID、主机支持的架构、与已装包相同的架构、内置公钥签名、文件摘要和更高版本。安装成功才持久化来源。之后可开启自动更新。不能靠上传同名包、指定其他仓库或随包更换公钥取得绑定。
+- **存量包迁移**。基座固定 `knet-console → kongjue/knet` 和 `zteclash → kongjue/knet-proxy`。已安装包的验签状态、保存的发布者公钥及指纹均匹配内置公钥后，更新页的 market_repo 和后台检查目标才会提供对应来源。此时资产 ID 仍为 0，自动安装不可用。首次点击在线升级时，市场下载真实资产，核对仓库、正数资产 ID、包内 ID、主机支持的架构、与已装包相同的架构、内置公钥签名、文件摘要和更高版本。安装成功才持久化来源。之后可开启自动更新。不能靠上传同名包、指定其他仓库或随包更换公钥取得绑定。
 - 尚未发布更高版本时无需重新安装，等待新版即可。旧包未验签或缺失可信公钥记录时，先手动上传由同一内置密钥签名的正常包。手动重装会清除市场资产 ID。固定仓库 Latest API 返回 404 时更新检查记录 `update_status: "no_release"`，不计为失败，内存缓存 15 分钟。后台检查与基座自动检查独立。
 - 源码入口为 `internal/rpkghost/own_plugins.go`、`manager.go`、`internal/app/own_packages.go`、`internal/server/market.go` 和 `market_updates.go`。
 
@@ -67,8 +73,8 @@ Get-FileHash dist-sr1010/zteplus.xz -Algorithm SHA256
 
 - **默认渠道**：所有新老设备默认使用 `stable`（稳定版），旧配置缺省或包含未知渠道值时自动迁移为 `stable`。
 - **渠道范围**：
-  - `stable`：基座读取 `https://github.com/kongjue/knet/releases/latest/download/manifest.json`（并拒绝 `product_version` 带预发布后缀的清单）；界面读取 `kongjue/knet-console` 的 `/releases/latest`（拒绝 draft 与 prerelease）。
-  - `beta`：基座通过官方 `https://api.github.com/repos/kongjue/knet/releases?per_page=20` 筛选非草稿、合法 SemVer 且包含已上传 `manifest.json` 资产的正式版与测试版，按 SemVer 2.0.0 选取最高版本后，从规范地址 `https://github.com/kongjue/knet/releases/download/<tag>/manifest.json` 下载并执行相同的 Ed25519 验签、哈希、架构与包内标记校验；界面对 `kongjue/knet-console` 同理拉取 `/releases?per_page=20` 筛选匹配本机架构的最高 SemVer（含正式版与 Beta）。
+  - `stable`：基座读取 `https://github.com/kongjue/knet/releases/latest/download/manifest.json`（并拒绝 `product_version` 带预发布后缀的清单）；界面读取 `kongjue/knet` 的 `/releases/latest`（拒绝 draft 与 prerelease）。
+  - `beta`：基座通过官方 `https://api.github.com/repos/kongjue/knet/releases?per_page=20` 筛选非草稿、合法 SemVer 且包含已上传 `manifest.json` 资产的正式版与测试版，按 SemVer 2.0.0 选取最高版本后，从规范地址 `https://github.com/kongjue/knet/releases/download/<tag>/manifest.json` 下载并执行相同的 Ed25519 验签、哈希、架构与包内标记校验；界面对 `kongjue/knet` 同理拉取 `/releases?per_page=20` 筛选匹配本机架构的最高 SemVer（含正式版与 Beta）。
   - **独立代理插件**：`kongjue/knet-proxy` 在插件管理页独立管理，默认保持 `stable` 渠道，不随系统更新渠道切换而自动升级。
   - **安全约束**：切换渠道不触发重启、不自动降级、不自动安装；处于 `beta` 渠道或遇到预发布包时禁用后台自动安装；用户从测试版切回稳定版时若本地版本高于最新稳定版，只展示真实版本提示而不降级；测试渠道列表不可用时回退检查稳定版并展示明确提醒。
 - **Mac 开发与离线构建验证**（不读取私钥、不推送发布）：

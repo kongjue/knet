@@ -7,6 +7,7 @@ import {
   type LiveSpeedHistoryItem,
   type SpeedSample,
 } from "../../engine/liveAdapter";
+import { measureLanUpload } from "./lanUpload";
 import { rollingAverageMbps } from "./speedCurve";
 
 export type SpeedMode = "wan" | "lan";
@@ -253,44 +254,23 @@ async function executeLanSpeedTest(
     }
 
     setRunState((prev) => ({ ...prev, stage: "up", phaseText: tr("内网上传测速中…") }));
-    const UL_BUDGET_MS = 3000;
-    const ulStart = performance.now();
-    let ulBytes = 0;
-    let ulOkCount = 0;
-    let ulLastError: string | null = null;
-    const payload = new Uint8Array(2 * 1024 * 1024);
-    const ulPoints: SpeedSample[] = [];
-    while (!ctrl.signal.aborted && performance.now() - ulStart < UL_BUDGET_MS) {
-      const remainingMs = UL_BUDGET_MS - (performance.now() - ulStart);
-      const reqTimeoutMs = Math.max(2_000, Math.min(15_000, Math.ceil(remainingMs) + 2_000));
-      const cStart = performance.now();
-      try {
-        const res = await httpRaw(`/api/v1/lan-speed/up?t=${Date.now()}`, {
-          method: "POST",
-          body: payload,
-          signal: ctrl.signal,
-          timeoutMs: reqTimeoutMs,
+    const upload = await measureLanUpload(
+      ctrl.signal,
+      async (idx, body, signal) => {
+        const res = await httpRaw(`/api/v1/lan-speed/up?w=${idx}&t=${Date.now()}`, {
+          method: "POST", body, signal, timeoutMs: 4000,
         });
-        if (!res.ok) {
-          ulLastError = tr("内网上传测速失败 (HTTP {0})", res.status);
-          break;
-        }
-        ulOkCount += 1;
-        ulBytes += payload.byteLength;
-        const mbps = +((payload.byteLength * 8) / 1000 / Math.max(1, performance.now() - cStart)).toFixed(1);
-        const sampleMs = Math.max((ulPoints[ulPoints.length - 1]?.ms ?? 0) + 1, Math.round(performance.now() - ulStart));
-        ulPoints.push({ ms: sampleMs, mbps });
-        const upSamples = [...ulPoints];
-        setLive((prev) => ({ ...prev, up: rollingAverageMbps(upSamples) ?? mbps, upSamples }));
-      } catch (err) {
-        if (ctrl.signal.aborted) return;
-        ulLastError = err instanceof Error ? err.message : tr("内网上传测速失败");
-        break;
-      }
-    }
+        if (!res.ok) throw new Error(tr("内网上传测速失败 (HTTP {0})", res.status));
+      },
+      (upSamples) => {
+        const up = rollingAverageMbps(upSamples) ?? upSamples[upSamples.length - 1].mbps;
+        setLive((prev) => ({ ...prev, up, upSamples }));
+      },
+    );
     if (ctrl.signal.aborted) return;
 
-    const ulSucceeded = ulOkCount > 0 && ulBytes > 0;
+    const ulSucceeded = upload.bytes > 0 && !upload.failure;
+    const ulLastError = upload.failure?.message;
     if (!dlSucceeded && !ulSucceeded) {
       const reason = dlLastError || ulLastError || tr("内网吞吐测速失败，未获取到有效样本");
       setLive(EMPTY_LIVE);
@@ -298,9 +278,7 @@ async function executeLanSpeedTest(
       return;
     }
 
-    const finalUp = ulSucceeded
-      ? +((ulBytes * 8) / 1e6 / Math.max(0.2, (performance.now() - ulStart) / 1000)).toFixed(1)
-      : null;
+    const finalUp = ulSucceeded ? upload.mbps : null;
     if (!dlSucceeded || !ulSucceeded) {
       const partialReason = !dlSucceeded
         ? dlLastError || tr("内网下载测速失败")
@@ -322,19 +300,23 @@ async function executeLanSpeedTest(
 
     setLive((prev) => ({ ...prev, down: finalDown, up: finalUp, durationSec: elapsedSecondsSince(startedAt) }));
     setRunState((prev) => ({ ...prev, stage: "done", phaseText: tr("已完成"), errorMsg: null }));
-    await addSpeedHistory({
+    const saved = await addSpeedHistory({
       type: "lan",
       downMbps: finalDown,
       upMbps: finalUp,
-      // The browser cannot tell how much of a failed chunk was sent.
-      ...(dlLastError || ulLastError ? {} : { downBytes: dlBytes, upBytes: ulBytes }),
+      ...(dlLastError ? {} : { downBytes: dlBytes }),
+      ...(upload.truncated ? {} : { upBytes: upload.bytes }),
       latencyMs: avgPing,
       jitterMs: jitter,
       target: tr("内网直连"),
       source: "browser-lan",
       downSamples: dlPoints,
-      upSamples: ulPoints,
+      upSamples: upload.samples,
     });
+    if (ctrl.signal.aborted) return;
+    if (!saved.ok) {
+      setRunState((prev) => ({ ...prev, errorMsg: tr("{0}（未写入测速历史）", saved.error || tr("保存失败")) }));
+    }
     await reloadHistory();
   } catch (e) {
     if (!ctrl.signal.aborted) {

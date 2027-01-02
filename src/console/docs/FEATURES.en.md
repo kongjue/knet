@@ -102,7 +102,7 @@ These belong to [HomeLab OS](https://github.com/imetn/homelab-os) and are not KN
 
 ## What KNet added or changed compared with upstream
 
-Basis: the file differences of `web-homelab` in the local KNet branch against HomeLab OS commit `a8f4757`, and section 2 of [NOTICE.md](../NOTICE.md).
+Basis: the file differences of `src/console` in the local KNet branch against HomeLab OS commit `a8f4757`, and section 2 of [NOTICE.md](../NOTICE.md).
 
 | Change | What |
 | --- | --- |

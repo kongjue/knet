@@ -122,8 +122,8 @@ type InstallResult struct {
 }
 
 // budgetItems are the default line items for a zteplus-only install.
-// The web console SPA is embedded inside zteplus.xz, so panel defaults to 0
-// unless an optional external panel bundle is explicitly sized via PanelBytes.
+// Only the rescue page is embedded in the base. The console is installed separately,
+// so panel defaults to zero unless explicitly sized via PanelBytes.
 var budgetItems = map[string]int64{
 	"daemon": int64(3565158), // ~3.4 MiB
 	"panel":  int64(0),

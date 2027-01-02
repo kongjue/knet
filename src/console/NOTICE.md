@@ -4,17 +4,17 @@
 
 - **来源项目**：HomeLab OS（<https://github.com/imetn/homelab-os>）
 - **上游作者 / 版权方**：Ethan Zhao 及 HomeLab OS contributors（`Copyright (c) 2026 HomeLab OS contributors`）
-- **来源提交号**：`a8f47577803451fc0c06c89adb47c60551927747`（2026-12-28）
-- **许可证**：`MIT + NO CLAUDE License (MITNC-1.0)`（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`），全文原样保留在同目录 [`LICENSE`](LICENSE) 中。
-- **许可说明**：HomeLab OS 属于**源码可见（Source-Available）**项目，其许可证附带 `Section 2 (NO CLAUDE EXCLUSION)` 排除条款（不授权给 Anthropic, PBC 及其关联方），并非 OSI 认可的通用自由许可。任何再分发或衍生作品须完整保留 [`LICENSE`](LICENSE) 全文及第 2 节约束。
+- **原始导入点** `a8f47577803451fc0c06c89adb47c60551927747`。历史发行包仍以随包许可为准。
+- **MIT 来源** 上游在 [`a04ca6f7acc3322e8d37de1e5ba1ee626d168542`](https://github.com/imetn/homelab-os/commit/a04ca6f7acc3322e8d37de1e5ba1ee626d168542) 切换为标准 MIT。本目录采用 [`e0ee0992efc6865684d2b0898bb89e41a5b47949`](https://github.com/imetn/homelab-os/tree/e0ee0992efc6865684d2b0898bb89e41a5b47949) 的 MIT 授权作为上游同步依据。两次提交的 [LICENSE](LICENSE) 内容完全一致，随包保留版权、许可和免责声明。
+- 本次同步仅采纳适用于 KNet 的界面改动。上游 Agent 未引入。历史差异、第三方资源和商标不因上游换证而自动获得授权。基座继续遵循其各自的 GPL 许可。
 
-## 2. 本项目（KNet Console，包编号 `knet-console`，源码位于 `web-homelab`）的主要修改
+## 2. 本项目（KNet Console，包编号 `knet-console`，源码位于 `src/console`）的主要修改
 
-基于上述 HomeLab OS 提交，我们在 KNet Console（`web-homelab`）中完成了以下改动：
+基于上述 HomeLab OS 提交，我们在 KNet Console（`src/console`）中完成了以下改动：
 
 1. **后端接口适配**：新增 `src/engine/zteplusBridge.ts`、`src/engine/zteApi.ts` 及配套功能模块，将前端对接至 ZTEPlus 路由器基座接口（登录态与 CSRF、双 WAN 管理、设备策略与命名、按设备去广告与在线规则集、一键网络诊断、家庭历史时光机、防火墙/端口转发、DHCP 台账、测速、户型图持久化、内置工具与插件管理、以及 ZTEClash 透明代理面板）。
 2. **硬件展示与页面调整**：新增面向 ZTE 星云 MAX（SR1010）端口布局的无字标 3D 机箱交互视图、通用无品牌子路由与外网地球图标展示及中英文界面文案调整。
-3. **独立构建与插件包封装**：将 Vite 构建输出独立为 `web-homelab/dist`，按照 `console-contract` 1.0 约定新增 `kind:"page"` 插件清单模板、`<meta name="console-ui">` 注入与 `rpkg` 打包校验脚本，随包附带 `LICENSE` 与本 `NOTICE.md`。
+3. **独立构建与插件包封装**：将 Vite 构建输出独立为 `src/console/dist`，按照 `console-contract` 1.0 约定新增 `kind:"page"` 插件清单模板、`<meta name="console-ui">` 注入与 `rpkg` 打包校验脚本，随包附带 `LICENSE` 与本 `NOTICE.md`。
 4. **示例与模拟数据脱敏**：替换 `mock/`、`demo/` 及表单示例中的真实家庭网段、硬件 MAC、宽带与地址信息，统一使用文档保留地址与虚构示例。
 
 ## 3. 第三方内容与许可清单
@@ -73,7 +73,7 @@
 |---|---|---|---|
 | `src/components/v5/KubaiIcons.tsx` | 通用线性界面图标 | `kubai-icons-react` `0.24.2`（<https://github.com/kubai087/kubai-icons>） | MIT |
 | `public/favicon.svg`、`public/apple-touch-icon.png`、`public/pwa-192.png`、`public/pwa-512.png`、`public/pwa-maskable-512.png`、`src/components/v5/KNetMark.tsx` | KNet Console 应用图标（网页标签页图标、PWA 图标及界面内联 K 标） | 本项目使用图像生成模型辅助设计后手工矢量化的原创图标（含浅色/深色与单色版本） | 本项目原创（随本包分发） |
-| `src/components/v5/DomainBrandIcon.tsx` | 30 余个网站/服务品牌内联 SVG 简绘图标（Google、YouTube、GitHub、Apple、Microsoft、Telegram 等） | 继承自 HomeLab OS | 代码随上游 MITNC-1.0；各品牌名称与商标归各自权利人所有，仅作识别用途；具体图形重绘来源与商标使用合规性：**待核实** |
+| `src/components/v5/DomainBrandIcon.tsx` | 30 余个网站/服务品牌内联 SVG 简绘图标（Google、YouTube、GitHub、Apple、Microsoft、Telegram 等） | 继承自 HomeLab OS | 代码随上游 MIT；各品牌名称与商标归各自权利人所有，仅作识别用途；具体图形重绘来源与商标使用合规性：**待核实** |
 | `src/features/proxy/PolicyGroupIcon.tsx` | 策略组/服务品牌内联 SVG 图标 | 仓库源码 | 同上，商标与图形授权状态：**待核实** |
 | `src/components/HardwareGlyph.tsx`、`src/components/IspCarrierLogo.tsx`、`src/components/SR1010Chassis.tsx`、`src/features/speed/speedShareCanvas.ts` | 通用无品牌路由器、外网地球及无字标 3D 机箱矢量/Canvas 图标（已移除中国电信内联 SVG 原标与 ZTE 机箱字标，仅以中性配色区分线路与子路由类型） | 仓库源码 | 随本包分发，不含第三方运营商或厂商商标图形 |
 
@@ -94,3 +94,83 @@
 | 路径 | 体积 | 说明 | 当前状态与来源 |
 |---|---:|---|---|
 | `src/assets/zte-sr7010.webp`、`src/assets/zte-sr7310.webp` | 6,996 B / 12,590 B | 子路由产品配图 | 前端已改用通用无品牌路由器 SVG，原图不进入构建且发布时排除；原图出处与生成方式：**待核实** |
+
+## 4. 随面板分发的第三方许可全文
+
+### React、React DOM、Scheduler
+
+```text
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Kubai Icons、Kubai Icons React
+
+```text
+MIT License
+
+Copyright (c) 2026 Kubai087 and the Kubai Icons contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Liquid Glass UI
+
+```text
+MIT License
+
+Copyright (c) 2026 Bilal Abdullah Gürşen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

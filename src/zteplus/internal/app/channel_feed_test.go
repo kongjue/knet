@@ -201,3 +201,36 @@ func TestBetaChannelUnavailableFallsBackToStableWithNotice(t *testing.T) {
 		t.Fatalf("status lost fallback notice: %+v", st)
 	}
 }
+
+func TestStableBaseSkipsConsoleOnlyLatest(t *testing.T) {
+	pub, priv := testKey(t)
+	asHomelabBuild(t, pub)
+	model.ProductVersion = "0.8.3"
+	manifest := signedKNetManifest(t, priv, "0.9.0", "202701010100", "https://github.com/kongjue/knet/releases/download/v0.9.0/zteplus.xz", []byte("fixture"))
+	a := newFeatureApp(t, nil, func(o *Options) {
+		o.UpdateHTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			code := 200
+			body := ""
+			switch r.URL.String() {
+			case homelabManifestURL:
+				code = 404
+			case homelabReleasesAPI:
+				body = `[
+     {"tag_name":"v0.9.3-beta.1","assets":[{"id":4,"name":"manifest.json","size":123,"state":"uploaded"}]},
+     {"tag_name":"v0.9.2","prerelease":true,"assets":[{"id":3,"name":"manifest.json","size":123,"state":"uploaded"}]},
+     {"tag_name":"v0.9.1","assets":[{"id":2,"name":"knet-console-0.9.1-any.kpkg","size":123,"state":"uploaded"}]},
+     {"tag_name":"v0.9.0","assets":[{"id":1,"name":"manifest.json","size":123,"state":"uploaded"}]}]`
+			case "https://github.com/kongjue/knet/releases/download/v0.9.0/manifest.json":
+				body = string(manifest)
+			default:
+				t.Errorf("unexpected request %s", r.URL)
+				code = 404
+			}
+			return &http.Response{StatusCode: code, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}
+	})
+	chk, err := a.CheckUpdate(t.Context(), "")
+	if err != nil || !chk.HasUpdate || chk.LatestProductVersion != "0.9.0" {
+		t.Fatalf("check=%+v err=%v", chk, err)
+	}
+}
