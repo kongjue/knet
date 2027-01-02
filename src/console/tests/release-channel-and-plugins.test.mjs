@@ -83,8 +83,10 @@ test("UpdatePanel uses unified System Update controls with channel switcher and 
   assert.match(fetchBlock, /manifest_url:\s*check\.manifest_url/);
 });
 
-test("PluginsView exposes proxy plugin, local package upload, independent update/rollback, and no unsafe uninstall", () => {
+test("PluginsView exposes proxy plugin, official/default icons, local upload, update/rollback, and confirmed uninstall", () => {
   const view = fs.readFileSync(path.join(ROOT, "src/features/plugins/PluginsView.tsx"), "utf8");
+  const iconMod = fs.readFileSync(path.join(ROOT, "src/features/plugins/PluginIcon.tsx"), "utf8");
+  const marketTab = fs.readFileSync(path.join(ROOT, "src/features/plugins/PluginMarketTab.tsx"), "utf8");
   assert.match(view, /filterInstalledPlugins\(all, activeConsoleIds\)/);
   assert.match(view, /data-plugin-upload="local"/);
   assert.match(view, /inspectUploadedPackage\(file, "plugin"/);
@@ -92,10 +94,16 @@ test("PluginsView exposes proxy plugin, local package upload, independent update
   assert.match(view, /isProxyPluginItem/);
   assert.match(view, /代理插件独立管理与更新，默认跟踪稳定版/);
   assert.match(view, /rollbackRpkg\(p\.id\)/);
+  // Confirmed safe uninstall via POST /api/v1/rpkg/{id}/remove with ConfirmDialog
+  assert.match(view, /removeRpkg\(p\.id\)/);
+  assert.match(view, /open=\{removeConfirm\}/);
+  assert.match(view, /确认卸载/);
+  // Reserved official KNet Proxy icon + default fallback icon for iconless plugins
+  assert.match(iconMod, /data-plugin-icon="knet-proxy-official"/);
+  assert.match(iconMod, /data-plugin-icon="default"/);
+  assert.match(marketTab, /MarketPluginIcon/);
   // Must NOT re-introduce hiding proxy plugin
   assert.doesNotMatch(view, /HIDDEN_PLUGINS\s*=\s*new Set\(\[BUILTIN,\s*PROXY_PLUGIN_ID/);
-  // Must NOT expose dangerous uninstall endpoint on proxy detail
-  assert.doesNotMatch(view, /method:\s*"DELETE"|zte\(`rpkg\/\$\{encodeURIComponent\(p\.id\)\}`,\s*"DELETE"/);
 });
 
 test("mock update channel switching: stable default -> beta shows beta -> back to stable never downgrades", async () => {

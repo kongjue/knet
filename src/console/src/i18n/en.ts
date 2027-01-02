@@ -3320,4 +3320,12 @@ export const EN: Record<string, string> = {
   "正在下载校验并安装，请勿关闭页面…": "Downloading, verifying, and installing. Do not close this page…",
   "market 插件市场 商店 下载 安装 扩展 knet-plugin": "market plugin store download install extension knet-plugin",
   "需要先安装代理插件（KNet Proxy，GPL-3.0）。安装后可让接管名单里的设备按规则分流，选择出口节点，查看实时连接和流量去向。": "Install the proxy plugin (KNet Proxy, GPL-3.0) first to route managed devices by rules, pick exit nodes, and inspect live flows.",
+  "{0} 已卸载": "{0} uninstalled",
+  "插件生命周期与卸载管理": "Plugin lifecycle and uninstall",
+  "卸载": "Uninstall",
+  "卸载中…": "Uninstalling…",
+  "卸载 {0}？": "Uninstall {0}?",
+  "确认卸载": "Confirm uninstall",
+  "将先停止并卸载代理插件「{0}」（ID：{1}），路由器会自动恢复原厂直连。卸载会删除插件程序与数据；如需迁移订阅与规则，请先在代理页导出 YAML 备份。": "This will stop and uninstall proxy plugin “{0}” (ID: {1}) and restore stock direct routing automatically. Plugin files and data will be removed; export a YAML backup from the Proxy page first if migrating.",
+  "将停止并卸载插件「{0}」（ID：{1}），并释放其占用的存储空间。": "This will stop and uninstall plugin “{0}” (ID: {1}) and free its storage space.",
 };

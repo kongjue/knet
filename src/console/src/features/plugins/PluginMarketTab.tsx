@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { localeTag, tr } from "../../i18n/index.ts";
 import { errText, fmtBytesShort, ZteError, zte } from "../../engine/zteApi.ts";
 import {
-  IconContainer,
   IconExternalLink,
   IconRefresh,
   IconSearch,
 } from "../../components/v5/KubaiIcons";
+import { MarketPluginIcon } from "./PluginIcon";
 import {
   CapsuleSeg,
   CenteredModal,
@@ -370,7 +370,6 @@ export function PluginMarketTab({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {(repos ?? []).map((repo) => {
             const official = isOfficialRepo(repo.full_name);
-            const isProxy = repo.full_name.trim().toLowerCase() === KNET_PROXY_REPO;
             const local = matchInstalledPlugin(repo.full_name, installed);
             const updatedText = formatShortDate(repo.updated_at);
             const opening = busy === `release:${repo.full_name}`;
@@ -380,14 +379,7 @@ export function PluginMarketTab({
                 className="u5-m-card flex flex-col justify-between gap-3.5 p-4 transition hover:border-[var(--u5-border-strong)]"
               >
                 <div className="flex items-start gap-3">
-                  {!isProxy && (
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--u5-r-ctrl)]"
-                      style={{ color: "var(--u5-blue)", background: "color-mix(in srgb, var(--u5-blue) 15%, transparent)" }}
-                    >
-                      <IconContainer size={20} variant="line-duo" />
-                    </span>
-                  )}
+                  <MarketPluginIcon repo={repo.full_name} size={40} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <h2 className="truncate text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">
@@ -460,6 +452,7 @@ export function PluginMarketTab({
         {selected && (
           <>
             <ModalHeader
+              icon={<MarketPluginIcon repo={selected.repo.full_name} size={34} />}
               title={friendlyRepoName(selected.repo.full_name)}
               subtitle={`${selected.repo.full_name} · ${selected.release.tag_name}`}
               onClose={() => {

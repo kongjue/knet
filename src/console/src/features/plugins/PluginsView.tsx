@@ -3,7 +3,7 @@ import { PluginMarketTab } from "./PluginMarketTab";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tr } from "../../i18n/index.ts";
 import {
-  IconActivity, IconCode, IconContainer, IconGitBranch, IconGlobe, IconHome, IconRefresh, IconLayers, IconRadar, IconRoute, IconExternalLink as ExternalLink, IconPlay as Play, IconRefresh as RotateCw, IconSearch as Search, IconSquare as Square,
+  IconExternalLink as ExternalLink, IconPlay as Play, IconRefresh as RotateCw, IconSearch as Search, IconSquare as Square,
 } from "../../components/v5/KubaiIcons";
 import { CapsuleSeg, CenteredModal, ConfirmDialog, MobileGlassHeader, ModalHeader, OutlineSeg } from "../../components/v5/ConsolePrimitives";
 import { Button } from "../../components/ui/Primitives";
@@ -18,7 +18,7 @@ import {
 } from "../../engine/capabilities";
 import { readConsoleUiMeta } from "../../engine/consoleUi";
 import { CapabilityNotice } from "../../components/CapabilityNotice";
-import { isKnownProxyPluginId, LEGACY_PROXY_PLUGIN_ID, PROXY_PLUGIN_ID } from "../proxy/api";
+import { isKnownProxyPluginId, PROXY_PLUGIN_ID } from "../proxy/api";
 import { Banner, useAction, useRouterData } from "../zte/ui";
 import type { V5Module } from "../../components/v5/ConsoleShell";
 import { BuiltinDetail, BuiltinSection, flip } from "./builtin/Builtin";
@@ -26,6 +26,7 @@ import { isBuiltinId } from "./builtin/meta";
 import { builtinRows, PLUGIN_STATE, pluginSince, type BuiltinRow, type PluginAction, type PluginBrief } from "./builtin/rows";
 import { useBuiltins } from "./builtin/useBuiltins";
 import { BUILTIN_HIDDEN_ID, RUNTIME_BOX_ID, filterInstalledPlugins, isProxyPluginItem } from "./pluginFilter";
+import { PluginLogo } from "./PluginIcon";
 import { PACKAGE_ACCEPT } from "./packageName";
 import {
   checkPluginUpdates,
@@ -34,6 +35,7 @@ import {
   inspectUploadedPackage,
   installRpkgFile,
   isPreSnapshotFailed,
+  removeRpkg,
   rollbackRpkg,
   sanitizeBaseText,
   updatePluginFromMarket,
@@ -82,46 +84,6 @@ const stateTone = (p: Plugin) =>
 const uiOf = (p: Plugin) => (p.id === BUILTIN_HIDDEN_ID || !p.running ? "" : p.web_ui_path || p.direct_ui_url || "");
 const hasPluginUpdate = (p: Plugin) =>
   Boolean(p.market_repo) && (p.update_status === "available" || p.update_status === "manual");
-
-/** Marks for plugins that bring no picture of their own. */
-const MARKS: Record<string, [typeof IconContainer, string]> = {
-  ddns: [IconGlobe, "#0ea5e9"],
-  "home-dns": [IconHome, "#22a45d"],
-  "net-capture": [IconRadar, "#e2742f"],
-  [RUNTIME_BOX_ID]: [IconLayers, "#7c5cff"],
-  [PROXY_PLUGIN_ID]: [IconRoute, "#d9467a"],
-  [LEGACY_PROXY_PLUGIN_ID]: [IconRoute, "#d9467a"],
-  [BUILTIN_HIDDEN_ID]: [IconGitBranch, "#2f7cf6"],
-  "github-boost": [IconCode, "#5b6b84"],
-  status: [IconActivity, "#14b8a6"],
-  sync: [IconRefresh, "#8b5cf6"],
-};
-
-function PluginLogo({ plugin, size }: { plugin: Plugin; size: number }) {
-  const [broken, setBroken] = useState(false);
-  if (plugin.icon_url && !broken) {
-    return (
-      <img
-        src={plugin.icon_url}
-        alt=""
-        width={size}
-        height={size}
-        onError={() => setBroken(true)}
-        className="shrink-0 rounded-[var(--u5-r-ctrl)] object-contain"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  const [Mark, color] = MARKS[plugin.id] ?? [IconContainer, "var(--u5-blue)"];
-  return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-[var(--u5-r-ctrl)]"
-      style={{ width: size, height: size, color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}
-    >
-      <Mark size={size * 0.56} variant="line-duo" />
-    </span>
-  );
-}
 
 export function PluginsView({
   tab = "main",
@@ -554,7 +516,7 @@ export function PluginsView({
                 onClick={() => setSelected(p.id)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--u5-hover)]"
               >
-                {!isProxy && <PluginLogo plugin={p} size={32} />}
+                <PluginLogo plugin={p} isProxy={isProxy} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[length:var(--u5-fs-base)] font-semibold text-[var(--u5-ink)]">
@@ -618,7 +580,7 @@ export function PluginsView({
                   <tr key={p.id} onClick={() => setSelected(p.id)} className="cursor-pointer">
                     <td>
                       <div className="flex min-w-0 items-center gap-3">
-                        {!isProxy && <PluginLogo plugin={p} size={30} />}
+                        <PluginLogo plugin={p} isProxy={isProxy} size={30} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <button
@@ -802,6 +764,10 @@ export function PluginsView({
               setSelected(null);
               onSelectModule("proxy");
             } : undefined}
+            onRemoved={(label) => {
+              setSelected(null);
+              void run("plugin-removed", async () => {}, tr("{0} 已卸载", label));
+            }}
             onClose={() => setSelected(null)}
           />
         )}
@@ -819,6 +785,7 @@ function PluginDetail({
   notice,
   onAction,
   onOpenProxyPage,
+  onRemoved,
   onClose,
 }: {
   plugin: Plugin;
@@ -829,13 +796,15 @@ function PluginDetail({
   notice: React.ReactNode;
   onAction: (p: Plugin, a: Action) => void;
   onOpenProxyPage?: () => void;
+  onRemoved?: (label: string) => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<"info" | "logs" | "config">("info");
-  const [opBusy, setOpBusy] = useState<"" | "check" | "update" | "rollback">("");
+  const [opBusy, setOpBusy] = useState<"" | "check" | "update" | "rollback" | "remove">("");
   const [opError, setOpError] = useState("");
   const [opNotice, setOpNotice] = useState("");
   const [rollbackConfirm, setRollbackConfirm] = useState(false);
+  const [removeConfirm, setRemoveConfirm] = useState(false);
   const [preSnapRetry, setPreSnapRetry] = useState<{
     message: string;
     retry: () => Promise<void>;
@@ -846,6 +815,7 @@ function PluginDetail({
   const canUpdate = hasPluginUpdate(p);
   const canCheck = Boolean(p.market_repo);
   const canRollback = Boolean(p.rollback_available);
+  const canUninstall = p.id !== BUILTIN_HIDDEN_ID && p.id !== RUNTIME_BOX_ID;
 
   const runOnlineUpdate = async (skipSnapshot = false) => {
     if (!p.market_repo) return;
@@ -902,6 +872,23 @@ function PluginDetail({
     }
   };
 
+  const handleRemove = async () => {
+    setRemoveConfirm(false);
+    setOpError("");
+    setOpNotice("");
+    setOpBusy("remove");
+    const label = nameOf(p);
+    try {
+      await removeRpkg(p.id);
+      await refresh();
+      onRemoved?.(label);
+    } catch (err) {
+      setOpError(sanitizeBaseText(errText(err)));
+    } finally {
+      setOpBusy("");
+    }
+  };
+
   const tiles = [
     [tr("内存"), p.running ? fmtBytesShort(p.rss_bytes) : "—"],
     [tr("磁盘占用"), fmtBytesShort(p.disk_bytes)],
@@ -932,7 +919,7 @@ function PluginDetail({
   return (
     <>
       <ModalHeader
-        icon={!isProxy ? <PluginLogo plugin={p} size={34} /> : undefined}
+        icon={<PluginLogo plugin={p} isProxy={isProxy} size={34} />}
         title={nameOf(p)}
         subtitle={<span className="block whitespace-normal [overflow-wrap:anywhere]">{fixed || p.manifest.description}</span>}
         badge={<span className={`u5-badge ${stateTone(p)}`}>{stateText(p)}</span>}
@@ -989,7 +976,7 @@ function PluginDetail({
           ))}
         </div>
 
-        {(canCheck || canRollback || isProxy) && (
+        {(canCheck || canRollback || isProxy || canUninstall) && (
           <div className="flex flex-col gap-2 rounded-[var(--u5-r-sm)] border border-[var(--u5-hairline)] bg-[var(--u5-subtle)]/55 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)]">
@@ -999,7 +986,9 @@ function PluginDetail({
                     ? tr("当前已是稳定版最新（{0}）", formatVersion(p.manifest.version))
                     : p.update_status === "no_release"
                       ? tr("更新源暂未发布新版本")
-                      : tr("支持独立检查更新与回退上一版")}
+                      : canCheck || canRollback
+                        ? tr("支持独立检查更新与回退上一版")
+                        : tr("插件生命周期与卸载管理")}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {canUpdate && (
@@ -1023,6 +1012,15 @@ function PluginDetail({
                       : p.previous_version
                         ? tr("退回上一版（{0}）", formatVersion(p.previous_version))
                         : tr("退回上一版")}
+                  </Button>
+                )}
+                {canUninstall && (
+                  <Button
+                    variant="danger"
+                    disabled={anyDetailBusy}
+                    onClick={() => setRemoveConfirm(true)}
+                  >
+                    {opBusy === "remove" ? tr("卸载中…") : tr("卸载")}
                   </Button>
                 )}
               </div>
@@ -1069,6 +1067,25 @@ function PluginDetail({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={removeConfirm}
+        danger
+        title={tr("卸载 {0}？", nameOf(p))}
+        description={
+          isProxy
+            ? tr(
+                "将先停止并卸载代理插件「{0}」（ID：{1}），路由器会自动恢复原厂直连。卸载会删除插件程序与数据；如需迁移订阅与规则，请先在代理页导出 YAML 备份。",
+                nameOf(p),
+                p.id,
+              )
+            : tr("将停止并卸载插件「{0}」（ID：{1}），并释放其占用的存储空间。", nameOf(p), p.id)
+        }
+        confirmLabel={tr("确认卸载")}
+        busy={opBusy === "remove"}
+        onConfirm={() => void handleRemove()}
+        onCancel={() => setRemoveConfirm(false)}
+      />
 
       <ConfirmDialog
         open={rollbackConfirm}

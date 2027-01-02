@@ -962,6 +962,10 @@ export function rollbackRpkg(id: string, signal?: AbortSignal): Promise<RpkgItem
   return zte<RpkgItem>(`rpkg/${encodeURIComponent(id)}/rollback`, "POST", undefined, signal ?? AbortSignal.timeout(60_000));
 }
 
+export function removeRpkg(id: string, signal?: AbortSignal): Promise<{ ok: boolean }> {
+  return zte<{ ok: boolean }>(`rpkg/${encodeURIComponent(id)}/remove`, "POST", undefined, signal ?? AbortSignal.timeout(60_000));
+}
+
 /** Human-friendly message for trialConsoleUi() errors (keeps wrong password inline). */
 export function formatTrialError(err: unknown): string {
   if (err instanceof ZteError) {
