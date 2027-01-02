@@ -40,6 +40,18 @@ var (
 	ErrUSBIntegrity      = errors.New("USB 插件内容校验失败，已隔离")
 )
 
+type spaceError struct {
+	msg string
+}
+
+func (e *spaceError) Error() string { return e.msg }
+
+func (e *spaceError) Is(target error) bool { return target == ErrSpace }
+
+func newSpaceErrorf(format string, args ...any) error {
+	return &spaceError{msg: fmt.Sprintf(format, args...)}
+}
+
 // MissingDependencyError wraps ErrDependencyMissing with structured metadata
 // so API handlers can offer one-click runtime install or upgrade flows.
 type MissingDependencyError struct {
@@ -145,11 +157,14 @@ type Options struct {
 	USBActiveVolume     func() (mountPoint, volumeID string, execCapable bool)
 	BuiltinBoxPath      string
 	BuiltinApplets      []string
-	HostRAMMB           int
-	HostCapabilities    []string
-	HostCapabilitiesSet bool
-	MaxExecCacheBytes   int64
-	Guard               func() error
+	HostRAMMB              int
+	HostCapabilities       []string
+	HostCapabilitiesSet    bool
+	MaxExecCacheBytes      int64
+	ExecCacheHeadroomBytes int64
+	ExecCacheMemFloorBytes int64
+	MemAvailable           func() (int64, error)
+	Guard                  func() error
 	Now                 func() time.Time
 	Network             NetworkHook
 	Notify              func(ctx context.Context, msg PluginNotifyMessage) error

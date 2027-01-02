@@ -330,6 +330,7 @@ type StorageStatus struct {
 	PluginTotalBytes       int64 `json:"plugin_total_bytes"`
 	PluginInstalledBytes   int64 `json:"plugin_installed_bytes"`
 	RuntimeFreeBytes       int64 `json:"runtime_free_bytes"`
+	RuntimeTotalBytes      int64 `json:"runtime_total_bytes"`
 }
 
 // DeviceSummary is the headline device counters.

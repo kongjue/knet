@@ -52,24 +52,45 @@ var verifiedSwitchBoards = map[string]bool{
 // reader or /proc/laninfo/portspeed cache). If neither fast source is available,
 // return nil rather than repeatedly forking /bin/switchtst in hot 2s/5s loops.
 func NewZTESwitchStats(hw hwprofile.Profile, cmd CommandRunner) *SwitchStats {
+	var pf portFile
+	defer pf.close()
+	return newZTESwitchStats(hw, cmd, nativeSwitchReader(), &pf, time.Now())
+}
+
+func newZTESwitchStats(hw hwprofile.Profile, cmd CommandRunner, direct portReader, ports ProcReader, now time.Time) *SwitchStats {
 	if !verifiedSwitchBoards[hw.BoardType] || !hw.ExplicitWANPort || cmd == nil {
 		return nil
 	}
-	s := probeSwitch(hw.Ports, cmd, nativeSwitchReader())
+	s := switchPorts(hw.Ports, cmd)
 	if s == nil {
 		return nil
 	}
-	var pf portFile
+	if direct != nil {
+		s.direct = direct
+		if _, ok := s.read(s.wan); ok {
+			// Direct /dev/switch_dev ioctl is read-only, zero-subprocess, and
+			// exact at the sampling instant. Skip /proc/laninfo/portspeed so
+			// live rates do not inherit its ~1.1-1.2 s firmware refresh beat.
+			return s
+		}
+		s.direct = nil
+	}
+	// Check /proc/laninfo/portspeed before running /bin/switchtst so hosts
+	// without a verified ioctl or usable portspeed never fork subprocesses.
+	if ports == nil {
+		return nil
+	}
 	c := new(portCache)
-	now := time.Now()
-	if c.poll(&pf, now) {
+	if c.poll(ports, now) {
 		s.cache = c
-		if _, ok := s.cached(s.wan, now); !ok && s.direct == nil {
+		if _, ok := s.cached(s.wan, now); !ok {
 			s.cache = nil
 		}
 	}
-	pf.close()
-	if s.direct == nil && s.cache == nil {
+	if s.cache == nil {
+		return nil
+	}
+	if _, ok := s.read(s.wan); !ok {
 		return nil
 	}
 	return s

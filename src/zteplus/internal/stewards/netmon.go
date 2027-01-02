@@ -46,6 +46,13 @@ func DefaultPCDNConfig() PCDNConfig {
 	return PCDNConfig{Enabled: false, RatioThreshold: 0.80, MinUploadMiB: 512, WindowMinutes: 60}
 }
 
+const (
+	// minRateIntervalSec prevents a compressed sub-250ms tick (e.g. a
+	// back-to-back ticker fire right after a scheduler stall) from dividing a
+	// short burst by a tiny dt and drawing a fake spike on the live chart.
+	minRateIntervalSec = 0.25
+)
+
 type netCounters struct{ Rx, Tx uint64 }
 
 type cpuTimes struct{ total, idle uint64 }
@@ -96,6 +103,8 @@ type Monitor struct {
 	routesAt         time.Time
 	dualWANMeta      DualWANMeta
 	dualWANCheckedAt time.Time
+	dualWANAsync     bool
+	dualWANWake      chan struct{}
 	dualWANSig       string // WAN interfaces and ifindexes when dualWANMeta was read
 	dualWANStale     bool   // they changed since, and the meta has not been re-read yet
 	curWANBytes      map[string]model.WANBucketBytes
@@ -240,13 +249,25 @@ func (m *Monitor) Tick() model.TrafficSample {
 			if samePort && cache.continuous(&m.cache) {
 				rx = cache.live.sum.Rx - m.cache.live.sum.Rx
 				tx = cache.live.sum.Tx - m.cache.live.sum.Tx
+				seconds = cache.live.rateSeconds(m.cache.live, dt)
 			} else if samePort && !m.cache.checked.IsZero() {
 				// A missed cache report can force an early hardware read.
 				seconds = now.Sub(m.cache.checked).Seconds()
 			}
-			if seconds > 0 {
+			if seconds >= minRateIntervalSec {
 				rxB = int64(float64(rx) * 8 / seconds)
 				txB = int64(float64(tx) * 8 / seconds)
+			} else if seconds > 0 {
+				if !multi {
+					rxB, txB = m.lastStatus.RxBps, m.lastStatus.TxBps
+				} else {
+					for _, prevLink := range m.lastStatus.Interfaces {
+						if prevLink.ID == sl.ID && prevLink.Iface == sl.Iface {
+							rxB, txB = prevLink.RxBps, prevLink.TxBps
+							break
+						}
+					}
+				}
 			}
 			// A hardware reset prevents reconciliation for that direction.
 			// Keep observed bytes without turning the reset into a live spike.

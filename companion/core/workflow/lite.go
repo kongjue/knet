@@ -180,6 +180,7 @@ BASE=/status/zteplus-lite/ssh
 RUN=/tmp/zteplus-lite/bin
 LOG=/var/log/zteplus-lite-ssh.log
 PIDFILE=/var/run/dropbear-lite.pid
+WAITFILE=/var/run/dropbear-lite-wait
 
 rotate_log() {
     _target="$1"
@@ -243,10 +244,12 @@ start_dropbear() {
 }
 
 if [ "$1" = "--wait-lan" ]; then
+    TOKEN="$2"
     {
         WAIT=0
         LANIP=""
         while [ "$WAIT" -lt 90 ]; do
+            [ -z "$TOKEN" ] || [ "$(cat "$WAITFILE" 2>/dev/null)" = "$TOKEN" ] || exit 0
             [ -x "$RUN/dropbear" ] && [ -s "$BASE/authorized_keys" ] || exit 0
             running && exit 0
             LANIP=$(detect_lan_ip)
@@ -254,12 +257,14 @@ if [ "$1" = "--wait-lan" ]; then
             WAIT=$((WAIT + 1))
             sleep 2
         done
+        [ -z "$TOKEN" ] || [ "$(cat "$WAITFILE" 2>/dev/null)" = "$TOKEN" ] || exit 0
         [ -x "$RUN/dropbear" ] && [ -s "$BASE/authorized_keys" ] || exit 0
         running && exit 0
         if [ -z "$LANIP" ]; then
             LANIP=192.168.5.1
             echo "dropbear: br0 IPv4 still absent after deferred wait; falling back to $LANIP"
         fi
+        rm -f "$WAITFILE"
         start_dropbear "$LANIP"
     } >>"$LOG" 2>&1
     exit 0
@@ -335,25 +340,20 @@ sync_dev_nodes() (
     fi
     chmod 600 "$BASE/host_ed25519" 2>/dev/null
 
+    rm -f "$WAITFILE"
     if running; then
         echo "dropbear: already running"
     else
-        WAIT=0
-        LANIP=""
-        while [ "$WAIT" -lt 60 ]; do
-            LANIP=$(detect_lan_ip)
-            [ -n "$LANIP" ] && break
-            WAIT=$((WAIT + 1))
-            sleep 1
-        done
+        LANIP=$(detect_lan_ip)
         if [ -n "$LANIP" ]; then
             start_dropbear "$LANIP"
         else
             # Some models (e.g. ZXSLC SR6211) invoke owdplugind before br0 receives
-            # its IPv4 address. Detach a LAN-only waiter via setsid so start.sh
-            # does not block zteplus-lite and Dropbear never binds wildcard :22.
-            echo "dropbear: br0 IPv4 not ready after 60s; deferring LAN-only start"
-            setsid /bin/sh "$BASE/start.sh" --wait-lan </dev/null >>"$LOG" 2>&1 &
+            # its IPv4 address. Detach a LAN-only waiter via setsid immediately so
+            # start.sh never blocks boot and Dropbear never binds wildcard :22.
+            echo "$$" >"$WAITFILE" 2>/dev/null
+            echo "dropbear: deferring LAN-only start until br0 has IPv4"
+            setsid /bin/sh "$BASE/start.sh" --wait-lan "$$" </dev/null >>"$LOG" 2>&1 &
         fi
     fi
 } >>"$LOG" 2>&1
@@ -400,7 +400,7 @@ signal_lite_dropbear() {
 signal_lite_dropbear -TERM
 sleep 1
 signal_lite_dropbear -KILL
-rm -f "$PIDFILE"
+rm -f "$PIDFILE" /var/run/dropbear-lite-wait
 `
 
 const liteBinStartScript = `#!/bin/sh

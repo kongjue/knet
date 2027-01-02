@@ -209,9 +209,16 @@ func BackupStock(ctx context.Context, req Request, deps Deps, emit ProgressFunc)
 	cleanCopy := cleanStock
 	notes := []string{"纯净原厂配置备份（未含插件且 Telnet 关闭）", "config.bin 已通过解码与往返校验"}
 	if !cleanStock {
-		notes = []string{
-			"当前配置快照（检测到已安装插件或已开 Telnet，仅作当前状态留底；多设备同时连入互不影响）",
-			"config.bin 已通过解码与往返校验",
+		if IsStockUUPendingOnlyFlags(configFlags) {
+			notes = []string{
+				"原厂 UU 状态待核实（检测到 QdUUplugindEnable=1，与原厂网易 UU 共用字段；如为装前原厂冷备可在恢复时核验使用）",
+				"config.bin 已通过解码与往返校验",
+			}
+		} else {
+			notes = []string{
+				"当前配置快照（检测到已安装插件或已开 Telnet，仅作当前状态留底；多设备同时连入互不影响）",
+				"config.bin 已通过解码与往返校验",
+			}
 		}
 	}
 	manifest := Manifest{

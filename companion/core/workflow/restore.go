@@ -1199,6 +1199,14 @@ func InspectConfigBinState(xmlDoc []byte, profile ztecfg.DeviceProfile) (cleanSt
 	return len(flags) == 0, flags
 }
 
+// IsStockUUPendingOnlyFlags reports whether the only non-clean flag on a
+// config.bin backup is "qduu_ssh" (QdUUplugindEnable=1, shared with factory
+// NetEase UU on SR7011). These backups stay selectable and migratable while
+// restore-time verification remains authoritative.
+func IsStockUUPendingOnlyFlags(flags []string) bool {
+	return len(flags) == 1 && flags[0] == "qduu_ssh"
+}
+
 func probeWebProfile(ctx context.Context, req Request, deps Deps) (ztecfg.DeviceProfile, bool) {
 	if deps.NewWeb == nil || req.WebPassword == "" {
 		return ztecfg.DeviceProfile{}, false

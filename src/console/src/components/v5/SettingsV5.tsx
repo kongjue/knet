@@ -15,7 +15,7 @@ import type { ThemePreference } from "../../utils/theme";
 import { Button } from "../ui/Primitives";
 import { IconBell, IconChevronLeft, IconChevronRight, IconDownload, IconGlobe, IconLock, IconNetwork, IconSearch, IconServer, IconSettings } from "./KubaiIcons";
 import { KNetMark } from "./KNetMark";
-import { CapsuleSeg, MobileGlassHeader, OutlineSeg, fmtUptimeZh } from "./ConsolePrimitives";
+import { CapsuleSeg, ConfirmDialog, MobileGlassHeader, OutlineSeg, fmtUptimeZh } from "./ConsolePrimitives";
 
 function ScrollableSectionTabs({
   sections,
@@ -117,7 +117,7 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
     { id: "login", label: tr("密码与登录"), words: tr("修改密码 退出登录"), icon: IconLock },
     { id: "notifications", label: tr("通知"), words: tr("推送 告警 渠道"), icon: IconBell },
     { id: "update", label: tr("更新"), words: tr("版本 升级 渠道 测试版 基座 界面 备份 退回"), icon: IconDownload },
-    { id: "about", label: tr("关于"), words: tr("版本 固件 内核 型号"), icon: IconServer },
+    { id: "about", label: tr("关于"), words: tr("版本 固件 内核 型号 重启 维护"), icon: IconServer },
   ].filter((s) => isTabSupported(caps, "settings", s.id));
   const activeSection = sections.some((s) => s.id === section) ? section : sections[0].id;
   const q = query.trim().toLowerCase();
@@ -128,6 +128,35 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
   const upstreamVersion = baseUpstreamVersion(caps);
   const { busy, run, notice } = useAction();
   const [form, setForm] = useState({ current: "", next: "", again: "" });
+  const [powerCaps, setPowerCaps] = useState<{ service_restart?: boolean; system_reboot?: boolean }>({});
+  const [powerConfirm, setPowerConfirm] = useState<"restart" | "reboot" | null>(null);
+  useEffect(() => {
+    if (activeSection !== "about") return;
+    const ctrl = new AbortController();
+    void zte<{ features?: { service_restart?: boolean; system_reboot?: boolean } }>("system/info", "GET", undefined, ctrl.signal)
+      .then((info) => {
+        if (!ctrl.signal.aborted && info?.features) {
+          setPowerCaps({
+            service_restart: Boolean(info.features.service_restart),
+            system_reboot: Boolean(info.features.system_reboot),
+          });
+        }
+      })
+      .catch(() => {
+        // Older bases or offline states omit power feature flags; keep buttons hidden.
+      });
+    return () => ctrl.abort();
+  }, [activeSection]);
+  const triggerPower = async (action: "restart" | "reboot") => {
+    setPowerConfirm(null);
+    const label =
+      action === "restart"
+        ? tr("面板服务正在重启，预计几秒后自动恢复")
+        : tr("路由器正在安全保存数据并重启，预计 1–2 分钟后恢复");
+    await run(`power-${action}`, async () => {
+      await zte<{ ok?: boolean }>(`system/${action}`, "POST", { confirm: true });
+    }, label);
+  };
   const mismatch = form.again !== "" && form.next !== form.again;
   const changePassword = async () => {
     try {
@@ -201,6 +230,37 @@ export function SettingsV5({ section, setSection, themePref, onChangeThemePref, 
                 <SettingRow label={tr("系统内核")}><span className="u5-mono text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)]">{router.kernelVersion || "—"}</span></SettingRow>
               </div>
             </Section>
+            {(powerCaps.service_restart || powerCaps.system_reboot) && (
+              <Section flatFrom="md" title={tr("重启与维护")} note={tr("重启前会自动保存当前状态与流量数据，避免异常断电导致丢数。")}>
+                <div className="flex flex-col">
+                  {powerCaps.service_restart && (
+                    <SettingRow label={tr("重启面板服务")} note={tr("仅重载 KNet 后台服务，普通上网不断，约 2–5 秒恢复")}>
+                      <Button disabled={!!busy} onClick={() => setPowerConfirm("restart")}>{tr("重启服务")}</Button>
+                    </SettingRow>
+                  )}
+                  {powerCaps.system_reboot && (
+                    <SettingRow label={tr("重启路由器")} note={tr("安全落盘后重启整机，全屋网络会短暂中断约 1–2 分钟")}>
+                      <Button variant="danger" disabled={!!busy} onClick={() => setPowerConfirm("reboot")}>{tr("重启路由器")}</Button>
+                    </SettingRow>
+                  )}
+                </div>
+              </Section>
+            )}
+            <ConfirmDialog
+              open={powerConfirm !== null}
+              title={powerConfirm === "reboot" ? tr("确认重启路由器？") : tr("确认重启面板服务？")}
+              description={
+                powerConfirm === "reboot"
+                  ? tr("路由器将先安全保存数据再重启，期间全屋网络会中断约 1–2 分钟，恢复后刷新页面即可。")
+                  : tr("仅重启 KNet 后台控制服务，路由器普通上网不断，面板与代理会短暂中断后自动恢复。")
+              }
+              confirmLabel={powerConfirm === "reboot" ? tr("确认重启路由器") : tr("确认重启服务")}
+              danger={powerConfirm === "reboot"}
+              onCancel={() => setPowerConfirm(null)}
+              onConfirm={() => {
+                if (powerConfirm) void triggerPower(powerConfirm);
+              }}
+            />
             <Section flatFrom="md" title={tr("许可与来源")}>
               <div className="flex flex-col">
                 {([

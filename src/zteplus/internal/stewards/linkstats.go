@@ -54,10 +54,10 @@ func (m *LinkMeter) isLANPort(name string) bool {
 
 type linkReading struct {
 	netCounters
-	iface      string
-	at         time.Time
-	hardware   bool
-	cacheEpoch uint64
+	iface    string
+	at       time.Time
+	hardware bool
+	cache    portSample
 }
 
 // LinkMeter is owned by the monitoring goroutine. Invalidate the baseline on
@@ -112,7 +112,7 @@ func (m *LinkMeter) update(devices []model.Device, ports map[string]int, wifiSta
 			continue
 		}
 		var nc netCounters
-		var cacheEpoch uint64
+		var cacheSample portSample
 		hardware := false
 		source := "wifi"
 		if st := wifiStats[d.Interface][d.MAC]; st != nil {
@@ -127,7 +127,7 @@ func (m *LinkMeter) update(devices []model.Device, ports map[string]int, wifiSta
 			}
 			source = "port"
 			if p, ok := m.Switch.cached(d.Interface, now); ok {
-				cacheEpoch, nc, hardware = p.epoch, p.sum, true
+				cacheSample, nc, hardware = p, p.sum, true
 			} else if m.Switch != nil {
 				nc, hardware = m.Switch.readSample(d.Interface, now, false)
 			}
@@ -145,15 +145,19 @@ func (m *LinkMeter) update(devices []model.Device, ports map[string]int, wifiSta
 		} else {
 			continue
 		}
-		next[d.MAC] = linkReading{nc, d.Interface, now, hardware, cacheEpoch}
+		next[d.MAC] = linkReading{nc, d.Interface, now, hardware, cacheSample}
 		prev := m.previous[d.MAC]
 		dt := now.Sub(prev.at).Seconds()
-		if prev.iface != d.Interface || prev.hardware != hardware || prev.cacheEpoch != cacheEpoch || dt < 1 || dt > 30 || nc.Tx < prev.Tx || nc.Rx < prev.Rx {
+		if prev.iface != d.Interface || prev.hardware != hardware || prev.cache.epoch != cacheSample.epoch || dt < 1 || dt > 30 || nc.Tx < prev.Tx || nc.Rx < prev.Rx {
 			continue
 		}
 		// AP TX is a client download. These counters also include local transfers.
-		d.RxBps = int64(float64(nc.Tx-prev.Tx) * 8 / dt)
-		d.TxBps = int64(float64(nc.Rx-prev.Rx) * 8 / dt)
+		rateDt := dt
+		if hardware && cacheSample.epoch != 0 {
+			rateDt = cacheSample.rateSeconds(prev.cache, dt)
+		}
+		d.RxBps = int64(float64(nc.Tx-prev.Tx) * 8 / rateDt)
+		d.TxBps = int64(float64(nc.Rx-prev.Rx) * 8 / rateDt)
 		d.RateSource = source
 	}
 	m.previous = next

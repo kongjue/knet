@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -355,6 +356,105 @@ func TestLiteSSHStartScriptDeferredLANOnlyStart(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		assertPOSIXShellSyntax(t, "liteSSHStartScript", liteSSHStartScript)
+	}
+}
+
+func TestLiteSSHDeferredWaitDoesNotBlockAndStopCancels(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell test")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh not found")
+	}
+	realSleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("sleep not found")
+	}
+	dir := t.TempDir()
+	for _, sub := range []string{"ssh", "run/bin", "bin", "dev/pts"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tool := range []string{"cat", "chmod", "cp", "date", "grep", "ln", "mkdir", "mv", "rm", "rmdir", "sed", "tr", "wc"} {
+		p, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skipf("missing %s", tool)
+		}
+		if err := os.Symlink(p, filepath.Join(dir, "bin", tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rep := strings.NewReplacer(
+		"export PATH=/sbin:/bin:/usr/sbin:/usr/bin", "export PATH="+dir+"/bin",
+		"/status/zteplus-lite/ssh", dir+"/ssh",
+		"/tmp/zteplus-lite/bin", dir+"/run/bin",
+		"/var/log", dir,
+		"/var/run", dir,
+		"/proc/mounts", dir+"/mounts",
+		"/dev/null", "/dev/null",
+		"/dev", dir+"/dev",
+	)
+	writeFile := func(rel, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, rel), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile("ssh/start.sh", rep.Replace(liteSSHStartScript))
+	writeFile("ssh/stop.sh", rep.Replace(liteSSHStopScript))
+	writeFile("mounts", "")
+	writeFile("ssh/dropbear.xz", "fake-xz")
+	writeFile("ssh/host_ed25519", "fixture")
+	writeFile("ssh/authorized_keys", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest test@example\n")
+	writeFile("run/bin/dropbear", "#!/bin/sh\necho \"launch $*\" >> "+dir+"/launches\n")
+	writeFile("run/bin/.dropbear.md5", "deadbeef\n")
+	writeFile("addresses", "")
+	writeFile("bin/md5sum", "#!/bin/sh\necho \"deadbeef  $1\"\n")
+	writeFile("bin/ifconfig", "#!/bin/sh\n[ \"$1\" = br0 ] && cat "+dir+"/addresses\n")
+	writeFile("bin/pgrep", "#!/bin/sh\nexit 1\n")
+	writeFile("bin/setsid", "#!/bin/sh\ncase \"$*\" in\n    *--wait-lan*)\n        _m=\""+dir+"/waiter.$$.alive\"\n        : > \"$_m\"\n        \"$@\"\n        _rc=$?\n        rm -f \"$_m\"\n        exit $_rc\n        ;;\nesac\nexec \"$@\"\n")
+	writeFile("bin/sleep", "#!/bin/sh\nexec "+realSleep+" 0.08\n")
+	t.Cleanup(func() {
+		_ = os.Remove(filepath.Join(dir, "dropbear-lite-wait"))
+		for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
+			if matches, _ := filepath.Glob(filepath.Join(dir, "waiter.*.alive")); len(matches) == 0 {
+				break
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+	})
+
+	start := time.Now()
+	startCmd := exec.Command(sh, filepath.Join(dir, "ssh/start.sh"))
+	startCmd.Env = []string{"PATH=" + filepath.Join(dir, "bin")}
+	if out, err := startCmd.CombinedOutput(); err != nil {
+		t.Fatalf("start.sh failed when br0 has no IPv4: %v %s", err, out)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("lite start.sh blocked caller for %v waiting for br0 IPv4", elapsed)
+	}
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
+		if _, err := os.Stat(filepath.Join(dir, "dropbear-lite-wait")); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	stopCmd := exec.Command(sh, filepath.Join(dir, "ssh/stop.sh"))
+	stopCmd.Env = []string{"PATH=" + filepath.Join(dir, "bin")}
+	if out, err := stopCmd.CombinedOutput(); err != nil {
+		t.Fatalf("stop.sh failed: %v %s", err, out)
+	}
+	writeFile("addresses", " inet addr:10.10.1.50\n")
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
+		if matches, _ := filepath.Glob(filepath.Join(dir, "waiter.*.alive")); len(matches) == 0 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "launches")); err == nil && len(b) > 0 {
+		t.Fatalf("dropbear resurrected after stop.sh: %s", b)
 	}
 }
 

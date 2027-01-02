@@ -1351,8 +1351,8 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 	// ExtractWithOptions enforces the real expansion against the remaining budget.
 	if !inPlace && budget < needed {
 		if isUSB {
-			return Item{}, fmt.Errorf("%w: USB 可用空间不足（当前可用 %.1f MiB，本次需约 %.1f MiB，安全底线 %.1f MiB）",
-				ErrSpace, float64(max(free, 0))/(1024*1024), float64(needed)/(1024*1024), float64(floor)/(1024*1024))
+			return Item{}, newSpaceErrorf("USB 可用空间不足，已拒绝写入（当前可用 %.1f MiB，本次需约 %.1f MiB，安全底线 %.1f MiB）",
+				float64(max(free, 0))/(1024*1024), float64(needed)/(1024*1024), float64(floor)/(1024*1024))
 		}
 		return Item{}, formatSpaceError(free, needed, floor)
 	}
@@ -1520,6 +1520,13 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 			return abortBeforeDelete(fmt.Errorf("%w: 无法读取内存备份目录可用空间，已中止就地升级: %v", ErrSpace, tmpErr))
 		}
 		if tmpFree < liveTotalBytes+4<<20 {
+			if m.reclaimStoppedRuntimeCacheLocked() > 0 {
+				if refreshed, rerr := m.o.Free(m.o.Runtime); rerr == nil {
+					tmpFree = refreshed
+				}
+			}
+		}
+		if tmpFree < liveTotalBytes+4<<20 {
 			return abortBeforeDelete(formatSpaceError(tmpFree, liveTotalBytes, 4<<20))
 		}
 		bakDir, bakErr := os.MkdirTemp(m.o.Runtime, ".rpkg-upgrade-bak-*")
@@ -1610,7 +1617,7 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 		// M8: re-verify 64 MiB free space floor AFTER extraction and BEFORE committing slot swap.
 		freeAfter, ferr := m.o.USBFree(usbMount)
 		if ferr != nil || freeAfter < USBFloorBytes {
-			return failInPlace(fmt.Errorf("%w: 解压后 USB 可用空间不足 64 MiB 安全底线", ErrSpace))
+			return failInPlace(newSpaceErrorf("USB 可用空间不足，解压后低于 64 MiB 安全底线，已中止写入"))
 		}
 		if err := usbPluginRoot.Mkdir("data", 0o755); err != nil && !errors.Is(err, os.ErrExist) {
 			return failInPlace(err)
@@ -1829,6 +1836,9 @@ func (m *Manager) install(ctx context.Context, r io.ReaderAt, size int64, pubKey
 	if err := m.switchVersionLocked(mp, heavyStage, stage, false, inPlace); err != nil {
 		return failInPlace(err)
 	}
+	// Evict superseded version's unreferenced .exec-cache before starting the
+	// new binary so upgrades avoid a double-peak in tmpfs and wasted retries.
+	m.pruneExecCacheLocked()
 
 	// Auto-restart if previously running; rollback automatically on immediate failure.
 	if wasRunning {
@@ -2848,12 +2858,15 @@ func (m *Manager) startCheckedLocked(ctx context.Context, p *managedPlugin, repl
 		p.state, p.lastErr = "failed", err.Error()
 		return err
 	}
-	var entryPath string
+	depDigest := m.execCacheDigestFromPath(depBin)
+	m.pinCacheDigestLocked(depDigest)
+	var entryPath, entryDigest string
 	if isUSBRecord(p.rec) && (!dirs.execCapable || p.rec.Manifest.EntryMode == rpkg.EntryModeXZRuntime) {
-		entryPath, _, err = m.stageUSBExecPathLocked(ctx, p.rec, p.rec.Manifest.Entry, p.rec.Manifest.EntryMode)
+		entryPath, entryDigest, err = m.stageUSBExecPathLocked(ctx, p.rec, p.rec.Manifest.Entry, p.rec.Manifest.EntryMode)
 	} else {
-		entryPath, _, err = m.resolveExecPathLocked(ctx, dirs.pkgDir, p.rec.Manifest.Entry, p.rec.Manifest.EntryMode, dirs.execCapable)
+		entryPath, entryDigest, err = m.resolveExecPathLocked(ctx, dirs.pkgDir, p.rec.Manifest.Entry, p.rec.Manifest.EntryMode, dirs.execCapable)
 	}
+	m.unpinCacheDigestLocked(depDigest)
 	if err != nil {
 		p.state, p.lastErr = "failed", err.Error()
 		return err
@@ -2892,7 +2905,8 @@ func (m *Manager) startCheckedLocked(ctx context.Context, p *managedPlugin, repl
 			return fmt.Errorf("插件监听端口不可用: %w", err)
 		}
 	}
-	rp, err := startProcessEntry(p.rec.Manifest, entryPath, vars, p.logs, m.o.DisableCgroup)
+	poolCeilingMB := hostPluginMemoryCeilingMB(m.o.HWTier, m.o.HostRAMMB)
+	rp, err := startProcessEntry(p.rec.Manifest, entryPath, vars, p.logs, poolCeilingMB, m.o.DisableCgroup)
 	if err != nil {
 		if p.notifyToken != "" {
 			m.notify.revoke(p.notifyToken)
@@ -2904,6 +2918,7 @@ func (m *Manager) startCheckedLocked(ctx context.Context, p *managedPlugin, repl
 	}
 	p.gen++
 	p.proc, p.ports, p.depDir, p.depBin = rp, ap, depDir, depBin
+	p.entryXZDigest = entryDigest
 	p.healthFails, p.healthState, p.healthProbing = 0, "", false
 	p.runtimeSummary = nil
 	p.state, p.lastErr, p.etag = "starting", "", newNonce()
@@ -3077,6 +3092,9 @@ func (m *Manager) Stop(ctx context.Context, id string, clearAutostart bool) (Ite
 		saveErr = m.saveLocked()
 	}
 	err := errors.Join(saveErr, m.stopLocked(ctx, p))
+	if m.plugins[id] == p {
+		m.evictStoppedPluginExecCacheLocked(p)
+	}
 	m.publishLocked()
 	m.emitEvent("plugin.stop", outcomeStr(err))
 	return m.itemLocked(p), err
@@ -3165,6 +3183,10 @@ func (m *Manager) stopLocked(ctx context.Context, p *managedPlugin) error {
 	}
 	var netDownPath, stopHookPath string
 	var pinnedDigests []string
+	if depDig := m.execCacheDigestFromPath(depBin); depDig != "" && (runNetDown || runStopHook) {
+		m.pinCacheDigestLocked(depDig)
+		pinnedDigests = append(pinnedDigests, depDig)
+	}
 	if runNetDown {
 		if dirs.execCapable {
 			netDownPath = filepath.Join(dirs.pkgDir, filepath.FromSlash(manifest.Network.NetDown))
@@ -4463,6 +4485,8 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string) (ActionRes
 		m.mu.Unlock()
 		return ActionResult{}, depErr
 	}
+	depDigest := m.execCacheDigestFromPath(depBin)
+	m.pinCacheDigestLocked(depDigest)
 	// H7: also account for an optional USB runtime volume actually resolved for a flash plugin action.
 	actionVolID := volID
 	if actionVolID == "" && manifest.RequiresPkg != nil && manifest.RequiresPkg.Optional && depDir != "" {
@@ -4478,6 +4502,7 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string) (ActionRes
 			var rerr error
 			cmdPath, cacheDigest, rerr = m.stageUSBExecPathLocked(ctx, p.rec, spec.Command, "")
 			if rerr != nil {
+				m.unpinCacheDigestLocked(depDigest)
 				m.mu.Unlock()
 				return ActionResult{}, rerr
 			}
@@ -4489,6 +4514,7 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string) (ActionRes
 		var rerr error
 		cmdPath, cacheDigest, rerr = m.resolveExecPathLocked(ctx, dirs.pkgDir, spec.Command, "", false)
 		if rerr != nil {
+			m.unpinCacheDigestLocked(depDigest)
 			m.mu.Unlock()
 			return ActionResult{}, rerr
 		}
@@ -4512,6 +4538,7 @@ func (m *Manager) RunAction(ctx context.Context, id, actionID string) (ActionRes
 		}
 		m.mu.Lock()
 		m.unpinCacheDigestLocked(cacheDigest)
+		m.unpinCacheDigestLocked(depDigest)
 		if m.activeActions[id] <= 1 {
 			delete(m.activeActions, id)
 		} else {
@@ -4816,6 +4843,10 @@ func (m *Manager) MCPStatus() []MCPStatus {
 func (m *Manager) ReclaimStoppedRuntimeCache() int64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.reclaimStoppedRuntimeCacheLocked()
+}
+
+func (m *Manager) reclaimStoppedRuntimeCacheLocked() int64 {
 	known := make(map[string]bool, len(m.plugins))
 	active := make(map[string]bool, len(m.plugins))
 	for id, p := range m.plugins {
@@ -4823,7 +4854,7 @@ func (m *Manager) ReclaimStoppedRuntimeCache() int64 {
 			continue
 		}
 		known[id] = true
-		if p.proc != nil || p.startDone != nil {
+		if p.proc != nil || p.startDone != nil || p.reloading {
 			active[id] = true
 		}
 	}
@@ -4885,6 +4916,9 @@ func (m *Manager) StopAll(ctx context.Context) error {
 		p.retryAt = time.Time{}
 		if err := m.stopLocked(ctx, p); err != nil && firstErr == nil {
 			firstErr = err
+		}
+		if m.plugins[p.rec.ID] == p {
+			m.evictStoppedPluginExecCacheLocked(p)
 		}
 	}
 	m.publishLocked()

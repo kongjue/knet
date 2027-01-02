@@ -158,3 +158,8 @@
 - 首次启动访问 `/` 即直接进入完整 KNet 管理面板，无需再单独安装 `knet-console.kpkg`；访问 `/ui/rescue` 或进入安全模式时仍回退至内置 28 KiB 救援页，访问 `/ui/default` 返回完整面板。
 - `GET /api/v1/console-ui` 返回 `embedded: true` 与 `active.embedded: true`；`GET /api/v1/system/update/plan` 返回 `ui.embedded: true`，在线更新与「恢复上一版」均按单包 `zteplus.xz`（压缩上限 8 MiB）原子同步基座与内置界面。
 - `POST /api/v1/system/update/inspect-package?scope=system` 在内置模式下拒绝单独上传旧版 `knet-console.kpkg` 并提示直接上传 `zteplus.xz`；后台插件市场检查自动跳过遗留的 `knet-console` / `homelab-ui`，代理插件 `zteclash` 仍在插件页独立管理。
+
+## 系统电源与服务重启
+
+- `GET /api/v1/system/info` 在 `features` 中通过 `service_restart` 和 `system_reboot` 两个布尔字段宣告当前运行环境是否支持安全重启；未宣告或为 `false` 时前端隐藏对应入口。
+- `POST /api/v1/system/restart` 与 `POST /api/v1/system/reboot` 需要管理员会话与 CSRF 校验，请求体须显式传 `{"confirm": true}`（绝不暴露给 MCP）。当处于更新试运行、系统更新事务、备份恢复或插件安装中时返回 `409` 拒绝；成功返回 `202 Accepted` 并在响应刷出后先安全保存数据再执行服务重载或系统重启。

@@ -285,6 +285,16 @@ func (m *Monitor) refreshDualWANMetaLocked(now time.Time, nets map[string]netCou
 	}
 	age := now.Sub(m.dualWANCheckedAt)
 	changed := !m.dualWANCheckedAt.IsZero() && sig != m.dualWANSig
+	if m.dualWANAsync {
+		m.dualWANStale = changed
+		if changed && age >= dualWanRecheck && m.dualWANWake != nil {
+			select {
+			case m.dualWANWake <- struct{}{}:
+			default:
+			}
+		}
+		return m.dualWANMeta
+	}
 	if !m.dualWANCheckedAt.IsZero() && age >= 0 && age < ttl && (!changed || age < dualWanRecheck) {
 		// Roles read before the interfaces changed must not be trusted.
 		m.dualWANStale = changed
@@ -300,6 +310,114 @@ func (m *Monitor) refreshDualWANMetaLocked(now time.Time, nets map[string]netCou
 	m.dualWANSig = sig
 	m.dualWANStale = false
 	return meta
+}
+
+// RefreshDualWAN refreshes cached dual-WAN metadata outside Tick() when the
+// cache TTL has expired (or before the first check, or when WAN interfaces
+// changed). Safe to call concurrently with Tick(); honors ctx cancellation so
+// shutdown never waits on sendcmd.
+func (m *Monitor) RefreshDualWAN(ctx context.Context) DualWANMeta {
+	if m == nil {
+		return DualWANMeta{}
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m.mu.Lock()
+	provider := m.dualWANProvider
+	if provider == nil {
+		meta := m.dualWANMeta
+		m.mu.Unlock()
+		return meta
+	}
+	nets := m.readNetDevLocked()
+	sig := m.wanSigLocked(nets)
+	ttl := dualWanCacheTT
+	if !m.dualWANMeta.Enabled {
+		ttl = dualWanDisabledTT
+	}
+	now := m.now()
+	age := now.Sub(m.dualWANCheckedAt)
+	changed := !m.dualWANCheckedAt.IsZero() && sig != m.dualWANSig
+	if !m.dualWANCheckedAt.IsZero() && age >= 0 && age < ttl && (!changed || age < dualWanRecheck) {
+		m.dualWANStale = changed
+		meta := m.dualWANMeta
+		m.mu.Unlock()
+		return meta
+	}
+	m.mu.Unlock()
+	if ctx.Err() != nil {
+		m.mu.Lock()
+		meta := m.dualWANMeta
+		m.mu.Unlock()
+		return meta
+	}
+	meta := provider(ctx)
+	if ctx.Err() != nil {
+		m.mu.Lock()
+		cached := m.dualWANMeta
+		m.mu.Unlock()
+		return cached
+	}
+	m.mu.Lock()
+	if m.dualWANProvider != nil {
+		m.dualWANMeta = meta
+		m.dualWANCheckedAt = m.now()
+		m.dualWANSig = sig
+		m.dualWANStale = false
+	}
+	out := m.dualWANMeta
+	m.mu.Unlock()
+	return out
+}
+
+// StartDualWANWatcher moves periodic dual-WAN metadata refreshes off the 2 s
+// Tick() critical path onto a ctx-scoped goroutine. Call once after
+// SetDualWANProvider; returns a closed channel if no provider is configured.
+func (m *Monitor) StartDualWANWatcher(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
+	if m == nil {
+		close(done)
+		return done
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m.mu.Lock()
+	if m.dualWANProvider == nil || m.dualWANAsync {
+		m.mu.Unlock()
+		close(done)
+		return done
+	}
+	wake := make(chan struct{}, 1)
+	m.dualWANAsync = true
+	m.dualWANWake = wake
+	m.mu.Unlock()
+	go func() {
+		defer func() {
+			m.mu.Lock()
+			m.dualWANAsync = false
+			m.dualWANWake = nil
+			m.mu.Unlock()
+			close(done)
+		}()
+		if ctx.Err() != nil {
+			return
+		}
+		t := time.NewTicker(dualWanCacheTT)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				m.RefreshDualWAN(ctx)
+			case <-wake:
+				m.RefreshDualWAN(ctx)
+			}
+		}
+	}()
+	return done
 }
 
 // slotLocked fills one WAN slot with its evidence-based state.

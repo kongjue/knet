@@ -239,12 +239,53 @@ func (s *server) handleBackupDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if fi.IsDir() {
+		if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "zip") {
+			realDir, evalErr := filepath.EvalSymlinks(candidate)
+			if evalErr != nil {
+				writeError(w, http.StatusNotFound, errors.New("未找到指定的备份目录"))
+				return
+			}
+			if !isWithinDir(realRoot, realDir) {
+				writeError(w, http.StatusForbidden, errors.New("禁止访问备份目录之外的目录"))
+				return
+			}
+			dirName := filepath.Base(realDir)
+			zipBytes, _, zipErr := ExportSingleBackupBundle(wd, dirName, s.version)
+			if zipErr != nil {
+				if os.IsNotExist(zipErr) || strings.Contains(zipErr.Error(), "不包含 config.bin") {
+					writeError(w, http.StatusNotFound, zipErr)
+				} else {
+					writeError(w, http.StatusBadRequest, zipErr)
+				}
+				return
+			}
+			zipName := sanitizeDownloadName(dirName)
+			if zipName == "" {
+				zipName = "zteplus-backup"
+			}
+			zipName += ".zip"
+			w.Header().Set("Content-Type", "application/zip")
+			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, zipName))
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Length", strconv.Itoa(len(zipBytes)))
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(zipBytes)
+			return
+		}
 		candidate = filepath.Join(candidate, "config.bin")
 		fi, err = os.Stat(candidate)
 		if err != nil || fi.IsDir() {
 			writeError(w, http.StatusNotFound, errors.New("该备份目录中不包含 config.bin"))
 			return
 		}
+	} else if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "zip") {
+		writeError(w, http.StatusBadRequest, errors.New("仅目录形式的结构化备份支持导出为含同机清单的 ZIP 备份包"))
+		return
 	}
 
 	realTarget, err := filepath.EvalSymlinks(candidate)
@@ -291,6 +332,122 @@ func (s *server) handleBackupDownload(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, f)
+}
+
+// handleKeyDownload exports a single ZTEPlus-managed SSH private key strictly
+// confined inside <workDir>/keys/ or <workDir>/uploads/ as a no-store
+// attachment. Only verified regular private-key files (<= 64 KiB, non-symlink)
+// are served.
+func (s *server) handleKeyDownload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	source := strings.TrimSpace(r.URL.Query().Get("source"))
+	if source == "" {
+		source = "keys"
+	}
+	if source != "keys" && source != "uploads" {
+		writeError(w, http.StatusBadRequest, errors.New("不支持的密钥来源目录"))
+		return
+	}
+	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if !isSafeSingleSegment(name) || strings.HasSuffix(strings.ToLower(name), ".pub") {
+		writeError(w, http.StatusBadRequest, errors.New("无效的私钥文件名"))
+		return
+	}
+
+	wd := s.effectiveWorkDir(s.config().WorkDir)
+	rootDir := filepath.Join(wd, source)
+	absRoot, err := filepath.Abs(rootDir)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	realRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		if os.IsNotExist(err) {
+			writeError(w, http.StatusNotFound, errors.New("密钥目录不存在"))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	candidate := filepath.Join(absRoot, name)
+	if !isWithinDir(absRoot, candidate) {
+		writeError(w, http.StatusForbidden, errors.New("禁止访问密钥目录之外的路径"))
+		return
+	}
+	linfo, err := os.Lstat(candidate)
+	if err != nil {
+		if os.IsNotExist(err) {
+			writeError(w, http.StatusNotFound, errors.New("未找到指定的 SSH 私钥"))
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if linfo.Mode()&os.ModeSymlink != 0 {
+		writeError(w, http.StatusForbidden, errors.New("禁止导出符号链接文件"))
+		return
+	}
+	if !linfo.Mode().IsRegular() {
+		writeError(w, http.StatusNotFound, errors.New("目标不是常规密钥文件"))
+		return
+	}
+	if linfo.Size() <= 0 || linfo.Size() > maxPrivateKeyUploadBytes {
+		writeError(w, http.StatusForbidden, errors.New("目标文件不符合 SSH 私钥大小限制"))
+		return
+	}
+
+	realTarget, err := filepath.EvalSymlinks(candidate)
+	if err != nil {
+		writeError(w, http.StatusNotFound, errors.New("未找到指定的 SSH 私钥"))
+		return
+	}
+	if !isWithinDir(realRoot, realTarget) {
+		writeError(w, http.StatusForbidden, errors.New("禁止访问密钥目录之外的文件"))
+		return
+	}
+
+	f, err := os.Open(realTarget)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, fmt.Errorf("无法读取私钥文件: %w", err))
+		return
+	}
+	defer f.Close()
+
+	finfo, err := f.Stat()
+	if err != nil || !os.SameFile(finfo, linfo) || !finfo.Mode().IsRegular() {
+		writeError(w, http.StatusForbidden, errors.New("密钥文件状态变化，请重试"))
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxPrivateKeyUploadBytes+1))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, fmt.Errorf("读取私钥文件失败: %w", err))
+		return
+	}
+	if int64(len(data)) > maxPrivateKeyUploadBytes || !bytesLookLikePrivateKey(data) {
+		writeError(w, http.StatusForbidden, errors.New("仅允许导出有效的 SSH 私钥文件"))
+		return
+	}
+
+	downloadName := sanitizeDownloadName(name)
+	if downloadName == "" {
+		downloadName = "zteplus_ed25519"
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, downloadName))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	if r.Method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
 
 func rawBaseName(name string) string {
