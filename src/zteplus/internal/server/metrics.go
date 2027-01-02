@@ -41,6 +41,7 @@ var lineProbes = []struct{ id, label, host string }{
 	{"cloudflare", "Cloudflare", "www.cloudflare.com"},
 	{"google", "Google", "8.8.8.8"},
 	{"github", "GitHub", "github.com"},
+	{"openai", "OpenAI", "api.openai.com"},
 }
 
 // lineHome decides whether a line works: one TCP connect is enough. Not shown,

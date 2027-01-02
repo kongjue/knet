@@ -5,7 +5,6 @@ import { LiveRefresh, pollVisible } from "../../engine/visiblePolling";
 import { classifyAppCategory } from "../../engine/appCategory";
 import { useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import { DeviceIcon } from "../../components/DeviceIcon";
-import { ToggleSwitch } from "../../components/ui/Primitives";
 import { DomainBrandIcon } from "../../components/v5/DomainBrandIcon";
 import {
   IconCloud,
@@ -22,7 +21,6 @@ import {
 } from "../../components/v5/KubaiIcons";
 import {
   CapsuleSeg,
-  ConfirmDialog,
   DualAreaChart,
   OutlineSeg,
   fmtMbps,
@@ -33,7 +31,7 @@ import { proxyLatencyClass } from "../../lib/signalTone";
 import { Banner } from "../zte/ui";
 import { post, proxyApiBase, safe, type Stats, type StatsWindow } from "./api";
 import type { NetworkScope, ProxyTabProps } from "./shared";
-import { MODES, ModePicker, scopeEffect, type Mode } from "./ModePicker";
+import { MODES, ModePicker, type Mode } from "./ModePicker";
 import { selectionPath } from "./PolicyGroupIcon";
 import { ExitRegions, NodeName, regionLabel, regionOf, type RegionRow } from "./Regions";
 
@@ -192,7 +190,6 @@ export function ProxyOverviewTab({
     };
   }, []);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad" | "warn"; text: string } | null>(null);
-  const [confirmToggle, setConfirmToggle] = useState(false);
   const clients = useTelemetrySlice((s: TelemetryState) => s.snap.clients);
 
   const data = stats.data;
@@ -353,7 +350,6 @@ export function ProxyOverviewTab({
 
   const mode = (["rule", "global", "direct"].includes(status.mode) ? status.mode : "rule") as Mode;
   const changeMode = (next: Mode) => act("mode", () => post("mode", { mode: next }), tr("已切换为{0}", MODES[next].name));
-  const canEnable = status.enabled || status.nodes.length > 0 || status.mode === "direct";
   const activeExit = status.active_exit
     ? (selectionPath(status.active_exit, status.groups).at(-1) ?? status.active_exit)
     : "";
@@ -385,31 +381,6 @@ export function ProxyOverviewTab({
         </Banner>
       )}
     </>
-  );
-
-  const toggleDialog = (
-    <ConfirmDialog
-      open={confirmToggle}
-      title={status.enabled ? tr("暂停代理分流？") : tr("启用代理分流？")}
-      description={
-        <>
-          {status.enabled ? tr("暂停后，接管的设备全部直连。") : tr("启用后，接管的设备按当前模式分流。")}{" "}
-          {scopeEffect(scope)}
-        </>
-      }
-      confirmLabel={status.enabled ? tr("暂停") : tr("启用")}
-      danger={status.enabled}
-      busy={busy === "toggle"}
-      onCancel={() => {
-        if (busy !== "toggle") setConfirmToggle(false);
-      }}
-      onConfirm={() => {
-        const next = !status.enabled;
-        void act("toggle", () => post("toggle", { enabled: next }), next ? tr("已启用代理分流") : tr("已暂停代理分流")).finally(() => {
-          if (mountedRef.current) setConfirmToggle(false);
-        });
-      }}
-    />
   );
 
   const windowSwitch = (
@@ -552,18 +523,10 @@ export function ProxyOverviewTab({
         {notices}
         <section className="u5-m-card flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <span className="u5-sec-title">{tr("代理核心与分流")}</span>
-              <span className={`text-[length:var(--u5-fs-xs)] font-medium ${status.enabled ? "text-[var(--u5-ok)]" : "text-[var(--u5-warn)]"}`}>
-                {status.enabled ? tr("运行中") : tr("已暂停")}
-              </span>
+            <span className="u5-sec-title">{tr("代理核心与分流")}</span>
+            <span className={`text-[length:var(--u5-fs-xs)] font-medium ${status.enabled ? "text-[var(--u5-ok)]" : "text-[var(--u5-warn)]"}`}>
+              {status.enabled ? tr("运行中") : tr("已暂停")}
             </span>
-            <ToggleSwitch
-              checked={status.enabled}
-              disabled={!!busy || !canEnable}
-              ariaLabel={tr("代理分流总开关")}
-              onChange={() => setConfirmToggle(true)}
-            />
           </div>
           <div className="flex">
             <ModePicker mode={mode} scope={scope} compact disabled={!!busy} busy={busy === "mode"} onConfirm={changeMode} />
@@ -649,7 +612,6 @@ export function ProxyOverviewTab({
           </div>
           {moreButton}
         </section>
-        {toggleDialog}
       </div>
     );
 
@@ -666,12 +628,6 @@ export function ProxyOverviewTab({
           </div>
           <div className="flex items-center gap-2">
             <ModePicker mode={mode} scope={scope} disabled={!!busy} busy={busy === "mode"} onConfirm={changeMode} />
-            <ToggleSwitch
-              checked={status.enabled}
-              disabled={!!busy || !canEnable}
-              ariaLabel={tr("代理分流总开关")}
-              onChange={() => setConfirmToggle(true)}
-            />
           </div>
           <div className="flex flex-col text-[length:var(--u5-fs-sm)]">
             <Row label={tr("插件版本")}>{version ? "v" + version : "—"}</Row>
@@ -907,7 +863,6 @@ export function ProxyOverviewTab({
           {moreButton}
         </section>
       </main>
-      {toggleDialog}
     </div>
   );
 }

@@ -393,7 +393,6 @@ export function SettingsV5({
                     {([
                       ["HomeLab OS", tr("界面，MIT")],
                       ["ZTEPlus", upstreamVersion ? tr("基座（基于 ZTEPlus {0}），GPL-3.0", upstreamVersion) : tr("基座，GPL-3.0")],
-                      ["ZTEClash", tr("代理插件，GPL-3.0")],
                       ["React / React DOM", tr("前端框架，MIT")],
                       ["Kubai Icons", tr("线性界面图标，MIT")],
                       ["Liquid Glass UI", tr("玻璃拟态组件，MIT")],

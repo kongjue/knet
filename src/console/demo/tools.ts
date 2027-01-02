@@ -78,7 +78,7 @@ export function radioHistory(clients: { n5: number; n24: number }): Array<Record
 }
 
 export const pings = (): Array<Record<string, unknown>> =>
-  ([["cn", "主测速节点", "203.0.113.1", 4.2], ["apple", "Apple", "www.apple.com", 8.4], ["cloudflare", "Cloudflare", "1.1.1.1", 41], ["google", "Google", "8.8.8.8", 38], ["github", "GitHub", "github.com", 62]] as const)
+  ([["apple", "Apple", "www.apple.com", 8.4], ["cloudflare", "Cloudflare", "1.1.1.1", 41], ["google", "Google", "8.8.8.8", 38], ["github", "GitHub", "github.com", 62], ["openai", "OpenAI", "api.openai.com", 54]] as const)
     .map(([id, label, host, ms]) => ({ id, label, host, latencyMs: round(ms * (0.95 + 0.1 * noise(seedOf(id), Date.now() / 4000))), at: sec(Date.now()) }));
 
 // ---- containers ----

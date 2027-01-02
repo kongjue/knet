@@ -118,4 +118,11 @@ test("Hardware omits port device distribution, Clients sort has single chevron, 
   assert.doesNotMatch(policyPage, /id:\s*"device"/);
   assert.equal(normalizeTab("policy", "device"), "rules");
   assert.match(clientDetail, /查看策略总表 →/);
+
+  const settings = fs.readFileSync(path.join(ROOT, "src/components/v5/SettingsV5.tsx"), "utf8");
+  const proxyTab = fs.readFileSync(path.join(ROOT, "src/features/proxy/ProxyOverviewTab.tsx"), "utf8");
+  const charts = fs.readFileSync(path.join(ROOT, "src/components/v5/primitives/Charts.tsx"), "utf8");
+  assert.doesNotMatch(settings, /\["ZTEClash"/);
+  assert.doesNotMatch(proxyTab, /代理分流总开关/);
+  assert.match(charts, /case "openai":/);
 });

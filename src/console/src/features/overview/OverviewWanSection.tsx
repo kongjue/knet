@@ -268,10 +268,10 @@ export function WanLines({ snap, brief }: { snap: NetworkSnapshot; brief?: boole
           const title = p.via ? tr("{0}：经代理打开网页的耗时 · {1}", p.label, safe(p.via))
             : p.skipped ? tr("{0}：线路状态未知，本轮未探测", p.label)
             : tr("{0}：直连 ping（{1}）", p.label, p.host);
-          return <div key={p.id} title={title} className="flex flex-col items-center justify-center gap-1 py-0.5">
-            <div className="relative flex h-[17px] items-center">
-              <ProbeVendorLogo id={p.id} />
-              {p.via && <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 whitespace-nowrap rounded-[3px] bg-[var(--u5-blue-soft)] px-[3px] text-[9px] leading-[13px] text-[var(--u5-blue)]">{tr("代理")}</span>}
+          return <div key={p.id} title={title} className="flex min-w-0 flex-col items-center justify-center gap-1 py-0.5">
+            <div className="inline-flex h-[17px] items-center justify-center gap-0.5">
+              <ProbeVendorLogo id={p.id} size={15} />
+              {p.via && <span className="whitespace-nowrap rounded-[3px] bg-[var(--u5-blue-soft)] px-[2.5px] text-[8.5px] leading-[12px] text-[var(--u5-blue)]">{tr("代理")}</span>}
             </div>
             <span className="u5-mono text-[length:var(--u5-fs-xs)] font-medium leading-none" style={{color}}>
               {p.lost ? tr("超时") : ms == null ? "—" : (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + "ms"}
