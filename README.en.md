@@ -10,10 +10,10 @@
 <h3>A better router dashboard without reflashing</h3>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.9.0-alpha.1-2563eb?style=flat-square" alt="Version 0.9.0-alpha.1">
-  <img src="https://img.shields.io/badge/install-no_reflash_%C2%B7_stock_firmware_kept-059669?style=flat-square" alt="No reflash, stock firmware kept">
+  <img src="https://img.shields.io/badge/version-0.9.0--beta.2-2563eb?style=flat-square" alt="Version 0.9.0-beta.2">
+  <img src="https://img.shields.io/badge/install-no_reflash_%C2%B7_single_binary-059669?style=flat-square" alt="No reflash, single binary">
   <img src="https://img.shields.io/badge/arch-ARM64_%C2%B7_starting_with_ZTE-475569?style=flat-square" alt="ARM64, starting with ZTE">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0_%2F_MIT-0f172a?style=flat-square" alt="GPL-3.0 / MIT"></a>
 </p>
 
 <p>
@@ -26,7 +26,7 @@
 </p>
 
 <p>
-  <a href="src/console/README.en.md">Companion Dashboard (KNet Console)</a> ·
+  <a href="src/console/README.en.md">Built-in Dashboard Source (src/console)</a> ·
   <a href="docs/FEATURES.en.md">Features</a> ·
   <a href="docs/COMPATIBILITY.en.md">Supported models</a> ·
   <a href="docs/INSTALL.en.md">Installation</a> ·
@@ -39,10 +39,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-dark.png">
-  <img src="docs/assets/overview-light.png" width="880" alt="KNet Console network overview, port status, live throughput and DNS filtering">
+  <img src="docs/assets/overview-light.png" width="880" alt="KNet built-in dashboard network overview, port status, live throughput and DNS filtering">
 </picture>
 <br>
-<sub>Network overview, port status, live throughput and DNS filtering via companion dashboard <a href="src/console/README.en.md">KNet Console</a> (auto light/dark theme, demo data)</sub>
+<sub>Built-in dashboard (<a href="src/console/README.en.md">KNet Console</a>): network overview, port status, live throughput and DNS filtering (auto light/dark theme, demo data)</sub>
 
 </div>
 
@@ -52,12 +52,12 @@
 
 Which device is using all the bandwidth? Which internet connection is your computer on? Can the kids’ tablet go offline at 10 every night? KNet lets you see live traffic, choose a WAN and set device schedules from the same dashboard.
 
-KNet runs on the router’s extension partition. You can uninstall it or update the dashboard separately. The installer backs up your configuration and explains which settings will change. Try a new interface before switching, with a built-in recovery page if it fails to load.
+KNet runs on the router’s extension partition and can be uninstalled cleanly. The installer backs up your stock configuration and explains which settings will change before writing. Starting with **v0.9.0**, the web dashboard is merged into this repository and pre-gzipped inside the single `zteplus.xz` image—ready on `:9099` right after install, with atomic updates/rollback and a standalone `/ui/rescue` fallback page.
 
 **We’re starting with ZTE routers.** We’ve tested the ZTE Nebula MAX (ZXSLC SR1010). Developers are welcome to bring KNet to more models and brands—starting with a hardware profile or a verified port map in the [AI adaptation guide](docs/ADAPT-WITH-AI.en.md).
 
 > [!IMPORTANT]
-> **Local integration candidate.** Base and console share this repository. Install the base first, then upload the signed console package from the rescue page.
+> **Unified single-binary monorepo (since v0.9.0):** The former `kongjue/knet-console` repo is now archived and merged into `src/console/`. Base and dashboard ship together in one `zteplus.xz` package, while the optional proxy plugin remains independent in [kongjue/knet-proxy](https://github.com/kongjue/knet-proxy).
 >
 > See [published builds](https://github.com/kongjue/knet/releases) and [compatibility](docs/COMPATIBILITY.en.md).
 
@@ -71,11 +71,11 @@ KNet runs on the router’s extension partition. You can uninstall it or update 
 - **Mandatory cold backup & security hardening:** Enforces a verified cold backup of stock configuration before writing; sets up persistent public-key SSH in one click while disabling plaintext Telnet and silent updates.
 - **AI-guided local wizard:** AI assistants can launch the local installer via the zero-argument `knet_open_installer` tool, keeping passwords and write confirmations strictly in the local window.
 
-### 🛡️ Hard to Break: Interface Trial, Auto Snapshots & Built-in Rescue
+### 🛡️ Hard to Break: Atomic Single-Package Upgrades, Auto Snapshots & Built-in Rescue
 
-- **120-second interface trial:** Base and dashboard are separated. A new interface starts in trial mode, is kept once loaded, and rolls back automatically if unconfirmed within 120 seconds—changing the UI cannot lock you out.
-- **Automatic pre-change snapshots:** Settings are backed up before every base upgrade, plugin install, or dashboard switch; if backup fails, KNet asks before proceeding.
-- **Built-in `/ui/rescue` page:** Even when the main dashboard fails to open, you can log in to the standalone rescue page to check rollback reasons, reinstall or roll back the UI, restore settings, disable all plugins, or revert to the previous base.
+- **Single package with automatic rollback:** Base and pre-gzipped dashboard ship together in one `zteplus.xz`. Every upgrade backs up the previous image and self-checks on boot, automatically rolling back on failure, plus one-click "Restore previous version" and confirmed service/router restart.
+- **Automatic pre-change snapshots:** Settings are backed up before every system upgrade or plugin install; if backup fails, KNet asks before proceeding.
+- **Built-in `/ui/rescue` page:** Even if the main dashboard fails to load or safe mode triggers, the standalone 28 KiB `/ui/rescue` page lets you inspect status, revert to the previous system image, restore snapshots, or disable all plugins.
 
 ### 🌐 Full-Visibility Dashboard (Desktop & Mobile, Light & Dark)
 
@@ -93,13 +93,13 @@ KNet runs on the router’s extension partition. You can uninstall it or update 
 - **Encrypted DNS & 16-slot ad blocking:** Concurrent DoT/DoH upstream latency testing for best-server selection; 16-slot rule-based ad blocking with IPv6 leak prevention and flash-budget protection, per-device temporary bypass, and custom Hosts.
 - **Full-path diagnostics & home network tools:** One-click end-to-end network diagnosis (broadband, DNS, and proxy with clear conclusions) and per-line speed tests, plus firewall & port forwarding, DHCP static leases, Wake-on-LAN (WOL), LAN SideStore auto-refresh, and clock sync.
 
-### 🧩 Hot-Load `.kpkg` Plugins, 3-Part Online Updates & Native AI (MCP)
+### 🧩 Hot-Load `.kpkg` Plugins, Unified System Updates & Native AI (MCP)
 
-- **Reboot-free `.kpkg` plugins & optional proxy:** Install or disable plugins without rebooting; add the optional [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) plugin to manage routing rules, nodes, and exits in the console.
-- **3-part independent online updates & USB archiving:** Update base, console, and proxy separately with Ed25519 signature verification, anti-downgrade protection, and CN mirror fallback; attach USB storage for config backups and log archiving.
+- **Reboot-free `.kpkg` plugins & independent proxy management:** Install or disable plugins without rebooting; install, update, and roll back the optional [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) plugin independently on the Plugins page.
+- **Unified system updates (Stable / Beta channels) & USB archiving:** Update base and built-in console together under Settings → Updates with Stable (default) and Beta channels (switching back to Stable never downgrades), Ed25519 signature verification, anti-downgrade checks, and CN mirror fallback; attach USB storage for backups and logs.
 - **Native LAN AI (MCP):** Built-in LAN MCP interface for read-only diagnostics and tiered network tuning.
 
-See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](src/console/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the companion dashboard and optional proxy.
+See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](src/console/README.en.md#what-it-does) and [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md#what-it-does) for the built-in dashboard and optional proxy.
 
 ---
 
@@ -163,8 +163,8 @@ See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](src
       <sub>Unbranded chassis port mapping</sub>
     </td>
     <td align="center" width="50%">
-      <a href="docs/assets/update.png"><img src="docs/assets/update.png" alt="Independent 3-part online updates"></a><br>
-      <sub>Independent 3-part online updates</sub>
+      <a href="docs/assets/update.png"><img src="docs/assets/update.png" alt="Unified system updates with Stable and Beta channels"></a><br>
+      <sub>Unified system updates &amp; Stable/Beta channels</sub>
     </td>
   </tr>
   <tr>
@@ -185,15 +185,14 @@ See [Features](docs/FEATURES.en.md) for usage and limits, and [KNet Console](src
 
 ---
 
-## How the base, console and proxy fit together
+## Architecture: Single-Binary Core & Independent Plugins
 
-The base and console share this repository. The optional proxy has its own repository.
+Base, pre-gzipped built-in dashboard, and installer toolbox live in this repository. Optional plugins such as the proxy remain independent.
 
 ```text
 Router stock firmware (kept intact)
-  └── KNet base (this repo: core service, device controls, dual WAN, DNS, API & rescue page)
-        ├── KNet Console (companion dashboard: desktop & mobile web UI, requires KNet base)
-        └── KNet Proxy   (optional proxy plugin: domain/IP traffic rules)
+  └── KNet System (this repo, single zteplus.xz: Go control plane + pre-gzipped KNet Console + /ui/rescue fallback)
+        └── KNet Proxy & other .kpkg plugins (separate repos, installed & updated independently on the Plugins page)
 ```
 
 | Part | Repository | Role & requirement | Depends on & version | License |
@@ -261,26 +260,24 @@ Full steps are in [Install](docs/INSTALL.en.md). Overview:
 
 1. Check the model and firmware, write down your broadband account, and connect the computer with a cable.
 2. Use the toolbox built from this repository's `companion/` (`KNet-Tool`, from Releases or built from `companion/`) to enable access. The toolbox backs up the stock configuration first.
-3. In the “安装 KNet” step, select the local base package and check the signature, version and SHA-256 before you confirm.
-4. Open `http://<router address>:9099` and set a KNet panel password, separate from the stock router admin password. On the rescue page, upload `knet-console-0.9.0-alpha.1-any.kpkg` from the companion [KNet Console](src/console/README.en.md) and click "试用并启用".
-5. If you need the proxy, install `zteclash-1.0.5-arm64.kpkg` from [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) in the console under "面板设置 → 更新".
+3. In the “安装 KNet” step, choose the published `zteplus.xz` (or online install) and verify the signature, version and SHA-256 before confirming.
+4. Open `http://<router address>:9099` to enter the built-in KNet dashboard directly and set a KNet panel password (separate from the stock router admin password). If anything ever goes wrong, `/ui/rescue` stays available as a standalone recovery page.
+5. If you need traffic-splitting proxy support, install or update [KNet Proxy](https://github.com/kongjue/knet-proxy/blob/main/README.en.md) (`zteclash-1.1.1-arm64.kpkg`) from the Plugins page.
 
 ---
 
 ## What has been tested
 
-On 2026-12-29 the maintainer tested these on one Nebula MAX (ZXSLC SR1010):
+Hardware verification performed on a Nebula MAX (`ZXSLC SR1010`, firmware `V1.0.0.2B7.8000`):
 
-| Feature | Result |
-| --- | --- |
-| Installing the base, installing the console from the rescue page, automatic confirmation after the trial | Passed |
-| Updating by upload in the web page (0.8.0 → 0.8.1) | Passed; the base was back in about 10 seconds and the internet stayed up |
-| Two broadband lines online together, IPv4 and IPv6 status | Passed |
-| Download limit for one device, and removing it | Passed, confirmed with a speed test on a phone |
-| Scheduled cut-off for one device, and recovery on time | Passed for IPv4 and IPv6 |
-| Upload limits, daily quotas, automatic WAN failover, trial timeout rollback | Not tested on hardware |
+| Date | Feature | Result |
+| --- | --- | --- |
+| 2027-01-02 | Online Beta-channel upgrade `v0.9.0-beta.1` → `v0.9.0-beta.2` (single binary) | Passed; confirmed in 13 s with internet uninterrupted, built-in gzip dashboard live, and proxy daemon auto-restored |
+| 2027-01-02 | Pre-gzipped built-in dashboard, `/ui/rescue` & `/ui/default` switching, unauthenticated `401` enforcement | Passed (Chrome headless render with zero errors; ~21.3 MiB free on `/Plugin`) |
+| 2026-12-29 | Dual WAN online (IPv4/IPv6), per-device download limit, scheduled cut-off & auto-recovery | Passed |
+| — | Upload limits, daily quotas, automatic WAN failover, proxy `1.1.1` live traffic splitting | Covered by offline tests; further hardware checks pending |
 
-Other features have unit tests or were tried with demo data, and were not tested one by one on hardware.
+Other features are covered by offline unit tests and simulated demo verification.
 
 ---
 
@@ -298,7 +295,7 @@ When the interface will not open, change the address path to `/ui/rescue`. Only 
 
 ## FAQ
 
-**Can I use the base without the console?**　You will only have the built-in rescue page. For everyday network management, pair it with [KNet Console](src/console/README.en.md).
+**Do I still need to download and install a separate console package?**　No—starting with **v0.9.0**, the web dashboard is pre-gzipped inside the single `zteplus.xz` image and opens directly on `:9099`, while `/ui/rescue` stays built in for recovery.
 
 **Can I install it on other models?**　Not on Lite models or toolbox-only models. Other full models have not been tested. See [Compatibility](docs/COMPATIBILITY.en.md).
 
@@ -314,25 +311,26 @@ When the interface will not open, change the address path to `/ui/rescue`. Only 
 
 ## Build from source
 
-In the repository root, run this with PowerShell and Go 1.26.12 (the toolchain set in `src/zteplus/go.mod`):
+In the repository root, use Node 22+ (with Corepack/pnpm), Go 1.26.12 (specified in `src/zteplus/go.mod`), and `xz` to build the unified single-binary Linux ARM64 candidate (builds the React console, stages pre-gzipped assets, and compiles with `-tags embed_console`):
+
+```sh
+node scripts/candidate.mjs all
+```
+
+On Windows PowerShell, you can also run:
 
 ```powershell
 ./build-sr1010.ps1
-```
-
-The script cross-compiles for Linux ARM64 and writes `dist-sr1010/zteplus`. That is an uncompressed executable. It still has to be compressed into an install package, and the compression must use a CRC32 check:
-
-```sh
 xz -T0 -9e --check=crc32 -k dist-sr1010/zteplus
 ```
 
-Source layout: `src/zteplus/` holds the Go service, the rescue page and the packaging tools. `companion/` is the toolbox. `hot/` holds development deploy scripts. `docs/console-contract/` is the contract between the base and the interface.
+Source layout: `src/zteplus/` holds the pure-stdlib Go service, rescue page, and packaging/signing tools; `src/console/` holds the React dashboard; `companion/` is the desktop & mobile installer toolbox; `scripts/` holds staging/candidate build scripts; `docs/console-contract/` documents the API contract.
 
 ---
 
 ## Origins and changes
 
-The KNet base is a modified version of ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0). KNet removed the web panel built into upstream. It added the interface trial and rescue page listed above, the capabilities API, pre-change snapshots, a built-in dual WAN engine, device controls, network history and diagnostics, and it changed the update signature and the package format. Encrypted DNS, domain filtering, the plugin platform, safe mode and configuration snapshots came from upstream and are not counted here. See the list in [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream).
+The KNet base originated from ZTEPlus 2.3.7 (by MiohalationM, GPL-3.0) with selected upstream daemon/toolbox fixes backported (such as non-blocking `PluginInfo` startup, live-rate sawtooth fixes, dynamic plugin memory watermarks, confirmed restart/reboot, and mobile backup exports). KNet replaces the upstream web UI with a pre-gzipped built-in dashboard customized from HomeLab OS (standard MIT), and adds the capabilities API, pre-change snapshots, Stable/Beta release channels, built-in dual-WAN engine, per-device controls, network history & diagnostics, and independent Ed25519 signing. See [Features](docs/FEATURES.en.md#what-knet-added-or-changed-compared-with-upstream) and [monorepo notes](docs/MONOREPO.md).
 
 ## Acknowledgements
 
