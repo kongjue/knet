@@ -98,6 +98,7 @@ const PAGES: SearchItem[] = [
   page("dns-resolver", tr("加密 DNS"), { module: "dns", tab: "resolver" }, tr("DoH DoT hosts 上游 缓存")),
   page("dns-log", tr("查询记录"), { module: "dns", tab: "log" }, tr("DNS 日志")),
   page("plugins", tr("插件管理"), { module: "plugins" }, tr("plugins 插件 ddns 公共组件 zteplus-box")),
+  page("plugins-market", tr("插件市场"), { module: "plugins", tab: "market" }, tr("market 插件市场 商店 下载 安装 扩展 knet-plugin")),
   ...BUILTIN_IDS.map((id) => ({ ...page("builtin-" + id, BUILTIN_META[id].name, { module: "plugins", builtin: id }, `${BUILTIN_META[id].desc} ${BUILTIN_META[id].words}`), sub: BUILTIN_META[id].desc })),
   page("ai", tr("AI 助手接口"), { module: "settings", tab: "ai" }, tr("ai mcp 助手 claude codex cursor 密钥 token")),
   page("diagnose", tr("诊断与维护"), { module: "settings", tab: "maintenance" }, tr("diagnose 网络诊断 网页打不开 断网 排查 DNS 丢包 系统体检 doctor storage 存储 快照 备份 游戏加速 uu 共存")),

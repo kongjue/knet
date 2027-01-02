@@ -125,4 +125,14 @@ test("Hardware omits port device distribution, Clients sort has single chevron, 
   assert.doesNotMatch(settings, /\["ZTEClash"/);
   assert.doesNotMatch(proxyTab, /代理分流总开关/);
   assert.match(charts, /case "openai":/);
+
+  // Plugins module exposes Market as a top tab beside Plugins Management
+  const appSrc = fs.readFileSync(path.join(ROOT, "src/App.tsx"), "utf8");
+  assert.match(appSrc, /plugins:\s*\[\s*\{\s*id:\s*"main"[\s\S]*?id:\s*"market"/);
+  assert.deepEqual(parseRouteFromUrl("/plugins", "?tab=market", ""), {
+    module: "plugins",
+    tab: "market",
+    clientId: null,
+    policyMac: "",
+  });
 });

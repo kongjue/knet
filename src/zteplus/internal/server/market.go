@@ -185,6 +185,7 @@ func marketRepoSlug(repo string) string {
 		repo = name
 	}
 	slug := strings.ToLower(strings.TrimSpace(repo))
+	slug = strings.TrimPrefix(slug, "knet-plugin-")
 	return strings.TrimPrefix(slug, "zteplus-plugin-")
 }
 
@@ -1371,7 +1372,8 @@ func marketSearchCacheKey(q marketQuery) string {
 
 func isPriorityMarketTopic(topic string) bool {
 	lower := strings.ToLower(topic)
-	return strings.HasPrefix(lower, "zteplus-cat-") || lower == "zteplus-lite" || lower == "zteplus-usb"
+	return strings.HasPrefix(lower, "knet-cat-") || lower == "knet-lite" || lower == "knet-usb" ||
+		strings.HasPrefix(lower, "zteplus-cat-") || lower == "zteplus-lite" || lower == "zteplus-usb"
 }
 
 func sanitizeTopics(topics []string) []string {
@@ -3195,7 +3197,7 @@ func fetchMarketRepos(ctx context.Context, c *http.Client, q marketQuery, obs *m
 		Items []marketRepoRaw `json:"items"`
 	}
 	sortKey := marketSearchSortKey(q)
-	path := "/search/repositories?per_page=24&q=" + url.QueryEscape(strings.TrimSpace("topic:zteplus-plugin archived:false "+q.Query))
+	path := "/search/repositories?per_page=24&q=" + url.QueryEscape(strings.TrimSpace("topic:knet-plugin archived:false "+q.Query))
 	switch sortKey {
 	case "stars", "updated":
 		path += "&sort=" + sortKey + "&order=desc"
@@ -3298,6 +3300,10 @@ func effectiveMarketRepoChannel(repo, asked, systemChannel string) string {
 
 func isKNetConsoleRepo(repo string) bool {
 	return model.OwnBuild() && strings.EqualFold(repo, rpkghost.KNetPluginRepo("knet-console"))
+}
+
+func isKNetProxyRepo(repo string) bool {
+	return model.OwnBuild() && strings.EqualFold(repo, rpkghost.KNetPluginRepo("zteclash"))
 }
 
 func consoleTagVersion(tag string) string {
@@ -3804,6 +3810,19 @@ func serveMarketWithBackend(ctx context.Context, w http.ResponseWriter, c *http.
 		return pubErr
 	}
 
+	if isKNetProxyRepo(q.Repo) {
+		if rb == nil || q.Key != 0 {
+			return marketChanged
+		}
+		chooser, ok := rb.(rpkgKeyChooser)
+		if !ok {
+			return marketChanged
+		}
+		pubKey = chooser.RPKGPackageKey(ctx, tmp, n, nil)
+		if len(pubKey) != ed25519.PublicKeySize {
+			return marketChanged
+		}
+	}
 	if isKNetConsoleRepo(q.Repo) {
 		if rb == nil || useUSB || q.Key != 0 {
 			return marketChanged

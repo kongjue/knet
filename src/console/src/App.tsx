@@ -76,7 +76,10 @@ const MODULE_TABS: Record<V5Module, TopTabItem[]> = {
     { id: "policy", label: tr("分流策略") },
     { id: "flows", label: tr("实时连接") },
   ],
-  plugins: [{ id: "main", label: tr("插件管理") }],
+  plugins: [
+    { id: "main", label: tr("插件管理") },
+    { id: "market", label: tr("插件市场") },
+  ],
   dns: [
     { id: "filter", label: tr("过滤总览") },
     { id: "lists", label: tr("规则与名单") },
@@ -174,7 +177,15 @@ const ActiveModuleView = memo(function ActiveModuleView({
     case "proxy":
       return <ProxyPage tab={route.tab} onSelectTab={onSelectTab} onSelectClient={onOpenClient} onOpenPlugins={() => onSelectModule("plugins")} />;
     case "plugins":
-      return <PluginsView builtin={route.builtin} onSelectBuiltin={onSelectBuiltin} onSelectModule={onSelectModule} />;
+      return (
+        <PluginsView
+          tab={route.tab}
+          onSelectTab={onSelectTab}
+          builtin={route.builtin}
+          onSelectBuiltin={onSelectBuiltin}
+          onSelectModule={onSelectModule}
+        />
+      );
     case "dns":
       return <DnsPage tab={route.tab} select={onSelectTab} open={onOpenClient} devices={() => onSelectModule("clients")} plugins={() => onSelectModule("plugins")} />;
     case "console":

@@ -1,4 +1,5 @@
-import { PluginConfig, PluginLogs, PluginMarket } from "./PluginActions";
+import { PluginConfig, PluginLogs } from "./PluginActions";
+import { PluginMarketTab } from "./PluginMarketTab";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tr } from "../../i18n/index.ts";
 import {
@@ -117,10 +118,14 @@ function PluginLogo({ plugin, size }: { plugin: Plugin; size: number }) {
 }
 
 export function PluginsView({
+  tab = "main",
+  onSelectTab,
   builtin,
   onSelectBuiltin,
   onSelectModule,
 }: {
+  tab?: string;
+  onSelectTab?: (tab: string) => void;
   /** The built-in feature whose details are open, from the address (?builtin=). */
   builtin?: string;
   onSelectBuiltin?: (id: string | null) => void;
@@ -136,7 +141,6 @@ export function PluginsView({
     15_000,
   );
   const { busy, run, notice } = useAction();
-  const [market, setMarket] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -367,6 +371,35 @@ export function PluginsView({
   const iconBtn =
     "inline-flex h-7 min-w-7 items-center justify-center whitespace-nowrap rounded-[var(--u5-r-xs)] px-1.5 text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-2)] hover:bg-[var(--u5-hover)] disabled:opacity-35";
 
+  const mobileTabNav = compact && onSelectTab ? (
+    <OutlineSeg
+      ariaLabel={tr("插件视图")}
+      value={tab === "market" ? "market" : "main"}
+      onChange={onSelectTab}
+      options={[
+        { id: "main", label: tr("插件管理") },
+        { id: "market", label: tr("插件市场") },
+      ]}
+    />
+  ) : null;
+
+  if (tab === "market") {
+    return (
+      <PluginMarketTab
+        installed={all}
+        compact={compact}
+        mobileNav={mobileTabNav}
+        onInstalled={async () => {
+          await Promise.all([refresh(), refreshCapabilities()]);
+        }}
+        onOpenLocalUpload={() => {
+          onSelectTab?.("main");
+          window.setTimeout(() => uploadInputRef.current?.click(), 80);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 px-4 py-3 lg:gap-6 lg:px-8 lg:py-6">
       <input
@@ -384,6 +417,7 @@ export function PluginsView({
       />
 
       <MobileGlassHeader title={tr("插件管理")} />
+      {mobileTabNav}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="u5-mono flex w-full flex-wrap items-center gap-3 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-2)] sm:w-auto sm:gap-4">
           {!compact && <span className="u5-sec-title">{tr("插件管理")}</span>}
@@ -402,9 +436,6 @@ export function PluginsView({
                     onClick={() => uploadInputRef.current?.click()}
                   >
                     {inspectingUpload ? tr("校验中…") : tr("选择安装包")}
-                  </button>
-                  <button type="button" className="u5-btn u5-btn-secondary" onClick={() => setMarket(true)}>
-                    {tr("插件市场")}
                   </button>
                 </div>
               )}
@@ -436,9 +467,6 @@ export function PluginsView({
                 onClick={() => uploadInputRef.current?.click()}
               >
                 {inspectingUpload ? tr("校验中…") : tr("选择安装包")}
-              </button>
-              <button type="button" className="u5-btn u5-btn-secondary shrink-0" onClick={() => setMarket(true)}>
-                {tr("插件市场")}
               </button>
             </div>
           )}
@@ -498,7 +526,7 @@ export function PluginsView({
             <button
               type="button"
               className="u5-btn u5-btn-secondary shrink-0"
-              onClick={() => (box ? setSelected(box.id) : setMarket(true))}
+              onClick={() => (box ? setSelected(box.id) : onSelectTab?.("market"))}
             >
               {box ? tr("查看") : tr("插件市场")}
             </button>
@@ -692,15 +720,6 @@ export function PluginsView({
             </tbody>
           </table>
         </div>
-      )}
-
-      {market && (
-        <PluginMarket
-          close={() => setMarket(false)}
-          refresh={async () => {
-            await Promise.all([refresh(), refreshCapabilities()]);
-          }}
-        />
       )}
 
       <PluginPackagePreviewModal

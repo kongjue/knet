@@ -43,7 +43,7 @@ const VALID_TABS: Record<V5Module, readonly string[]> = {
   clients: ["list"],
   timeline: ["main"],
   proxy: ["overview", "policy", "flows"],
-  plugins: ["main"],
+  plugins: ["main", "market"],
   dns: ["filter", "lists", "resolver", "log"],
   speed: ["main"],
   policy: ["rules", "firewall"],

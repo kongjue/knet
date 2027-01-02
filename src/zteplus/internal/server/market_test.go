@@ -67,7 +67,7 @@ func TestMarketOffline(t *testing.T) {
 		header := http.Header{}
 		switch req.URL.Path {
 		case "/search/repositories":
-			if req.URL.Query().Get("q") != "topic:zteplus-plugin archived:false demo" {
+			if req.URL.Query().Get("q") != "topic:knet-plugin archived:false demo" {
 				t.Fatal("missing topic")
 			}
 			body = []byte(`{"items":[{"full_name":"a/demo","description":"only this","unknown":"discard"},{"full_name":"a/old","archived":true}]}`)
